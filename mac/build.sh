@@ -46,12 +46,26 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 PLIST
 
 echo "Firma..."
-ID="$(security find-identity -v -p codesigning 2>/dev/null | grep -m1 'Apple Development' | awk '{print $2}' || true)"
-SIGN="${ID:--}"
-codesign --force --sign "$SIGN" "$RES/node"
-codesign --force --sign "$SIGN" "$APP"
-codesign --verify --deep --strict "$APP" && if [ -n "$ID" ]; then echo "Firmata con il certificato di sviluppo."; else echo "Firmata solo in locale."; fi
+# In ordine: SAFE_FIRMA (nome o impronta di un certificato), poi un "Developer ID Application" (per distribuirla),
+# poi un "Apple Development" (solo per i propri Mac), altrimenti una firma locale.
+IDS="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+ID="${SAFE_FIRMA:-$(echo "$IDS" | grep -m1 'Developer ID Application' | awk '{print $2}')}"
+ID="${ID:-$(echo "$IDS" | grep -m1 'Apple Development' | awk '{print $2}')}"
+if [ -n "$ID" ]; then
+  # runtime protetto e marca temporale: li chiede la notarizzazione, e la firma resta valida anche dopo la scadenza del certificato
+  OPT=(--force --options runtime --timestamp --sign "$ID")
+  codesign "${OPT[@]}" --entitlements mac/node.entitlements "$RES/node"
+  codesign "${OPT[@]}" "$APP"
+else
+  codesign --force --sign - "$RES/node"; codesign --force --sign - "$APP"
+fi
+codesign --verify --deep --strict "$APP" && echo "Firmata: $(codesign -dvv "$APP" 2>&1 | grep -m1 '^Authority=' | cut -d= -f2 | sed -E 's/ \(.*//')"
 du -sh "$APP" | awk '{print "Dimensione: " $1}'
 
+# Notarizzazione: SAFE_NOTARIZZA=<profilo creato con xcrun notarytool store-credentials>
+if [ -n "${SAFE_NOTARIZZA:-}" ]; then
+  echo "Notarizzazione..."; ZIP="$OUT/Safe.zip"; ditto -c -k --keepParent "$APP" "$ZIP"
+  xcrun notarytool submit "$ZIP" --keychain-profile "$SAFE_NOTARIZZA" --wait && xcrun stapler staple "$APP"; rm -f "$ZIP"
+fi
 if [[ " $* " == *" --dmg "* ]]; then rm -f "$OUT/Safe.dmg"; hdiutil create -volname Safe -srcfolder "$APP" -ov -format UDZO "$OUT/Safe.dmg" >/dev/null && echo "DMG: $OUT/Safe.dmg"; fi
 if [[ " $* " == *" --installa "* ]]; then pkill -x Safe 2>/dev/null || true; sleep 0.5; rm -rf /Applications/Safe.app; cp -R "$APP" /Applications/ && echo "Installata in /Applications/Safe.app"; fi
