@@ -38,7 +38,7 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.concurrent.thread
 
-class Engine(private val ctx: Context) {
+class Engine(private val ctx: Context, private val cartella: Cartella? = null) {
   private val main = Handler(Looper.getMainLooper())
   private var web: WebView? = null
   private val requests = ConcurrentHashMap<Int, HttpRequest>()
@@ -197,23 +197,37 @@ class Engine(private val ctx: Context) {
       } catch (e: Exception) { "!" + (e.message ?: "errore SQLite") }
     }
 
-    // file
-    private fun err(e: Exception, p: String) = "!" + when { e is java.io.FileNotFoundException || !File(p).exists() -> "ENOENT: "; else -> "EIO: " } + (e.message ?: "")
-    @JavascriptInterface fun fsExists(p: String) = File(p).exists()
-    @JavascriptInterface fun fsRead(p: String): String = try { b64(File(p).readBytes()) } catch (e: Exception) { err(e, p) }
-    @JavascriptInterface fun fsWrite(p: String, b: String, exclusive: Boolean): String {
-      val f = File(p)
-      if (exclusive && f.exists()) return "!EEXIST: il file c'è già"
-      return try { val tmp = File(f.parentFile, ".${f.name}.${System.nanoTime()}"); tmp.writeBytes(bytes(b)); if (!tmp.renameTo(f)) { f.writeBytes(bytes(b)); tmp.delete() }; "" } catch (e: Exception) { err(e, p) }
-    }
-    @JavascriptInterface fun fsMkdir(p: String): String { val f = File(p); return if (f.isDirectory || f.mkdirs()) "" else "!EIO: cartella non creata" }
-    @JavascriptInterface fun fsList(p: String): String {
-      val list = File(p).listFiles() ?: return "!ENOENT: $p"
-      val out = JSONArray(); for (f in list) out.put(JSONObject().put("name", f.name).put("dir", f.isDirectory)); return out.toString()
-    }
-    @JavascriptInterface fun fsRemove(p: String): String { val f = File(p); return if (!f.exists()) "!ENOENT: $p" else if (f.deleteRecursively()) "" else "!EIO: non cancellato" }
-    @JavascriptInterface fun fsRename(a: String, b: String): String = try { File(a).copyTo(File(b), overwrite = true); File(a).delete(); "" } catch (e: Exception) { err(e, a) }
-    @JavascriptInterface fun fsStat(p: String): String { val f = File(p); if (!f.exists()) return "!ENOENT: $p"; return JSONObject().put("dir", f.isDirectory).put("size", f.length()).put("mtime", f.lastModified().toDouble()).toString() }
+    // file: i percorsi sotto /@cartella sono la cartella sincronizzata scelta con il selettore (vedi Cartella.kt)
+    private fun err(e: Exception, p: String) = "!" + when { e is java.io.FileNotFoundException || (!saf(p) && !File(p).exists()) -> "ENOENT: "; e.message == "EEXIST" -> "EEXIST: "; else -> "EIO: " } + (e.message ?: "")
+    private fun saf(p: String) = p == Cartella.ROOT || p.startsWith(Cartella.ROOT + "/")
+    private fun c(p: String): Cartella = cartella ?: throw java.io.FileNotFoundException("cartella non disponibile: $p")
+    @JavascriptInterface fun fsExists(p: String) = if (saf(p)) runCatching { c(p).exists(p) }.getOrDefault(false) else File(p).exists()
+    @JavascriptInterface fun fsRead(p: String): String = try { b64(if (saf(p)) c(p).read(p) else File(p).readBytes()) } catch (e: Exception) { err(e, p) }
+    @JavascriptInterface fun fsWrite(p: String, b: String, exclusive: Boolean): String = try {
+      if (saf(p)) { c(p).write(p, bytes(b), exclusive); "" }
+      else {
+        val f = File(p)
+        if (exclusive && f.exists()) "!EEXIST: il file c'è già"
+        else { val tmp = File(f.parentFile, ".${f.name}.${System.nanoTime()}"); tmp.writeBytes(bytes(b)); if (!tmp.renameTo(f)) { f.writeBytes(bytes(b)); tmp.delete() }; "" }
+      }
+    } catch (e: Exception) { err(e, p) }
+    @JavascriptInterface fun fsMkdir(p: String): String = try { if (saf(p)) { c(p).mkdirs(p); "" } else { val f = File(p); if (f.isDirectory || f.mkdirs()) "" else "!EIO: cartella non creata" } } catch (e: Exception) { err(e, p) }
+    @JavascriptInterface fun fsList(p: String): String = try {
+      val out = JSONArray()
+      if (saf(p)) for ((n, d) in c(p).children(p)) out.put(JSONObject().put("name", n).put("dir", d))
+      else for (f in File(p).listFiles() ?: return "!ENOENT: $p") out.put(JSONObject().put("name", f.name).put("dir", f.isDirectory))
+      out.toString()
+    } catch (e: Exception) { err(e, p) }
+    @JavascriptInterface fun fsRemove(p: String): String = try {
+      if (saf(p)) { c(p).remove(p); "" } else { val f = File(p); if (!f.exists()) "!ENOENT: $p" else if (f.deleteRecursively()) "" else "!EIO: non cancellato" }
+    } catch (e: Exception) { err(e, p) }
+    @JavascriptInterface fun fsRename(a: String, b: String): String = try {
+      if (saf(a) || saf(b)) { c(a).rename(a, b) } else { File(a).copyTo(File(b), overwrite = true); File(a).delete() }; ""
+    } catch (e: Exception) { err(e, a) }
+    @JavascriptInterface fun fsStat(p: String): String = try {
+      if (saf(p)) { val (d, size, m) = c(p).stat(p); JSONObject().put("dir", d).put("size", size).put("mtime", m.toDouble()).toString() }
+      else { val f = File(p); if (!f.exists()) "!ENOENT: $p" else JSONObject().put("dir", f.isDirectory).put("size", f.length()).put("mtime", f.lastModified().toDouble()).toString() }
+    } catch (e: Exception) { err(e, p) }
     @JavascriptInterface fun fsChmod(p: String, m: Int) { /* i file dell'app sono gia' solo dell'app */ }
     @JavascriptInterface fun download(p: String) {}
 

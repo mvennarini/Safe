@@ -4,7 +4,7 @@
 //   locale: il server gira dentro l'app, per una persona sola, con o senza cartella sincronizzata
 //   server: l'app usa il suo codice firmato e parla con un server Safe di casa (origin e' il suo indirizzo)
 import { t } from "./i18n.ts";
-export interface Native { mode: "locale" | "server"; origin?: string; touchId?: boolean; version?: string; /** "ios", "android", "windows"; sul Mac manca */ platform?: string; /** "Face ID", "Touch ID", "l'impronta" */ bio?: string; /** "iPhone", "iPad", "PC", il nome del telefono Android; sul Mac manca */ device?: string; /** false se l'app non sa usare una cartella sincronizzata (Android) */ folders?: boolean }
+export interface Native { mode: "locale" | "server"; origin?: string; touchId?: boolean; version?: string; /** "ios", "android", "windows"; sul Mac manca */ platform?: string; /** "Face ID", "Touch ID", "l'impronta" */ bio?: string; /** "iPhone", "iPad", "PC", il nome del telefono Android; sul Mac manca */ device?: string; /** false se l'app non sa usare una cartella sincronizzata */ folders?: boolean; /** Android: il nome della cartella scelta ("Syncthing › Safe"), che non ha un percorso vero */ folderLabel?: string }
 export const APP: Native | null = (globalThis as { safeApp?: Native }).safeApp ?? null;
 export const LOCAL = APP?.mode === "locale";
 /** Le app senza un menu loro (tutte tranne quella per Mac): modalita' ed eliminazione stanno nelle impostazioni. */

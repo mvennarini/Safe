@@ -1,4 +1,4 @@
-// Le scelte dell'app, nelle preferenze. Nessun segreto qui: modalita' e indirizzo del server.
+// Le scelte dell'app, nelle preferenze. Nessun segreto qui: modalita', cartella e indirizzo del server.
 package io.github.mvennarini.safe
 
 import android.content.Context
@@ -11,6 +11,10 @@ class Settings(private val ctx: Context) {
   var mode: Mode?
     get() = Mode.entries.firstOrNull { it.key == p.getString("modo", null) }
     set(v) { p.edit().putString("modo", v?.key).apply() }
+  /** La cartella sincronizzata scelta con il selettore di Android (l'indirizzo dell'albero di documenti). */
+  var folder: String?
+    get() = p.getString("cartella", null)
+    set(v) { p.edit().putString("cartella", v).apply() }
   var server: String?
     get() = p.getString("server", null)
     set(v) { p.edit().putString("server", v).apply() }

@@ -59,7 +59,8 @@
 (async () => {
   const A = window.SafeSetupN;
   const S = window.safeSetup || {
-    info: async () => JSON.parse(A.info()), local: async () => A.local(), folder: async () => false,
+    info: async () => JSON.parse(A.info()), local: async () => A.local(),
+    folder: () => new Promise((ok) => { window.__folderDone = ok; A.folder(); }),
     server: (u) => new Promise((ok) => { window.__setupDone = ok; A.server(u); }),
   };
   const it = (navigator.language || "it").toLowerCase().startsWith("it");
@@ -79,6 +80,10 @@
     connect: "Connect", checking: "Checking…", https: "An https address is needed, like https://safe.home.com",
     foot: "Safe is open source (AGPL). Your keys are created and stay on your devices.",
   };
+  // su Android la cartella si sceglie con il selettore di sistema: meglio un'app che tiene una cartella vera, come Syncthing
+  if (info.platform === "android") Object.assign(T, it
+    ? { folderD: "Scegli una cartella di Syncthing, Nextcloud, Google Drive o Dropbox: porta il caveau sui tuoi altri dispositivi. Dentro ci sono solo dati cifrati." }
+    : { folderD: "Pick a Syncthing, Nextcloud, Google Drive or Dropbox folder: it brings the vault to your other devices. It only holds encrypted data." });
   document.documentElement.lang = it ? "it" : "en";
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T[e.dataset.t];
   const $ = (id) => document.getElementById(id), err = $("err"), form = $("f"), addr = $("addr"), go = $("go");

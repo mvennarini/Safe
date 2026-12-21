@@ -23,8 +23,15 @@ const og = await chromium.launch(), q = await og.newPage({ viewport: { width: 12
 const font = readFileSync("web/public/fonts/red-hat-display-400-700-latin.woff2").toString("base64");
 const mark = `<svg viewBox="${MARK.viewBox}" width="330" height="330"><g fill="#fff">${svgDots(MARK.dots)}</g></svg>`;
 const word = `<svg class="w" viewBox="${TEXT.viewBox}"><g fill="#fff">${svgDots(TEXT.dots)}</g></svg>`;
-await q.setContent(`<style>@font-face{font-family:R;src:url(data:font/woff2;base64,${font})}*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;background:radial-gradient(120% 90% at 22% 50%,#1b1d20 0%,#0a0b0b 62%);color:#fff;font-family:R;display:flex;align-items:center;gap:56px;padding:0 96px;overflow:hidden}
+// una per lingua: og.png in italiano, og-en.png in inglese
+for (const [file, title, sub] of [
+  ["og.png", "Il gestore di password che tieni a casa tua.", "Cifrato sul tuo dispositivo, anche contro i computer quantistici. Open source."],
+  ["og-en.png", "The password manager you keep at home.", "Encrypted on your device, even against quantum computers. Open source."],
+]) {
+  await q.setContent(`<style>@font-face{font-family:R;src:url(data:font/woff2;base64,${font})}*{margin:0;box-sizing:border-box}body{width:1200px;height:630px;background:radial-gradient(120% 90% at 22% 50%,#1b1d20 0%,#0a0b0b 62%);color:#fff;font-family:R;display:flex;align-items:center;gap:56px;padding:0 96px;overflow:hidden}
 .t{display:grid;gap:28px}.w{height:92px}h1{font-weight:500;font-size:46px;line-height:1.12;letter-spacing:-.01em;max-width:600px}p{font-size:25px;line-height:1.4;color:#a6abb2;max-width:600px}</style>
-${mark}<div class="t">${word}<h1>Il gestore di password che tieni a casa tua.</h1><p>Cifrato sul tuo dispositivo, anche contro i computer quantistici. Open source.</p></div>`);
-await q.screenshot({ path: "web/public/og.png" }); await og.close();
+${mark}<div class="t">${word}<h1>${title}</h1><p>${sub}</p></div>`);
+  await q.screenshot({ path: `web/public/${file}` });
+}
+await og.close();
 console.log("logo rifatto");

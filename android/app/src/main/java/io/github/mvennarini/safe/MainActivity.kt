@@ -57,6 +57,8 @@ class MainActivity : Activity() {
   private var away = 0L
   private var ready = false
   private var pendingSave: ((Uri?) -> Unit)? = null
+  private var pendingFolder: ((Boolean) -> Unit)? = null
+  private var cartella: Cartella? = null
   private var pendingFiles: ValueCallback<Array<Uri>>? = null
 
   override fun onCreate(b: Bundle?) {
@@ -89,8 +91,9 @@ class MainActivity : Activity() {
     show(w)
   }
   inner class SetupBridge {
-    @JavascriptInterface fun info(): String = JSONObject().put("device", deviceName()).put("folder", false).apply { if (bio.available) put("bio", "android") }.toString()
-    @JavascriptInterface fun local() { main.post { settings.mode = Mode.LOCALE; launch(Mode.LOCALE) } }
+    @JavascriptInterface fun info(): String = JSONObject().put("device", deviceName()).put("folder", true).put("platform", "android").apply { if (bio.available) put("bio", "android") }.toString()
+    @JavascriptInterface fun local() { main.post { settings.mode = Mode.LOCALE; settings.folder = null; launch(Mode.LOCALE) } }
+    @JavascriptInterface fun folder() { main.post { pickFolder { ok -> if (ok) { settings.mode = Mode.LOCALE; launch(Mode.LOCALE) } else web?.evaluateJavascript("window.__folderDone && __folderDone(false)", null) } } }
     @JavascriptInterface fun server(u: String) {
       thread(isDaemon = true) {
         val err = try {
@@ -116,7 +119,9 @@ class MainActivity : Activity() {
     val port = settings.port(m); val base = "http://127.0.0.1:$port"; val data = settings.data(m)
     val cfg = JSONObject().put("url", base).put("token", token).put("data", data.path).put("dist", dist().path).put("version", version())
     if (m == Mode.SERVER) { val s = settings.server ?: return showSetup(); cfg.put("remote", s); proxy = Proxy(s, data) }
-    val e = Engine(this); engine = e
+    cartella = null
+    if (m == Mode.LOCALE) settings.folder?.let { u -> Cartella(this, Uri.parse(u)).takeIf { it.usable() }?.let { cartella = it; cfg.put("folder", Cartella.ROOT) } }
+    val e = Engine(this, cartella); engine = e
     e.respond = { id, kind, d -> deliver(id, kind, d) }
     e.onGone = { main.post { if (engine === e) launch(m) } }
     e.start(cfg) { err ->
@@ -191,9 +196,10 @@ class MainActivity : Activity() {
   private fun openWeb(base: String) {
     val origin = base
     val w = newWeb()
-    val info = JSONObject().put("mode", mode.key).put("touchId", bio.available).put("version", version()).put("platform", "android").put("device", deviceName()).put("folders", false)
+    val info = JSONObject().put("mode", mode.key).put("touchId", bio.available).put("version", version()).put("platform", "android").put("device", deviceName()).put("folders", true)
     if (bio.available) info.put("bio", "android")
     if (mode == Mode.SERVER) info.put("origin", settings.server)
+    cartella?.let { info.put("folderLabel", it.label()) }
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
       return failed("La vista web di questo telefono è troppo vecchia. Aggiorna \"Android System WebView\" dal Play Store.")
     }
@@ -278,6 +284,11 @@ class MainActivity : Activity() {
         }
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(m.optString("type", "application/octet-stream")).putExtra(Intent.EXTRA_TITLE, m.optString("name", "safe")), SAVE)
       }
+      "cartella-scegli" -> pickFolder { chosen -> ok(chosen); if (chosen) main.postDelayed({ launch(Mode.LOCALE) }, 100) }
+      "cartella-togli" -> {
+        settings.folder?.let { u -> runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(u), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+        settings.folder = null; ok(true); main.postDelayed({ launch(Mode.LOCALE) }, 100)
+      }
       "modalita" -> { ok(true); main.post { clearClip(); settings.mode = null; showSetup() } }
       "caveau-elimina" -> {
         if (mode != Mode.LOCALE) return no("Solo per il caveau su questo telefono.")
@@ -285,6 +296,12 @@ class MainActivity : Activity() {
       }
       else -> no("Operazione sconosciuta.")
     }
+  }
+  /** Il selettore di Android per una cartella: il permesso resta anche dopo il riavvio del telefono. */
+  private fun pickFolder(done: (Boolean) -> Unit) {
+    pendingFolder = done
+    try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), FOLDER) }
+    catch (_: Exception) { pendingFolder = null; done(false) }
   }
   private fun clearClip() {
     main.removeCallbacks(clipClear)
@@ -301,7 +318,8 @@ class MainActivity : Activity() {
     settings.data(Mode.LOCALE).deleteRecursively()
     WebStorage.getInstance().deleteOrigin("http://127.0.0.1:${settings.port(Mode.LOCALE)}")
     WebStorage.getInstance().deleteAllData()
-    settings.mode = null; showSetup()
+    settings.folder?.let { u -> runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(u), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+    settings.mode = null; settings.folder = null; showSetup()
   }
 
   private fun failed(why: String) {
@@ -340,9 +358,16 @@ class MainActivity : Activity() {
     super.onActivityResult(req, res, data)
     when (req) {
       SAVE -> { val f = pendingSave; pendingSave = null; f?.invoke(if (res == RESULT_OK) data?.data else null) }
+      FOLDER -> {
+        val f = pendingFolder; pendingFolder = null
+        val u = if (res == RESULT_OK) data?.data else null
+        if (u == null) { f?.invoke(false); return }
+        try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) {}
+        settings.folder = u.toString(); f?.invoke(true)
+      }
       FILES -> { val cb = pendingFiles; pendingFiles = null; cb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data) ?: data?.clipData?.let { c -> Array(c.itemCount) { c.getItemAt(it).uri } }) }
     }
   }
 
-  companion object { const val SAVE = 1; const val FILES = 2 }
+  companion object { const val SAVE = 1; const val FILES = 2; const val FOLDER = 3 }
 }

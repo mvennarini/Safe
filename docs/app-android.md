@@ -21,9 +21,20 @@ Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **
 | Modalità | Per chi | Cosa serve |
 |---|---|---|
 | **Solo su questo telefono** | Una persona | Niente: password principale e, se vuoi, l'impronta |
+| **Con una cartella** | Una persona, più dispositivi | Una cartella sincronizzata da un'altra app: Syncthing, Nextcloud, Google Drive, Dropbox |
 | **Con il tuo server Safe** | Famiglie e gruppi | Un server Safe già installato ([Installazione](installazione.md)) |
 
-La modalità con una cartella sincronizzata per ora c'è solo su Mac, iPhone e Windows.
+## La cartella sincronizzata
+
+Funziona come sul Mac (vedi [L'app per Mac](app-mac.md)) ed è la stessa cartella: un caveau può stare su Mac, PC, iPhone e Android insieme.
+
+Su Android la cartella si sceglie con il selettore di sistema. Safe non si collega a nessun servizio: legge e scrive i file attraverso l'app che fornisce la cartella, e vede solo quella cartella.
+
+- **Syncthing** (consigliato): open source, gratuito e senza cloud. Tiene in pari una cartella vera del telefono con il Mac e il PC. Su Android si sceglie in **Spazio di archiviazione interno**, nella cartella che Syncthing sincronizza.
+- **Nextcloud**: la sua app compare nel selettore; funziona bene.
+- **Google Drive, Dropbox, OneDrive**: compaiono nel selettore, ma le loro app su Android non tengono una copia sempre aggiornata. Le modifiche fatte sugli altri dispositivi possono arrivare con qualche minuto di ritardo; se due dispositivi cambiano la stessa voce nel frattempo, la versione che perde resta come "copia in conflitto". Per l'uso di ogni giorno meglio Syncthing o il server.
+
+Su un nuovo telefono si sceglie la cartella dove c'è già il caveau: Safe chiede la password principale e la chiave segreta, poi scarica tutto. Da **Impostazioni > Sincronizzazione** si cambia cartella o si smette: il caveau resta sul telefono.
 
 ## Cosa fa l'app
 
@@ -38,6 +49,7 @@ La modalità con una cartella sincronizzata per ora c'è solo su Mac, iPhone e W
 
 - Il nucleo è `core.js`, lo stesso dell'app per iPhone (`ios/core/`). Gira in una vista web nascosta, che non carica nient'altro.
 - Il database, la crittografia del server e i file li fornisce Kotlin:
+  - la cartella scelta con il selettore il nucleo la vede come una cartella normale, quindi la sincronizzazione è lo stesso codice delle altre app;
   - SQLite è incluso nell'app, perché quello di sistema dei telefoni più vecchi non conosce le tabelle STRICT di Safe;
   - la crittografia è quella di Java.
 - La pagina si apre su `http://127.0.0.1`. Ogni richiesta deve portare un gettone che cambia a ogni avvio.
