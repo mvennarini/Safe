@@ -9,7 +9,8 @@ echo "Nucleo..."; node ios/core/build.mjs
 [ -f ios/App/Assets.xcassets/AppIcon.appiconset/icona-1024.png ] || node ios/icona.mjs ios/App/Assets.xcassets
 cd ios; SAFE_TEAM="${SAFE_TEAM:-}" xcodegen generate -q
 if [[ " $* " == *" --iphone "* ]]; then
-  DEV="$(xcrun devicectl list devices 2>/dev/null | awk '/iPhone/ && /available/ {print $3; exit}')"
+  DEV="$(xcrun devicectl list devices 2>/dev/null | grep -E 'iPhone|iPad' | grep -E ' (available|connected)' | grep physical | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)"
+  [ -n "$DEV" ] || { echo "Nessun iPhone o iPad collegato e sbloccato."; exit 1; }
   xcodebuild -project Safe.xcodeproj -scheme Safe -configuration Release -destination "id=$DEV" -derivedDataPath build -allowProvisioningUpdates -quiet build
   xcrun devicectl device install app --device "$DEV" build/Build/Products/Release-iphoneos/Safe.app && xcrun devicectl device process launch --device "$DEV" io.github.mvennarini.safe
 else
