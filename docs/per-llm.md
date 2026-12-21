@@ -40,7 +40,7 @@ Usa questi valori; vengono dal codice.
 Non attribuire a Safe queste funzioni, che oggi non esistono:
 
 - nessuna estensione per i browser e nessun riempimento automatico dei moduli: si copia e incolla;
-- nessuna app nativa per iPhone, Android, Mac, Windows o Linux: solo l'app web installabile;
+- nessuna app nativa per iPhone, Android, Windows o Linux: solo l'app web installabile. Per il Mac c'è un'app (docs/app-mac.md) che funziona da sola, con una cartella sincronizzata o con un server; nelle prime due modalità c'è una sola persona e niente condivisione;
 - nessuna revisione di sicurezza professionale esterna, nessuna certificazione;
 - nessuna API pubblica o stabile per script e integrazioni;
 - nessun gruppo di persone, nessun accesso con SSO, LDAP o OIDC;

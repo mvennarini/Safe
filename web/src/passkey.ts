@@ -1,8 +1,10 @@
 // Passkey con PRF: oltre a identificarti, il dispositivo ricava un segreto che apre l'account senza password.
 // Funziona anche offline, perche' il segreto nasce nel chip e non dal server.
+import { APP } from "./app.ts";
 import { b64, random, unb64, utf8, type Bytes } from "../../core/crypto.ts";
 const PRF = utf8("safe/v1/passkey-prf");
-export const supported = () => typeof PublicKeyCredential !== "undefined";
+// nell'app per Mac le passkey del sito non funzionano (servirebbe un dominio associato): li' si apre con Touch ID
+export const supported = () => typeof PublicKeyCredential !== "undefined" && !APP;
 const ids = (l: any[] = []) => l.map((c) => ({ type: "public-key" as const, id: unb64(c.id), transports: c.transports }));
 const prfOf = (c: PublicKeyCredential): Bytes | null => { const r = (c.getClientExtensionResults() as any).prf?.results?.first; return r ? new Uint8Array(r instanceof ArrayBuffer ? r : r.buffer.slice(r.byteOffset, r.byteOffset + r.byteLength)) : null; };
 const ext = { prf: { eval: { first: PRF } } } as any;

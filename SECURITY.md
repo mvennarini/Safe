@@ -13,7 +13,7 @@
 
 ## Cosa NON protegge
 
-- **Un server compromesso che cambia l'app.** In ogni web app il codice arriva dal server: chi ne prende il controllo può servirti una versione che ruba la password quando la scrivi. Un'app nativa firmata riduce questo rischio. Nel frattempo: non esporre Safe su Internet, usa una VPN.
+- **Un server compromesso che cambia l'app.** In ogni web app il codice arriva dal server: chi ne prende il controllo può servirti una versione che ruba la password quando la scrivi. Sul Mac lo toglie l'[app per Mac](docs/app-mac.md), che porta con sé il codice dell'interfaccia. Altrove: non esporre Safe su Internet, usa una VPN.
 - **Un dispositivo infetto mentre Safe è aperto.** Chi legge la memoria o lo schermo vede ciò che vedi tu.
 - **Codice estraneo dentro la pagina mentre Safe è aperto** (un'estensione con permesso sul sito, o un attacco che superasse CSP e Trusted Types). Vede ciò che vedi tu e, finché la scheda può riaprirsi dopo un ricaricamento, può prendersi la chiave dell'account custodita per la ripresa. Bloccare cancella subito quella copia. Dai a estensioni del browser il permesso su Safe solo se ti fidi.
 - **Un amministratore disonesto.** Il reset assistito esiste perché gli amministratori custodiscono una chiave di recupero. Il codice 2FA della persona è richiesto dal server, non dalla matematica: un amministratore che controlla anche il server, con la propria password, può aggirarlo. Dai quel ruolo solo a chi ti fidi davvero.

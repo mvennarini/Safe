@@ -19,6 +19,7 @@ browser (app React, PWA)                       server (Node.js)                 
 - **Un solo processo** serve l'app web e l'API dallo stesso indirizzo, sulla porta 7233. Nessun framework web: `node:http` e poco codice.
 - **Il server non decifra.** Conserva blocchi cifrati, controlla chi può leggere e scrivere cosa, conta i tentativi, tiene le sessioni. Tutta la crittografia delle voci sta in `core/` ed è eseguita nel browser.
 - **Il database** è SQLite tramite `node:sqlite`, il modulo incluso in Node (serve Node 22.18 o più recente). Un solo file, in modalità WAL, con `secure_delete`. Anche gli allegati stanno lì dentro, come blocchi cifrati.
+- **Nell'app per Mac** lo stesso server gira sul Mac, solo per l'app, con `SAFE_APP=1`: ascolta su `127.0.0.1`, vuole un gettone a ogni richiesta e ha un solo utente. Vedi [L'app per Mac](app-mac.md).
 - **Il browser** tiene una copia locale cifrata in IndexedDB e lavora su quella: la rete serve a sincronizzare.
 
 ## Il codice
@@ -32,6 +33,8 @@ browser (app React, PWA)                       server (Node.js)                 
 | `server/api.ts` | Tutte le rotte dell'API, i permessi, le quote, il registro delle attività |
 | `server/db.ts` | Schema, migrazioni, accesso a SQLite |
 | `server/secure.ts` | TOTP, HMAC, cifratura dei segreti 2FA, limiti ai tentativi |
+| `server/cartella.ts` | Solo nell'app per Mac: copia il caveau in una cartella sincronizzata e lo rilegge, con fusione a tre vie e copie in conflitto |
+| `server/ponte.ts` | Solo nell'app per Mac, modalità server: serve l'interfaccia dell'app e inoltra `/api` al server scelto |
 | `server/fuori.ts` | Le sole richieste verso Internet: icone e password violate, con le difese contro SSRF |
 | `web/src/engine.ts` | Il cuore dell'app: accesso, chiavi in memoria, sincronizzazione, coda offline, conflitti, condivisione, rinnovo delle chiavi |
 | `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
@@ -41,6 +44,8 @@ browser (app React, PWA)                       server (Node.js)                 
 | `web/src/tools.ts` | Chiavi SSH, esportazioni di Google Authenticator, QR dalle immagini, icone |
 | `web/src/util.ts` | Tipi di voce e loro campi, TOTP, ricerca, importazione |
 | `web/src/*.tsx` | Interfaccia: accesso (`gate`), home, voci (`items`, `library`), generatore, salute, impostazioni e amministrazione (`pages`), ricerca rapida (`palette`), pagina dei link (`send`) |
+| `web/src/app.ts` | Ponte con l'app per Mac: modalità, Touch ID, appunti, scelta della cartella |
+| `mac/` | L'app per Mac in Swift: finestra, avvio del server interno, Touch ID, menu. Vedi [L'app per Mac](app-mac.md) |
 | `web/src/i18n.ts` | Italiano e inglese |
 | `web/sw.js` | Service worker: solo i file dell'app |
 | `test/` | Test automatici (vedi sotto) |

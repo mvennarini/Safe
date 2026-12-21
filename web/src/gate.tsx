@@ -4,6 +4,7 @@ import * as safe from "./engine.ts";
 import { Door, type Mood } from "./door.ts";
 import { liveCav } from "./caveau.ts";
 import { t } from "./i18n.ts";
+import { APP, LOCAL, publicOrigin } from "./app.ts";
 import { supported } from "./passkey.ts";
 import { download, MASTER_MIN } from "./util.ts";
 import { Btn, CopyBtn, Decode, DotCtx, Field, Notice, OtpInput, Qr, Strength, Title, useAction, useSafe, Wordmark } from "./ui.tsx";
@@ -45,17 +46,20 @@ const submit = (f: () => void) => (e: FormEvent) => { e.preventDefault(); f(); }
 
 // ---------- sblocco ----------
 function Unlock({ work }: { work: Work }) {
-  const s = useSafe(), [pw, setPw] = useState(""), { busy, error, run } = useAction(), [pk, setPk] = useState(false);
-  useEffect(() => { void safe.canUnlockPasskey().then(setPk); }, []);
+  const s = useSafe(), [pw, setPw] = useState(""), { busy, error, run } = useAction(), [pk, setPk] = useState(false), [tid, setTid] = useState(false), asked = useRef(false);
+  const touch = () => void run(() => work(() => safe.unlockTouchId()));
+  // nell'app l'impronta si chiede subito, una volta: e' il modo normale di aprire
+  useEffect(() => { if (APP) void safe.touchIdReady().then((ok) => { setTid(ok); if (ok && !asked.current) { asked.current = true; touch(); } }); else void safe.canUnlockPasskey().then(setPk); }, []);
   const go = () => { if (pw) void run(() => work(() => safe.unlock(pw))).then((ok) => { if (!ok) setPw(""); }); };
   return (
     <form className="gate__form" onSubmit={submit(go)}>
       <Title>{t(`Ciao, ${s.device?.name ?? ""}`, `Hello, ${s.device?.name ?? ""}`)}</Title>
       <input type="text" hidden autoComplete="username" value={s.device?.email ?? ""} readOnly />
       {pk ? <Btn kind="primary" icon="finger" className="btn--block" disabled={busy} onClick={() => void run(() => work(() => safe.unlockPasskey()))}>{t("Apri con la passkey", "Open with passkey")}</Btn> : null}
-      <Field label={t("Password principale", "Master password")} type="password" autoComplete="current-password" autoFocus={!pk} value={pw} onChange={(e) => setPw(e.target.value)} error={error} />
-      <Btn kind={pk ? "ghost" : "primary"} type="submit" busy={busy} className="btn--block">{busy ? t("Apertura in corso", "Opening") : t("Sblocca", "Unlock")}</Btn>
-      <p className="gate__foot"><span>{s.device?.email}</span><button type="button" className="textbtn" onClick={safe.signInAgain}>{t("Non riesci a entrare?", "Can't get in?")}</button></p>
+      {tid ? <Btn kind="primary" icon="finger" className="btn--block" disabled={busy} onClick={touch}>{t("Apri con Touch ID", "Open with Touch ID")}</Btn> : null}
+      <Field label={t("Password principale", "Master password")} type="password" autoComplete="current-password" autoFocus={!pk && !tid} value={pw} onChange={(e) => setPw(e.target.value)} error={error} />
+      <Btn kind={pk || tid ? "ghost" : "primary"} type="submit" busy={busy} className="btn--block">{busy ? t("Apertura in corso", "Opening") : t("Sblocca", "Unlock")}</Btn>
+      <p className="gate__foot"><span>{LOCAL ? "" : s.device?.email}</span><button type="button" className="textbtn" onClick={safe.signInAgain}>{t("Non riesci a entrare?", "Can't get in?")}</button></p>
     </form>
   );
 }
@@ -63,8 +67,18 @@ function Unlock({ work }: { work: Work }) {
 // ---------- accesso ----------
 function Login({ work }: { work: Work }) {
   const s = useSafe(), [step, setStep] = useState<"form" | "code" | "half" | "kit">("form"), [email, setEmail] = useState(s.prefill?.email || s.device?.email || ""), [pw, setPw] = useState(""), [key, setKey] = useState(s.prefill?.key ?? ""), [token, setToken] = useState(""), [wrong, setWrong] = useState(0), [backup, setBackup] = useState(""), [useBackup, setUseBackup] = useState(false);
-  const { busy, error, setError, run } = useAction(), known = !!s.device && s.device.email === email.trim().toLowerCase();
+  const { busy, error, setError, run } = useAction(), known = !!s.device && (LOCAL || s.device.email === email.trim().toLowerCase());
   if (step === "kit") return <Kit work={work} back={() => setStep("form")} email={email} />;
+  if (LOCAL) return (
+    <form className="gate__form" onSubmit={submit(() => void run(() => work(() => safe.loginApp(pw, key || null))))}>
+      <Head title={t("Apri il tuo caveau", "Open your vault")}>{known ? t("Scrivi la password principale.", "Enter your master password.") : t("Su questo Mac servono la password principale e la chiave segreta: la trovi nel foglio salvato quando hai creato il caveau.", "On this Mac you need your master password and your secret key: it is on the sheet you saved when you created the vault.")}</Head>
+      <Field label={t("Password principale", "Master password")} type="password" autoComplete="current-password" autoFocus required value={pw} onChange={(e) => setPw(e.target.value)} />
+      {known && !key ? null : <Field label={t("Chiave segreta", "Secret key")} className="mono" autoComplete="off" required value={key} onChange={(e) => setKey(e.target.value)} placeholder="XXXXXXX-XXXXXXX-…" />}
+      {error ? <Notice>{error}</Notice> : null}
+      <Btn kind="primary" type="submit" busy={busy} className="btn--block">{t("Apri", "Open")}</Btn>
+      <p className="gate__foot">{s.device ? <button type="button" className="textbtn" onClick={() => safe.patch({ phase: "locked" })}>{t("Torna allo sblocco", "Back to unlock")}</button> : <span />}<button type="button" className="textbtn" onClick={() => setStep("kit")}>{t("Ho dimenticato la password", "I forgot my password")}</button></p>
+    </form>
+  );
   const go = () => void run(async () => { await work(async () => setToken(await safe.login(email, pw, key || null))); setStep("code"); });
   const code = (c: string) => void run(() => work(() => safe.loginCode(token, c))).then((ok) => { if (!ok) setWrong((n) => n + 1); });
   if (step === "code") return (
@@ -92,14 +106,14 @@ function Login({ work }: { work: Work }) {
 }
 function Kit({ work, back, email: first }: { work: Work; back: () => void; email: string }) {
   const [email, setEmail] = useState(first), [kit, setKit] = useState(""), [code, setCode] = useState(""), [r, setR] = useState<safe.Reset | null>(null), [key, setKey] = useState(""), { busy, error, run } = useAction();
-  if (key) return <Saved title={t("Password cambiata", "Password changed")} secretKey={key} codes={null} kit={null} email={email} />;
+  if (key) return <Saved title={t("Password cambiata", "Password changed")} secretKey={key} codes={null} kit={null} email={LOCAL ? "" : email} />;
   if (r) return <NewPassword title={t("Scegli la password nuova", "Choose a new password")} hints={[r.email, r.name]} busy={busy} error={error} go={(p) => void run(() => work(async () => setKey(await safe.kitFinish(r, p))))} />;
   return (
     <form className="gate__form" onSubmit={submit(() => void run(() => work(async () => setR(await safe.kitBegin(email, kit, code)))))}>
-      <Head title={t("Kit di recupero", "Recovery kit")}>{t("Serve il codice stampato al primo avvio e il codice a 6 cifre.", "You need the code printed at first setup and your 6-digit code.")}</Head>
-      <Field label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Field label={t("Codice di recupero", "Recovery code")} className="mono" required value={kit} onChange={(e) => setKit(e.target.value)} />
-      <Field label={t("Codice a 6 cifre o di riserva", "6-digit or backup code")} className="mono" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+      <Head title={t("Kit di recupero", "Recovery kit")}>{LOCAL ? t("Scrivi il codice del kit che hai salvato quando hai creato il caveau. Poi scegli una password nuova.", "Enter the kit code you saved when you created the vault. Then choose a new password.") : t("Serve il codice stampato al primo avvio e il codice a 6 cifre.", "You need the code printed at first setup and your 6-digit code.")}</Head>
+      {LOCAL ? null : <Field label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
+      <Field label={t("Codice di recupero", "Recovery code")} className="mono" required autoFocus={LOCAL} value={kit} onChange={(e) => setKit(e.target.value)} />
+      {LOCAL ? null : <Field label={t("Codice a 6 cifre o di riserva", "6-digit or backup code")} className="mono" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />}
       {error ? <Notice>{error}</Notice> : null}
       <Btn kind="primary" type="submit" busy={busy} className="btn--block">{t("Continua", "Continue")}</Btn>
       <p className="gate__foot"><button type="button" className="textbtn" onClick={back}>{t("Indietro", "Back")}</button></p>
@@ -120,7 +134,7 @@ export function NewPassword({ title, hints, busy, error, go, plain }: { title?: 
 function Register({ work }: { work: Work }) {
   const s = useSafe(), setup = s.phase === "setup", [f, setF] = useState({ code: "", name: "", email: "", password: "", again: "" }), [g, setG] = useState(0), [reg, setReg] = useState<safe.Registration | null>(null), [wrong, setWrong] = useState(0);
   const [done, setDone] = useState<{ codes: string[]; secretKey: string; kit: string | null } | null>(null), { busy, error, setError, run } = useAction(), on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  if (done) return <Saved title={t("Salva questo foglio", "Save this sheet")} {...done} email={f.email} />;
+  if (done) return <Saved title={t("Salva questo foglio", "Save this sheet")} {...done} codes={LOCAL ? null : done.codes} email={LOCAL ? "" : f.email} />;
   if (reg) return (
     <div className="gate__form" key="2fa">
       <Head title={t("Verifica in due passaggi", "Two-step verification")}>{t("Inquadra il codice con un'app di autenticazione, poi scrivi le 6 cifre che mostra.", "Scan the code with an authenticator app, then enter the 6 digits it shows.")}</Head>
@@ -131,10 +145,22 @@ function Register({ work }: { work: Work }) {
     </div>
   );
   const go = () => {
+    if (LOCAL && !f.name.trim()) return setError(t("Scrivi come ti chiami: Safe ti saluta così.", "Enter your name: Safe greets you with it."));
     if (f.password.length < 12 || g < MASTER_MIN) return setError(t("Password troppo facile da indovinare. Allungala: quattro o cinque parole a caso vanno bene.", "Password too easy to guess. Make it longer: four or five random words work well."));
     if (f.password !== f.again) return setError(t("Le due password sono diverse.", "The two passwords do not match."));
-    void run(() => work(async () => setReg(await safe.registerBegin(f))));
+    // nell'app non c'e' un secondo fattore da impostare: si crea tutto subito
+    void run(() => work(async () => { const r = await safe.registerBegin(f); if (LOCAL) { const d = await safe.registerFinish(r, ""); setDone({ ...d, codes: [] }); } else setReg(r); }));
   };
+  if (LOCAL) return (
+    <form className="gate__form" onSubmit={submit(go)}>
+      <Head title={t("Crea il tuo caveau", "Create your vault")}>{t("Vive su questo Mac, cifrato. Lo apri solo tu, con la password principale.", "It lives on this Mac, encrypted. Only you can open it, with your master password.")}</Head>
+      <Field label={t("Come ti chiami", "Your name")} required maxLength={80} autoComplete="name" autoCapitalize="words" autoFocus value={f.name} onChange={on("name")} />
+      <div><Field label={t("Password principale", "Master password")} type="password" required autoComplete="new-password" value={f.password} onChange={on("password")} /><Strength value={f.password} hints={[f.name]} onLevel={setG} /></div>
+      <Field label={t("Ripeti la password", "Repeat password")} type="password" required autoComplete="new-password" value={f.again} onChange={on("again")} />
+      {error ? <Notice>{error}</Notice> : null}
+      <Btn kind="primary" type="submit" busy={busy} className="btn--block">{t("Crea il caveau", "Create the vault")}</Btn>
+    </form>
+  );
   return (
     <form className="gate__form" onSubmit={submit(go)}>
       <Head title={setup ? t("Crea il tuo caveau", "Create your vault") : t("Sei stato invitato", "You have been invited")}>{setup ? t("Il primo account è l'amministratore. Il codice di avvio è nel registro del server.", "The first account is the administrator. The setup code is in the server log.") : t("Crea il tuo account. Solo tu potrai leggere le tue password.", "Create your account. Only you will be able to read your passwords.")}</Head>
@@ -157,11 +183,11 @@ function Saved({ title, codes, secretKey, kit, email }: { title: string; codes: 
   );
 }
 export function Sheet({ codes, secretKey, kit, email }: { codes: string[] | null; secretKey: string | null; kit: string | null; email: string }) {
-  const text = [`Safe: ${location.origin}`, `Email: ${email}`, secretKey && `\n${t("Chiave segreta (serve per entrare da un dispositivo nuovo)", "Secret key (needed to sign in on a new device)")}:\n${secretKey}`, kit && `\n${t("Kit di recupero (per rientrare se dimentichi la password)", "Recovery kit (to get back in if you forget your password)")}:\n${kit}`, codes && `\n${t("Codici di riserva, se perdi il telefono", "Backup codes, if you lose your phone")}:\n${codes.join("\n")}`].filter(Boolean).join("\n");
+  const text = [`Safe: ${LOCAL ? t("app per Mac", "Mac app") : publicOrigin()}`, email ? `Email: ${email}` : "", secretKey && `\n${t("Chiave segreta (serve per entrare da un dispositivo nuovo)", "Secret key (needed to sign in on a new device)")}:\n${secretKey}`, kit && `\n${t("Kit di recupero (per rientrare se dimentichi la password)", "Recovery kit (to get back in if you forget your password)")}:\n${kit}`, codes && `\n${t("Codici di riserva, se perdi il telefono", "Backup codes, if you lose your phone")}:\n${codes.join("\n")}`].filter(Boolean).join("\n");
   const row = (l: string, h: string, v: string) => <section><div className="sheet__top"><div><h3>{l}</h3><p className="small muted">{h}</p></div><CopyBtn value={v} secret /></div><code className="mono wrap"><Decode text={v} /></code></section>;
   return <div className="sheet">
     {secretKey ? row(t("Chiave segreta", "Secret key"), t("Serve, con la password, per entrare da un dispositivo nuovo.", "Needed with your password to sign in on a new device."), secretKey) : null}
-    {kit ? row(t("Kit di recupero", "Recovery kit"), t("Fa rientrare te, amministratore, se dimentichi la password.", "Gets you, the administrator, back in if you forget your password."), kit) : null}
+    {kit ? row(t("Kit di recupero", "Recovery kit"), LOCAL ? t("Ti fa rientrare se dimentichi la password.", "Gets you back in if you forget your password.") : t("Fa rientrare te, amministratore, se dimentichi la password.", "Gets you, the administrator, back in if you forget your password."), kit) : null}
     {codes ? <section><div className="sheet__top"><div><h3>{t("Codici di riserva", "Backup codes")}</h3><p className="small muted">{t("Al posto delle 6 cifre se perdi il telefono. Ognuno vale una volta.", "Instead of the 6 digits if you lose your phone. Each works once.")}</p></div><CopyBtn value={codes.join("\n")} secret /></div><ul className="codes mono">{codes.map((c) => <li key={c}>{c}</li>)}</ul></section> : null}
     <div className="row"><Btn sm icon="down" onClick={() => download("safe-kit.txt", text, "text/plain")}>{t("Scarica", "Download")}</Btn><Btn sm icon="note" onClick={() => print()}>{t("Stampa", "Print")}</Btn></div>
     <pre className="printonly">{text}</pre>

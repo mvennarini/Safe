@@ -184,7 +184,13 @@ Solo su `localhost`, per provarlo. In rete serve HTTPS con un certificato che i 
 No. Non c'è un'estensione per i browser: si copia e incolla, aiutati dalla ricerca rapida (Cmd+K o Ctrl+K) e dallo svuotamento automatico degli appunti.
 
 **C'è un'app per iPhone o Android?**
-Non un'app nativa. Safe si installa come app web dal browser (vedi [Primi passi](primi-passi.md)) e funziona anche offline.
+Non un'app nativa. Safe si installa come app web dal browser (vedi [Primi passi](primi-passi.md)) e funziona anche offline. Per il Mac c'è un'app vera, che funziona anche senza server: vedi [L'app per Mac](app-mac.md).
+
+**L'app per Mac non si apre.**
+Se macOS dice che lo sviluppatore non è verificato, aprila con clic destro e poi **Apri**: le build costruite dal codice non sono notarizzate. Se si apre ma dice che il server interno non parte, il motivo è scritto in `~/Library/Logs/Safe/server.log`.
+
+**Sull'altro Mac non vedo le voci della cartella.**
+Controlla in **Impostazioni > Sincronizzazione** che i due Mac usino la stessa cartella e che il servizio (iCloud, Google Drive) l'abbia finita di scaricare. Safe confronta la cartella ogni 30 secondi e a ogni modifica.
 
 **Posso usare l'API da uno script?**
 Non è prevista: l'API serve l'app e può cambiare. Vedi [Architettura](architettura.md).

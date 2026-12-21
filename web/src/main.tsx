@@ -1,3 +1,4 @@
+import { LOCAL } from "./app.ts";
 import { Component, StrictMode, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Home } from "./home.tsx";
 import { setFilter } from "./library.tsx";
@@ -41,7 +42,7 @@ function App() {
 }
 function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
   const s = useSafe(), [page, setPage] = useState<Page>("home"), nav = useRef<HTMLElement>(null), bar = useRef<HTMLSpanElement>(null), work = useRef<HTMLElement>(null);
-  const items: { id: Page; icon: IconName; l: string; s?: string }[] = [{ id: "home", icon: "dial", l: "Home" }, { id: "items", icon: "vault", l: "Password" }, { id: "people", icon: "people", l: t("Condivisi", "Shared") }, { id: "gen", icon: "gen", l: t("Generatore", "Generator"), s: t("Genera", "Generate") }, { id: "health", icon: "health", l: t("Salute", "Health") }, { id: "settings", icon: "settings", l: t("Impostazioni", "Settings"), s: t("Opzioni", "Settings") }, ...(s.me!.role === "admin" ? [{ id: "admin" as const, icon: "admin" as const, l: t("Amministrazione", "Administration"), s: "Admin" }] : [])];
+  const items: { id: Page; icon: IconName; l: string; s?: string }[] = [{ id: "home", icon: "dial", l: "Home" }, { id: "items", icon: "vault", l: "Password" }, ...(LOCAL ? [] : [{ id: "people" as const, icon: "people" as const, l: t("Condivisi", "Shared") }]), { id: "gen", icon: "gen", l: t("Generatore", "Generator"), s: t("Genera", "Generate") }, { id: "health", icon: "health", l: t("Salute", "Health") }, { id: "settings", icon: "settings", l: t("Impostazioni", "Settings"), s: t("Opzioni", "Settings") }, ...(s.me!.role === "admin" && !LOCAL ? [{ id: "admin" as const, icon: "admin" as const, l: t("Amministrazione", "Administration"), s: "Admin" }] : [])];
   const go = (p: Page) => { if (p === page) return; const set = () => { flushSync(() => setPage(p)); work.current?.scrollTo(0, 0); }; if (document.startViewTransition) document.startViewTransition(set); else set(); };
   useLayoutEffect(() => { const place = () => { const on = nav.current?.querySelector<HTMLElement>('[aria-current="page"]'), b = bar.current; if (!on || !b) return; b.style.transform = `translate3d(${on.offsetLeft}px, ${on.offsetTop}px, 0)`; b.style.width = `${on.offsetWidth}px`; b.style.height = `${on.offsetHeight}px`; b.style.opacity = "1"; }; place(); const o = new ResizeObserver(place); o.observe(nav.current!); return () => o.disconnect(); }, [page, s.me!.role]);
   // il nome compare in un'etichetta e si decifra (cipher.ts); sul telefono le etichette non ci sono

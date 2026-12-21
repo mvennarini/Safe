@@ -1,20 +1,23 @@
 import { t } from "./i18n.ts";
 import { getState } from "./engine.ts";
+import { APP, native } from "./app.ts";
 import type { Item, Kind } from "./types.ts";
 
 // ---------- appunti ----------
 let wipeAt = 0, timer = 0;
 /** Forza delle password gia' calcolate: si svuota al blocco, perche' le chiavi sono le password stesse. */
 const strengthCache = new Map<string, number>();
-async function clear() { try { await navigator.clipboard.writeText(""); wipeAt = 0; } catch { /* la pagina non e' in primo piano: si riprova al ritorno */ } }
+async function clear() { try { if (APP) await native("appunti-svuota"); else await navigator.clipboard.writeText(""); wipeAt = 0; } catch { /* la pagina non e' in primo piano: si riprova al ritorno */ } }
 addEventListener("focus", () => { if (wipeAt && Date.now() > wipeAt) void clear(); });
 // bloccando o chiudendo la pagina un segreto copiato non resta negli appunti (se il browser lo permette in quel momento)
 const flush = () => { if (wipeAt) { clearTimeout(timer); void clear(); } strengthCache.clear(); };
 addEventListener("safe-chiusa", flush); addEventListener("pagehide", flush);
 /** Copia e, se e' un segreto, svuota gli appunti dopo il tempo scelto. */
 export async function copy(s: string, secret = false): Promise<void> {
-  await navigator.clipboard.writeText(s); clearTimeout(timer); wipeAt = 0;
   const sec = getState().profile?.prefs.clearClipboard ?? 30;
+  // nell'app copia il Mac: i segreti sono segnati come nascosti (i gestori degli appunti non li tengono) e si svuotano anche ad app in secondo piano
+  if (APP) { await native("appunti", { text: s, secret, after: secret ? sec : 0 }); if (secret && sec) wipeAt = Date.now() + sec * 1000; return; }
+  await navigator.clipboard.writeText(s); clearTimeout(timer); wipeAt = 0;
   if (secret && sec) { wipeAt = Date.now() + sec * 1000; timer = window.setTimeout(clear, sec * 1000); }
 }
 

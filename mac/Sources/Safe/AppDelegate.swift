@@ -1,0 +1,209 @@
+// L'app: prima volta la scelta della modalita', poi il server interno e la finestra con Safe.
+import AppKit
+import SwiftUI
+import WebKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+  var server: Server?
+  var window: NSWindow?
+  var web: WKWebView?
+  let bridge = Bridge()
+  static let background = NSColor(srgbRed: 0.055, green: 0.06, blue: 0.065, alpha: 1)
+
+  func applicationDidFinishLaunching(_ n: Notification) {
+    bridge.app = self
+    NSApp.mainMenu = makeMenu()
+    if let m = Settings.mode { launch(m) } else { showSetup() }
+    // il Mac va in stop o lo schermo si blocca: Safe si chiude
+    let lock: (Notification) -> Void = { [weak self] _ in self?.lockNow() }
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main, using: lock)
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main, using: lock)
+    NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.sessionDidResignActiveNotification, object: nil, queue: .main, using: lock)
+    DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main, using: lock)
+  }
+  func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+  func applicationWillTerminate(_ n: Notification) { bridge.clearClip(); server?.stop() }
+
+  // ---------- finestra ----------
+  private func makeWindow() -> NSWindow {
+    if let w = window { return w }
+    let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    w.title = "Safe"; w.titlebarAppearsTransparent = true; w.backgroundColor = Self.background; w.appearance = NSAppearance(named: .darkAqua)
+    w.minSize = NSSize(width: 860, height: 580); w.isReleasedWhenClosed = false; w.delegate = self
+    w.center(); w.setFrameAutosaveName("Safe")
+    window = w; return w
+  }
+
+  func showSetup() {
+    let w = makeWindow()
+    web = nil
+    let h = NSHostingView(rootView: SetupView { [weak self] mode, folder, url in
+      Settings.mode = mode; Settings.folder = folder; if let url = url { Settings.server = url }
+      self?.launch(mode)
+    })
+    h.sizingOptions = [] // la vista si adatta alla finestra, non il contrario
+    w.contentView = h
+    w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+  }
+
+  func launch(_ mode: Mode) {
+    let w = makeWindow()
+    if web == nil { let h = NSHostingView(rootView: StartingView()); h.sizingOptions = []; w.contentView = h }
+    w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+    let s = Server(mode: mode); server = s
+    s.onExit = { [weak self] why in self?.failed(why) }
+    s.start { [weak self] r in
+      guard let self = self, self.server === s else { return }
+      switch r {
+      case .success: self.openWeb(s)
+      case .failure(let e): self.failed(e.localizedDescription)
+      }
+    }
+  }
+
+  private func openWeb(_ s: Server) {
+    let cookie = HTTPCookie(properties: [.name: "safe-app", .value: s.token, .domain: "127.0.0.1", .path: "/", .discard: "TRUE"])!
+    let store = WKWebsiteDataStore.default()
+    store.httpCookieStore.setCookie(cookie) { [weak self] in
+      guard let self = self else { return }
+      if let v = self.web, self.window?.contentView === v { v.load(URLRequest(url: s.origin)); return }
+      let v = self.makeWeb(s)
+      self.window?.contentView = v
+      v.load(URLRequest(url: s.origin))
+    }
+  }
+
+  private func makeWeb(_ s: Server) -> WKWebView {
+    let c = WKWebViewConfiguration()
+    c.websiteDataStore = .default()
+    let info: [String: Any] = ["mode": s.mode.rawValue, "touchId": TouchID.available, "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", "origin": s.mode == .server ? (Settings.server.map { "\($0.scheme!)://\($0.host!)\($0.port.map { ":\($0)" } ?? "")" } ?? NSNull()) : NSNull()]
+    let json = String(data: try! JSONSerialization.data(withJSONObject: info), encoding: .utf8)!
+    c.userContentController.addUserScript(WKUserScript(source: "Object.defineProperty(window, 'safeApp', { value: Object.freeze(\(json)), writable: false, configurable: false });", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    c.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "safe")
+    c.preferences.isElementFullscreenEnabled = false
+    let v = WKWebView(frame: .zero, configuration: c)
+    v.setValue(false, forKey: "drawsBackground")
+    v.allowsMagnification = false; v.allowsBackForwardNavigationGestures = false
+    v.navigationDelegate = self; v.uiDelegate = self
+    web = v; return v
+  }
+
+  private func failed(_ why: String) {
+    let a = NSAlert()
+    a.messageText = "Safe non riesce a partire"
+    a.informativeText = "\(why)\n\nI tuoi dati non sono toccati. Il registro è in ~/Library/Logs/Safe/server.log."
+    a.addButton(withTitle: "Riprova"); a.addButton(withTitle: "Esci")
+    if let w = window { a.beginSheetModal(for: w) { [weak self] r in if r == .alertFirstButtonReturn, let m = Settings.mode { self?.launch(m) } else { NSApp.terminate(nil) } } }
+    else if a.runModal() == .alertFirstButtonReturn, let m = Settings.mode { launch(m) } else { NSApp.terminate(nil) }
+  }
+
+  /** Riavvia il server con la configurazione nuova e ricarica la pagina: un ricaricamento vero, che resta aperto se lo era. */
+  func restart() {
+    guard let m = Settings.mode else { return }
+    let old = server; server = nil; old?.onExit = nil; old?.stop()
+    launch(m)
+  }
+
+  @objc func lockNow() { web?.evaluateJavaScript("dispatchEvent(new Event('safe-blocca'))") }
+  @objc func reload() { web?.reload() }
+  @objc func changeMode() {
+    let a = NSAlert()
+    a.messageText = "Cambiare modalità?"
+    a.informativeText = "Safe si chiude e torna alla scelta iniziale. I dati di ogni modalità restano su questo Mac: tornando indietro li ritrovi."
+    a.addButton(withTitle: "Cambia"); a.addButton(withTitle: "Annulla")
+    guard a.runModal() == .alertFirstButtonReturn else { return }
+    bridge.clearClip()
+    let old = server; server = nil; old?.onExit = nil; old?.stop()
+    Settings.mode = nil; showSetup()
+  }
+
+  // ---------- cartella sincronizzata ----------
+  func chooseFolder(_ done: @escaping (Bool) -> Void) {
+    guard let w = window else { return done(false) }
+    let p = NSOpenPanel()
+    p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false
+    p.prompt = "Usa questa cartella"
+    p.message = "Scegli dove tenere il caveau cifrato: una cartella di iCloud Drive, Google Drive, Dropbox o di un disco di rete. Sugli altri Mac sceglierai la stessa."
+    let icloud = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+    if FileManager.default.fileExists(atPath: icloud.path) { p.directoryURL = icloud }
+    p.beginSheetModal(for: w) { [weak self] r in
+      guard r == .OK, let u = p.url else { return done(false) }
+      done(true); self?.setFolder(u.path)
+    }
+  }
+  func setFolder(_ path: String?) { Settings.folder = path; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.restart() } }
+
+  // ---------- menu ----------
+  private func makeMenu() -> NSMenu {
+    let main = NSMenu()
+    func item(_ t: String, _ a: Selector?, _ k: String = "", _ m: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem { let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = m; i.target = target; return i }
+    let appMenu = NSMenu()
+    appMenu.addItem(item("Informazioni su Safe", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+    appMenu.addItem(.separator())
+    appMenu.addItem(item("Blocca Safe", #selector(lockNow), "l", target: self))
+    appMenu.addItem(item("Cambia modalità…", #selector(changeMode), target: self))
+    appMenu.addItem(.separator())
+    appMenu.addItem(item("Nascondi Safe", #selector(NSApplication.hide(_:)), "h"))
+    appMenu.addItem(item("Nascondi altre", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
+    appMenu.addItem(.separator())
+    appMenu.addItem(item("Esci da Safe", #selector(NSApplication.terminate(_:)), "q"))
+    let edit = NSMenu(title: "Modifica")
+    edit.addItem(item("Annulla", Selector(("undo:")), "z")); edit.addItem(item("Ripeti", Selector(("redo:")), "z", [.command, .shift])); edit.addItem(.separator())
+    edit.addItem(item("Taglia", #selector(NSText.cut(_:)), "x")); edit.addItem(item("Copia", #selector(NSText.copy(_:)), "c")); edit.addItem(item("Incolla", #selector(NSText.paste(_:)), "v"))
+    edit.addItem(item("Seleziona tutto", #selector(NSText.selectAll(_:)), "a"))
+    let view = NSMenu(title: "Vista")
+    view.addItem(item("Ricarica", #selector(reload), "r", target: self))
+    view.addItem(item("A tutto schermo", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
+    let win = NSMenu(title: "Finestra")
+    win.addItem(item("Riduci a icona", #selector(NSWindow.performMiniaturize(_:)), "m")); win.addItem(item("Ingrandisci", #selector(NSWindow.performZoom(_:))))
+    win.addItem(item("Chiudi", #selector(NSWindow.performClose(_:)), "w"))
+    for (title, menu) in [("Safe", appMenu), ("Modifica", edit), ("Vista", view), ("Finestra", win)] { let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.submenu = menu; main.addItem(i) }
+    NSApp.windowsMenu = win
+    return main
+  }
+}
+
+// ---------- la pagina: navigazione, file, finestre ----------
+extension AppDelegate: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+  private func ours(_ u: URL?) -> Bool { guard let u = u, let s = server else { return false }; return u.host == "127.0.0.1" && u.port == s.port }
+
+  func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    if a.shouldPerformDownload { return decisionHandler(.download) }
+    guard let u = a.request.url else { return decisionHandler(.cancel) }
+    if ours(u) || u.scheme == "blob" || u.scheme == "about" { return decisionHandler(.allow) }
+    // ogni altro indirizzo si apre nel browser, mai dentro Safe
+    if ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
+    decisionHandler(.cancel)
+  }
+  func webView(_ w: WKWebView, decidePolicyFor r: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+    decisionHandler(r.canShowMIMEType && r.isForMainFrame ? .allow : r.canShowMIMEType ? .allow : .download)
+  }
+  func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
+  func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
+  func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String, completionHandler: @escaping (URL?) -> Void) {
+    let p = NSSavePanel(); p.nameFieldStringValue = name; p.canCreateDirectories = true
+    p.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+    guard let win = window else { return completionHandler(nil) }
+    p.beginSheetModal(for: win) { res in
+      guard res == .OK, let u = p.url else { return completionHandler(nil) }
+      try? FileManager.default.removeItem(at: u) // ha gia' confermato la sostituzione
+      completionHandler(u)
+    }
+  }
+  func webView(_ w: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+    let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.canChooseDirectories = false; o.canChooseFiles = true
+    guard let win = window else { return completionHandler(nil) }
+    o.beginSheetModal(for: win) { r in completionHandler(r == .OK ? o.urls : nil) }
+  }
+  func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    if let u = a.request.url, ["http", "https", "mailto"].contains(u.scheme ?? ""), !ours(u) { NSWorkspace.shared.open(u) }
+    return nil
+  }
+  func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+    let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
+  }
+  func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+    let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Annulla"); completionHandler(a.runModal() == .alertFirstButtonReturn)
+  }
+  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+}

@@ -1,5 +1,6 @@
 // Il poco HTTP che serve, senza framework: meno codice di altri fra la rete e le password.
 import http from "node:http";
+import crypto from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 import { isIP } from "node:net";
@@ -16,7 +17,9 @@ export interface Limit { max: number; raw?: boolean; before?: (r: Req) => (() =>
 /** Risposta che non e' JSON (allegati, icone). Sempre scaricata come file e con nosniff: il browser non la interpreta mai come pagina. */
 export class Raw { body: Buffer; type: string; constructor(body: Buffer, type = "application/octet-stream") { this.body = body; this.type = type; } }
 export type Route = [string, string, Handler, Limit?];
-export interface Config { url: URL; trustProxy: boolean; dist: string }
+/** `app`: Safe gira dentro l'app per Mac. Ogni richiesta, pagine comprese, deve portare il gettone che l'app ha messo nel
+ *  suo cookie all'avvio: gli altri programmi del Mac non parlano con questo server nemmeno se trovano la porta. */
+export interface Config { url: URL; trustProxy: boolean; dist: string; app?: { token: string } }
 
 const CSP = [
   "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "font-src 'self'", "img-src 'self' data: blob:", "connect-src 'self'",
@@ -33,13 +36,18 @@ export function headers(https: boolean): Record<string, string> {
 const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8" };
 
 /** I file dell'app si leggono tutti all'avvio: un percorso richiesto e' solo una chiave in questa mappa, mai un file su disco. */
-function loadStatic(dir: string) {
+export function loadStatic(dir: string) {
   const files = new Map<string, { body: Buffer; type: string }>();
   const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else files.set("/" + relative(dir, p).split(sep).join("/"), { body: readFileSync(p), type: MIME[extname(p)] ?? "application/octet-stream" }); } };
   try { walk(dir); } catch { console.warn("Interfaccia non trovata: esegui npm run build."); }
   return files;
 }
 
+/** Il cookie che l'app mette nella sua vista web all'avvio, confrontato in tempo costante. */
+export function appGate(req: http.IncomingMessage, token: string): boolean {
+  const c = Buffer.from((req.headers.cookie ?? "").split(/;\s*/).find((x) => x.startsWith("safe-app="))?.slice(9) ?? ""), g = Buffer.from(token);
+  return c.length === g.length && crypto.timingSafeEqual(c, g);
+}
 const MAX_BODY = 64 * 1024;
 async function readBody(req: http.IncomingMessage, max: number, raw = false): Promise<any> {
   if (Number(req.headers["content-length"] ?? 0) > max) throw new Err(413, "troppo_grande");
@@ -56,12 +64,14 @@ export function serve(cfg: Config, routes: Route[]) {
   const https = cfg.url.protocol === "https:", name = https ? "__Host-safe" : "safe", base = headers(https), files = loadStatic(cfg.dist); let warned = false;
   // l'anteprima dei link (og:image) vuole indirizzi completi: li scrive qui l'indirizzo vero del sito
   const idx = files.get("/index.html"); if (idx) idx.body = Buffer.from(idx.body.toString("utf8").replaceAll("%SAFE_URL%", cfg.url.origin));
+  const gate = cfg.app ? cfg.app.token : null;
   const table = routes.map(([m, p, h, l]) => ({ m, l, re: new RegExp(`^/api${p.replace(/:id/g, "([A-Za-z0-9_-]{1,200})")}$`), h }));
   return http.createServer({ headersTimeout: 15e3, requestTimeout: 120e3, maxHeaderSize: 16384 }, async (req, res) => {
     const send = (status: number, body: Buffer | string, h: Record<string, string>) => { res.writeHead(status, { ...base, ...h }); res.end(req.method === "HEAD" ? undefined : body); };
     const json = (status: number, v: unknown, h: Record<string, string> = {}) => send(status, JSON.stringify(v ?? {}), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h });
     let after: (() => void) | void = undefined;
     try {
+      if (gate && !appGate(req, gate)) { res.writeHead(403, { ...base, "Content-Type": "text/plain" }); res.end(); return; }
       const u = new URL(req.url ?? "/", cfg.url), method = req.method ?? "GET";
       if (!u.pathname.startsWith("/api/")) {
         if (method !== "GET" && method !== "HEAD") return json(405, { error: "metodo" });

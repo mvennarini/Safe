@@ -7,13 +7,30 @@ import { api } from "./api.ts";
 import { serve } from "./http.ts";
 
 const root = join(import.meta.dirname, "..");
-const env = process.env, dir = env.SAFE_DATA ?? join(root, "data"), port = Number(env.PORT ?? 7233);
+const env = process.env;
+// Dentro l'app per Mac: il gettone arriva dall'app sulla prima riga dello standard input (non nell'ambiente, che altri processi
+// possono leggere), e quando l'app si chiude lo standard input finisce e il server se ne va con lei.
+const app = env.SAFE_APP === "1" ? await new Promise<{ token: string }>((ok) => {
+  let buf = ""; const on = (c: Buffer) => { buf += c.toString("utf8"); const i = buf.indexOf("\n"); if (i < 0) return; process.stdin.off("data", on); ok({ token: buf.slice(0, i).trim() }); };
+  process.stdin.on("data", on); process.stdin.on("end", () => process.exit(0));
+}) : undefined;
+if (app && !/^[A-Za-z0-9_-]{32,128}$/.test(app.token)) { console.error("Gettone dell'app non valido."); process.exit(1); }
+const  dir = env.SAFE_DATA ?? join(root, "data"), port = Number(env.PORT ?? 7233);
 const url = new URL(env.SAFE_URL ?? `http://localhost:${port}`);
 const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+if (app && url.hostname !== "127.0.0.1") { console.error("Nell'app SAFE_URL deve essere su 127.0.0.1."); process.exit(1); }
 if (url.protocol !== "https:" && !local) {
   console.error(`SAFE_URL=${url.origin}: fuori da localhost serve https, altrimenti il browser blocca cifratura, passkey e uso offline.`);
   process.exit(1);
 }
+// L'app con un server di casa: qui solo le pagine firmate e il ponte verso quel server, niente database
+if (app && env.SAFE_REMOTE) {
+  const remote = new URL(env.SAFE_REMOTE); if (remote.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(remote.hostname)) { console.error("Il server deve essere su https."); process.exit(1); }
+  const data = env.SAFE_DATA ?? join(root, "data"); process.umask(0o077); mkdirSync(data, { recursive: true, mode: 0o700 });
+  const b = (await import("./ponte.ts")).bridge({ url, dist: join(root, "dist"), token: app.token, remote, data });
+  b.listen(port, "127.0.0.1", () => console.log("SAFE_PRONTO"));
+  b.on("error", (e) => { console.error("Il server non parte:", e.message); process.exit(1); });
+} else {
 const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version as string;
 // database, copie e chiave leggibili solo da Safe, anche quelli creati prima di questa regola
 process.umask(0o077);
@@ -35,12 +52,19 @@ try { backup(); } catch (e) { console.error("Backup non riuscito:", e); }
 setInterval(() => { try { backup(); } catch (e) { console.error("Backup non riuscito:", e); } }, 3600e3).unref();
 
 let setupCode: string | undefined;
-if (!store.get("SELECT 1 FROM users LIMIT 1")) {
+if (!app && !store.get("SELECT 1 FROM users LIMIT 1")) {
   const A = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   if (env.SAFE_SETUP_CODE && env.SAFE_SETUP_CODE.replace(/[^0-9A-Z]/gi, "").length < 8) { console.error("SAFE_SETUP_CODE troppo corto: servono almeno 8 lettere o cifre (oppure toglilo e Safe ne crea uno)."); process.exit(1); }
   setupCode = (env.SAFE_SETUP_CODE || Array.from(crypto.randomBytes(8), (b) => A[b & 31]).join("").replace(/(.{4})/, "$1-")).toUpperCase();
   console.log(`\n  Safe e' pronto per il primo account.\n  Apri ${url.origin} e inserisci questo codice: ${setupCode}\n`);
 }
-const server = serve({ url, trustProxy: env.TRUST_PROXY === "1", dist: join(root, "dist") }, api({ store, url, setupCode, version }));
-server.listen(port, env.HOST ?? (local && !env.SAFE_DATA ? "127.0.0.1" : "0.0.0.0"), () => console.log(`Safe ${version} in ascolto sulla porta ${port} (${url.origin})`));
-for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => { server.close(); server.closeAllConnections(); store.close(); process.exit(0); });
+const bus: { notify?: () => void; folder?: () => unknown } = {};
+const server = serve({ url, trustProxy: !app && env.TRUST_PROXY === "1", dist: join(root, "dist"), app }, api({ store, url, setupCode, version, app: !!app, bus }));
+// la cartella sincronizzata (iCloud Drive, Google Drive, Dropbox...) esiste solo nell'app
+const folder = app && env.SAFE_FOLDER ? (await import("./cartella.ts")).replicate(store, env.SAFE_FOLDER, () => bus.notify?.()) : null;
+if (folder) bus.folder = folder.state;
+server.on("request", (req, res) => { if (folder && req.method !== "GET") res.once("finish", () => folder.soon()); });
+server.listen(port, app ? "127.0.0.1" : env.HOST ?? (local && !env.SAFE_DATA ? "127.0.0.1" : "0.0.0.0"), () => console.log(app ? "SAFE_PRONTO" : `Safe ${version} in ascolto sulla porta ${port} (${url.origin})`));
+server.on("error", (e) => { console.error("Il server non parte:", e.message); process.exit(1); });
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => { folder?.stop(); server.close(); server.closeAllConnections(); store.close(); process.exit(0); });
+}

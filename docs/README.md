@@ -5,6 +5,7 @@
 - [Introduzione](introduzione.md)
 - [Installazione](installazione.md)
 - [Primi passi](primi-passi.md)
+- [L'app per Mac](app-mac.md)
 
 ## Usare Safe
 

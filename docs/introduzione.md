@@ -39,7 +39,7 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 Queste cose oggi non ci sono. Se ti servono, Safe non è ancora lo strumento giusto.
 
 - **Nessuna estensione per il browser e nessuna compilazione automatica dei moduli.** Per entrare in un sito copi nome utente e password da Safe (gli appunti si svuotano da soli) e li incolli.
-- **Nessuna app nativa** per iPhone, Android, Mac o Windows. Safe è una web app installabile (PWA). Questo ha conseguenze sulla sicurezza, spiegate in [Sicurezza](sicurezza.md).
+- **Nessuna app nativa** per iPhone, Android o Windows. Safe è una web app installabile (PWA), con conseguenze sulla sicurezza spiegate in [Sicurezza](sicurezza.md). Fa eccezione il Mac: [l'app per Mac](app-mac.md) funziona anche senza server, da sola o con una cartella sincronizzata.
 - **Nessuna revisione di sicurezza professionale esterna.** Il codice ha test automatici, ma nessuno esterno lo ha ancora esaminato. Tieni una copia delle password importanti anche altrove finché non ti fidi.
 - **Nessuna certificazione** di alcun ente.
 - Nessun gruppo di utenti, nessun SSO, nessuna API pubblica documentata per integrazioni esterne (l'API esiste ma è quella interna dell'app, descritta in [Architettura](architettura.md)).

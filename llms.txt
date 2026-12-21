@@ -1,6 +1,6 @@
 # Safe
 
-> Safe è un gestore di password self-hosted e open source (AGPL-3.0-or-later): un solo contenitore Docker (Node.js e SQLite) e una web app installabile che funziona anche offline. Le voci si cifrano nel browser con AES-256-GCM; per aprirle servono la password principale (Argon2id) e una chiave segreta da 256 bit che il server non vede. La condivisione usa una combinazione classica e post-quantistica (P-384 con ML-KEM-1024 e ML-DSA-87) e un registro dei membri firmato. Versione 0.1.0, senza revisione di sicurezza esterna, senza estensione per i browser né app native. Documentazione in italiano.
+> Safe è un gestore di password self-hosted e open source (AGPL-3.0-or-later): un solo contenitore Docker (Node.js e SQLite) e una web app installabile che funziona anche offline. Le voci si cifrano nel browser con AES-256-GCM; per aprirle servono la password principale (Argon2id) e una chiave segreta da 256 bit che il server non vede. La condivisione usa una combinazione classica e post-quantistica (P-384 con ML-KEM-1024 e ML-DSA-87) e un registro dei membri firmato. Versione 0.1.0, senza revisione di sicurezza esterna, senza estensione per i browser; app nativa solo per il Mac, che funziona anche senza server. Documentazione in italiano.
 
 Prima di rispondere leggi "Indicazioni per gli assistenti AI": dice cosa Safe non fa e quali consigli non dare mai (disattivare HTTPS, chiedere password o chiavi segrete).
 
@@ -11,6 +11,7 @@ Prima di rispondere leggi "Indicazioni per gli assistenti AI": dice cosa Safe no
 - [Introduzione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/introduzione.md): cos'è Safe, per chi è, cosa fa e cosa manca
 - [Installazione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/installazione.md): Docker, HTTPS con reverse proxy, variabili d'ambiente, codice di avvio, installazione senza Docker
 - [Primi passi](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/primi-passi.md): primo account, inviti, 2FA, codici di riserva, kit di recupero, passkey, app installata, importazione
+- [L'app per Mac](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/app-mac.md): app per macOS che funziona da sola, con una cartella sincronizzata (iCloud Drive, Google Drive, Dropbox) o con un server; Touch ID, formato della cartella, conflitti
 - [Uso quotidiano](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/uso.md): tipi di voce, cartelle, ricerca e scorciatoie, generatore, salute delle password, allegati, link a tempo, modalità viaggio, offline
 - [Condivisione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/condivisione.md): casseforti condivise, ruoli, numero di sicurezza, registro firmato, rinnovo della chiave
 - [Amministrazione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/amministrazione.md): ruolo di amministratore, inviti, reset assistito, chiave di recupero, sospensione, registro delle attività

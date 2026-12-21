@@ -10,6 +10,7 @@ Password manager da ospitare in casa propria. Le password si cifrano nel browser
 - Più persone, casseforti condivise con permessi, condivisione di una singola voce
 - Accesso con password principale e 2FA obbligatoria, oppure passkey (Face ID, impronta, chiave fisica)
 - App installabile (PWA) che si apre, legge e modifica senza rete, poi si sincronizza
+- App per Mac che funziona anche senza server: solo sul Mac, su più Mac con una cartella di iCloud Drive o Google Drive, o collegata al tuo server; con Touch ID
 - Generatore, controllo di password deboli e ripetute, tutto sul dispositivo
 - Importa da Bitwarden, Vaultwarden, Chrome, Safari, Firefox; esporta in un file cifrato
 - Italiano e inglese
@@ -48,6 +49,10 @@ Con Nginx Proxy Manager: inoltra a `http`, porta `7233`, certificato SSL e "Forc
 | `TRUST_PROXY` | `0` | `1` solo dietro un proxy tuo |
 | `SAFE_BIND` | `127.0.0.1` | Interfaccia su cui ascolta Docker |
 | `SAFE_SETUP_CODE` | casuale | Codice per il primo account |
+
+## App per Mac
+
+Per chi vuole solo l'app, senza server: `./mac/build.sh --installa` costruisce `Safe.app` e la mette in `/Applications` (servono gli strumenti di Xcode e Node 22.18). Alla prima apertura si sceglie dove vive il caveau. Dettagli in [L'app per Mac](docs/app-mac.md).
 
 ## Copie di sicurezza
 

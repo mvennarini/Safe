@@ -32,13 +32,18 @@ const credentials = (b: any) => {
 };
 
 export interface Quota { vault: number; user: number; page: number; /** allegati per proprietario (e per cassaforte) */ files?: number; /** un allegato, gia' cifrato */ file?: number }
-export interface Options { store: Store; url: URL; setupCode?: string; version: string; quota?: Quota; /** solo per le prove */ net?: Net; fetch?: typeof fetch }
+/** `app`: dentro l'app per Mac, con una persona sola. Il server ascolta solo sul Mac e risponde solo all'app (vedi http.ts):
+ *  niente codice di avvio, niente secondo fattore, niente sessioni. Le chiavi restano dove sono sempre state: password e chiave segreta.
+ *  `bus` lo usa la cartella sincronizzata (cartella.ts) per dire ai dispositivi aperti che e' arrivato qualcosa. */
+export interface Options { store: Store; url: URL; setupCode?: string; version: string; quota?: Quota; app?: boolean; bus?: { notify?: () => void; folder?: () => unknown }; /** solo per le prove */ net?: Net; fetch?: typeof fetch }
 /** Byte cifrati al massimo: per cassaforte (deve stare in un solo rinnovo di chiave), per proprietario, per pagina di sincronizzazione.
  * Gli allegati stanno a parte: 1 GiB per proprietario, 25 MiB l'uno (piu' il poco che aggiunge la cifratura). */
 const QUOTA = { vault: 16e6, user: 64e6, page: 2e6 }, FILES = 1024 ** 3, FILE = 25 * 1024 ** 2 + 4096;
 
 export function api(o: Options): Route[] {
   const s = o.store, limits = new Limits(s), rp = { id: o.url.hostname, origin: o.url.origin };
+  // versioni di una voce che hanno perso contro un altro Mac della cartella: il dispositivo ne fa una copia in conflitto e le toglie
+  if (o.app) s.run("CREATE TABLE IF NOT EXISTS lost (id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, key_version INTEGER NOT NULL, blob TEXT NOT NULL, at INTEGER NOT NULL) STRICT");
   const quota: Quota = o.quota ?? QUOTA, filesQuota = quota.files ?? FILES, fileMax = quota.file ?? FILE;
   // Nuova a ogni avvio. Un dispositivo dice fin dove era arrivato e in quale epoca: se qui quel punto non esiste,
   // il database e' stato ripristinato da una copia piu' vecchia, anche se nel frattempo il contatore e' gia' risalito.
@@ -86,6 +91,11 @@ export function api(o: Options): Route[] {
   // ---------- sessioni ----------
   interface Me { user: Row; session: Row }
   function me(r: Req): Me {
+    if (o.app) {
+      // nell'app c'e' una persona sola, e arrivare fin qui vuol dire essere l'app: le chiavi servono comunque per leggere
+      const all = s.all("SELECT * FROM users LIMIT 2"); if (all.length !== 1) throw new Err(401, "accesso");
+      return { user: all[0], session: { id: "app", user_id: all[0].id, reauth_until: Infinity } };
+    }
     const ss = r.cookie ? s.get("SELECT * FROM sessions WHERE hash = ?", sha(r.cookie)) : undefined;
     if (!ss) throw new Err(401, "accesso");
     if (ss.ended) throw new Err(401, ss.ended);
@@ -119,6 +129,7 @@ export function api(o: Options): Route[] {
   /** Chiude le connessioni e le toglie subito dall'elenco: scrivere su una gia' chiusa fermerebbe il server. */
   const hangUp = (userId: string, which: (session: string) => boolean) => { const set = live.get(userId); for (const l of [...(set ?? [])]) if (which(l.session)) { set!.delete(l); l.res.end(); } };
   const ping = (ids: Iterable<string>) => { for (const u of new Set(ids)) for (const l of live.get(u) ?? []) l.res.write("data: novita\n\n"); };
+  if (o.bus) o.bus.notify = () => ping(s.all("SELECT id FROM users").map((u) => u.id as string));
   const everyone = () => s.all("SELECT id FROM users").map((u) => u.id as string);
   // chi e' in viaggio con questa cassaforte nascosta non riceve nemmeno l'avviso che e' cambiata
   const membersOf = (v: string) => s.all("SELECT m.user_id FROM members m JOIN users u ON u.id = m.user_id WHERE m.vault_id = ? AND NOT (m.hide AND u.travel)", v).map((m) => m.user_id as string);
@@ -157,6 +168,8 @@ export function api(o: Options): Route[] {
         .map((p) => ({ id: p.id, name: p.name, transports: JSON.parse(p.transports), accountBox: p.account_box, createdAt: p.created_at, usedAt: p.used_at })),
       recoveryPub: JSON.parse(s.get("SELECT public_id FROM recovery")!.public_id),
       recoveryShare: share?.box ?? null,
+      // nell'app il kit si apre sul Mac stesso: la scatola serve qui (e' chiusa con il codice del kit)
+      ...(o.app ? { kitBox: u.kit_box } : {}),
     };
   }
 
@@ -203,7 +216,8 @@ export function api(o: Options): Route[] {
     if (w) throw new Err(429, "attendi", { secondi: w });
     let invite: Row | null = null;
     if (users() === 0) {
-      if (!o.setupCode || !same(sha(String(r.body.code ?? "").trim().toUpperCase()), sha(o.setupCode))) { limits.fail(key); throw new Err(403, "codice"); }
+      if (o.app) { /* il primo avvio dell'app: chi arriva qui e' l'app stessa */ }
+      else if (!o.setupCode || !same(sha(String(r.body.code ?? "").trim().toUpperCase()), sha(o.setupCode))) { limits.fail(key); throw new Err(403, "codice"); }
     } else {
       invite = s.get("SELECT i.* FROM invites i JOIN users u ON u.id = i.created_by WHERE i.hash = ? AND i.expires_at > ? AND u.role = 'admin' AND u.status = 'active'", sha(String(r.body.invite ?? "")), Date.now()) ?? null;
       if (!invite) { limits.fail(key); throw new Err(403, "invito"); }
@@ -220,7 +234,7 @@ export function api(o: Options): Route[] {
     const p = peek(r.body.token, "registrazione"), b = r.body, c = credentials(b);
     p.tries = (p.tries ?? 0) + 1;
     if (p.tries > 10) { pending.delete(sha(b.token)); throw new Err(410, "scaduto"); }
-    const step = checkTotp(p.totp, String(b.code ?? ""), 0);
+    const step = o.app ? 0 : checkTotp(p.totp, String(b.code ?? ""), 0);
     if (step === null) throw new Err(403, "codice");
     const pub = publicId(b.publicId), now = Date.now();
     const codes = s.tx(() => {
@@ -339,7 +353,7 @@ export function api(o: Options): Route[] {
     const out = page(s.each(`SELECT i.* FROM items i WHERE i.vault_id IN (SELECT vault_id FROM members WHERE user_id = ? AND accepted = 1 AND NOT (hide AND ?)) AND i.rev > ? AND (i.rev, i.id) > (?, ?) ORDER BY i.rev, i.id`, user.id, user.travel, since, cr, ci));
     if (after !== null) return out;
     return {
-      ...out, rev, epoch, full: !known, rewound: !known && was > 0, me: bundle(user),
+      ...out, rev, epoch, full: !known, rewound: !known && was > 0, me: bundle(user), ...(o.app ? { lost: s.all("SELECT id, vault_id vault, key_version keyVersion, blob FROM lost ORDER BY at LIMIT 200") } : {}),
       people: s.all("SELECT id, name, email, role, status, public_id FROM users ORDER BY name").map((p) => ({ id: p.id, name: p.name, email: p.email, role: p.role, active: p.status === "active", publicId: JSON.parse(p.public_id) })),
       vaults: s.all("SELECT v.*, m.role, m.box, m.accepted, m.hide FROM members m JOIN vaults v ON v.id = m.vault_id WHERE m.user_id = ? AND NOT (m.hide AND ?)", user.id, user.travel).map((v) => ({ id: v.id, kind: v.kind, meta: v.meta, keyVersion: v.key_version, seq: v.seq, tip: sha(s.get("SELECT body FROM rosters WHERE vault_id = ? AND seq = ?", v.id, v.seq)!.body), role: v.role, box: v.box, accepted: !!v.accepted, stale: !!v.stale, hide: !!v.hide, members: membersNow(v.id) })),
     };
@@ -711,7 +725,9 @@ export function api(o: Options): Route[] {
   const fileBody: Limit = { max: fileMax, raw: true, before: (r) => { const u = me(r).user.id; rate(`carica|${u}`, 200, 3600e3); const all = slot("carica", 4); let mine: () => void; try { mine = slot(`carica|${u}`, 2); } catch (e) { all(); throw e; } return () => { all(); mine(); }; } };
 
   return [
-    ["GET", "/stato", () => ({ setup: users() === 0, version: o.version })],
+    ["GET", "/stato", () => ({ setup: users() === 0, version: o.version, app: !!o.app })],
+    // solo nell'app: chi entra da un Mac nuovo della cartella sincronizzata riceve le sue scatole e le apre con password e chiave segreta
+    ...(o.app ? [["GET", "/io", (r: Req) => ({ me: bundle(me(r).user) })] as Route, ["GET", "/cartella", () => ({ folder: o.bus?.folder?.() ?? null })] as Route, ["DELETE", "/persi/:id", (r: Req, [x]: string[]) => { me(r); s.run("DELETE FROM lost WHERE id = ?", x); return {}; }] as Route] : []),
     ["GET", "/salute", () => { s.get("SELECT 1"); return { ok: true }; }],
     ["POST", "/registrazione", registerBegin], ["POST", "/registrazione/fine", registerFinish, { max: 256 * 1024 }],
     ["POST", "/accesso/inizio", loginBegin], ["POST", "/accesso", login], ["POST", "/accesso/codice", loginCode],

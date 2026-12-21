@@ -7,6 +7,7 @@ import { scriptUrl } from "./trust.ts";
 import * as db from "./local.ts";
 import * as pk from "./passkey.ts";
 import { t } from "./i18n.ts";
+import { APP, LOCAL, native, publicOrigin } from "./app.ts";
 import type { Attachment, Entry, Item, Offer, Person, Prefs, Profile, RawItem, RawMe, RawPerson, RawVault, Role, Vault } from "./types.ts";
 
 export type Phase = "boot" | "setup" | "register" | "login" | "locked" | "open";
@@ -121,11 +122,14 @@ export async function boot() {
 }
 
 // ---------- iscrizione ----------
+/** Nell'app c'e' una persona sola: l'email serve solo al server, che la vuole, e non esce mai dal Mac. */
+export const APP_EMAIL = "mac@safe.locale";
 export interface Registration { token: string; userId: string; role: "admin" | "user"; totp: string; otpauth: string; recoveryPub: c.PublicId | null; email: string; name: string; password: string }
 export async function registerBegin(a: { code?: string; email: string; name: string; password: string }): Promise<Registration> {
   await guardPending();
-  const r = await call("POST", "/registrazione", { code: a.code, invite: state.invite?.token, email: a.email });
-  return { ...r, email: a.email.trim().toLowerCase(), name: a.name.trim(), password: a.password };
+  const email = LOCAL ? APP_EMAIL : a.email;
+  const r = await call("POST", "/registrazione", { code: a.code, invite: state.invite?.token, email });
+  return { ...r, email: email.trim().toLowerCase(), name: a.name.trim(), password: a.password };
 }
 let prepared: { token: string; body: any; kit: string | null; account: Bytes } | null = null;
 export async function registerFinish(r: Registration, code: string): Promise<{ codes: string[]; secretKey: string; kit: string | null }> {
@@ -175,6 +179,26 @@ export async function login(email: string, password: string, secretCode: string 
   return token;
 }
 let loginWrap: Bytes | null = null;
+/** Nell'app (un Mac nuovo della cartella, o dopo essere usciti): niente server da convincere, le scatole si aprono qui. */
+export async function loginApp(password: string, secretCode: string | null) {
+  const { me } = (await call("GET", "/io")) as { me: RawMe };
+  const secret = secretCode ? await c.fromCode(secretCode) : state.device?.userId === me.id ? c.unb64(state.device.secretKey) : null;
+  if (!secret) throw fail(t("Serve la chiave segreta.", "The secret key is needed."));
+  await openWith(me, await unwrap(me, password, secret));
+}
+/** Touch ID nell'app: la chiave dell'account la tiene l'app, cifrata con una chiave del Secure Enclave che si usa solo con l'impronta. */
+export const touchIdReady = async () => { const me = await db.get<RawMe>("me"); return !!(APP?.touchId && me && (await native<boolean>("touchid-stato", { user: me.id }).catch(() => false))); };
+export async function unlockTouchId() {
+  const me = await db.get<RawMe>("me"); if (!me) throw new ApiError(401, { error: "accesso" });
+  let k: string;
+  // annullare non e' un errore: si resta sulla password senza messaggi
+  try { k = await native<string>("touchid-apri", { user: me.id }); } catch (e) { const m = e instanceof Error ? e.message : ""; throw fail(/annullat/i.test(m) ? "" : m || t("Touch ID non ha funzionato.", "Touch ID did not work.")); }
+  // la chiave che torna deve aprire davvero questo account: openWith controlla la chiave privata contro quella pubblica
+  await openWith(me, c.unb64(k));
+}
+export async function setTouchId(on: boolean) {
+  if (on) await native("touchid-salva", { user: state.me!.id, key: c.b64(keys!.account) }); else await native("touchid-togli");
+}
 export async function loginCode(token: string, code: string) {
   const { me } = await call("POST", "/accesso/codice", { token, code, device: deviceName() });
   const account = await c.open(loginWrap!, X.account(me.id, "password"), c.unb64(me.accountBox)); loginWrap = null;
@@ -392,6 +416,8 @@ export const touch = () => { last = Date.now(); mark(); if (state.phase === "ope
 const expired = () => { const m = state.profile?.prefs.autoLock ?? PREFS.autoLock; return m > 0 && Date.now() - last > m * 60000; };
 for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(e, (ev) => { if (state.phase === "open" && (expired() || locking)) { ev.preventDefault(); ev.stopImmediatePropagation(); lock(); } else touch(); }, { capture: true, passive: e === "wheel" || e === "touchstart" });
 const check = () => { if (state.phase === "open" && expired()) lock(); };
+// l'app per Mac blocca quando il Mac va in stop o lo schermo si blocca
+addEventListener("safe-blocca", () => { if (state.phase === "open") lock(); });
 setInterval(check, 5000); document.addEventListener("visibilitychange", () => { check(); if (!document.hidden && state.phase === "open") void sync(); });
 addEventListener("online", () => void sync()); addEventListener("offline", () => patch({ link: "offline" }));
 
@@ -404,6 +430,7 @@ export async function logout(force = false) {
 /** Prima si tolgono le chiavi, poi si cancella: una sincronizzazione a meta', qui o in un'altra scheda, non riscrive niente. */
 async function erase() {
   left(); tabs.postMessage("esci"); await db.wipe();
+  if (APP) await native("touchid-togli").catch(() => {});
   // anche cio' che dice qualcosa delle voci: recenti e cartelle aperte
   for (const k of ["recenti", "cartelle-aperte", "etichette-ok"]) try { localStorage.removeItem(k); } catch { /* niente */ }
   void navigator.locks.request("safe-sync", async () => { if (!keys && !(await db.get("device"))) await db.wipe(); });
@@ -555,6 +582,19 @@ async function pull() {
       if (rewound && !me.travel && d && personalId && was && state.vaults.find((v) => v.id === was.id)?.role === "owner") { const id = await copyId("ritrovata", me.id, i.id); outs.push({ id, vault: personalId, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, personalId), { ...d, n: 1 }) }); }
     }
   }
+  // cartella sincronizzata dell'app: una versione che ha perso contro un altro Mac torna accanto come copia in conflitto
+  const gone: string[] = [];
+  for (const l of (r.lost ?? []) as { id: string; vault: string; keyVersion: number; blob: string }[]) {
+    const vk = k.vaults.get(l.vault), item = l.id.split("_")[0];
+    if (vk && vk.version === l.keyVersion && writes(l.vault)) {
+      try {
+        const d = fit(await c.openJson<Item>(vk.key, X.item(l.vault, item), l.blob)), win = await db.one<RawItem>("items", item);
+        let same = false; if (win?.blob) try { same = SAME(fit(await c.openJson<Item>(vk.key, X.item(l.vault, item), win.blob))) === SAME(d); } catch { /* illeggibile: la copia si fa */ }
+        if (!same) { const id = await copyId("persa", l.id); outs.push({ id, vault: l.vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, l.vault), conflicting(d)) }); }
+      } catch { /* illeggibile anche per noi: non c'e' niente da recuperare */ }
+    }
+    gone.push(l.id);
+  }
   // le chiavi e gli avvisi di casseforti che non arrivano piu' (tolte, o nascoste per il viaggio) non restano in memoria
   for (const id of [...k.vaults.keys()]) if (!keep.has(id)) k.vaults.delete(id);
   for (const id of [...care.keys()]) if (old.some((v) => v.id === id) && !keep.has(id)) care.delete(id);
@@ -565,6 +605,7 @@ async function pull() {
     kv.put(Object.fromEntries([...ready].map((v) => [v, true])), "loaded");
     for (const i of drop) s("items").delete(i); await enqueue(s, outs);
   });
+  for (const id of gone) await call("DELETE", `/persi/${id}`).catch(() => {});
   await load();
 }
 /** Manda le modifiche fatte qui. true se serve rileggere. */
@@ -690,6 +731,7 @@ async function rotate(id: string) {
 
 // ---------- account ----------
 export async function confirmPassword(password: string) {
+  if (LOCAL) { await unwrap(state.me!, password, c.unb64(state.device!.secretKey)); return; }
   const me = state.me!, k = await c.passwordKeys(argon, password, c.unb64(state.device!.secretKey), c.unb64(me.salt), me.kdf);
   await call("POST", "/conferma", { auth: c.b64(k.auth) }, false);
 }
@@ -705,12 +747,12 @@ export async function newKit(): Promise<string> {
   await call("POST", "/kit/nuovo", { auth: c.b64(k.auth), box: c.b64(await c.seal(k.wrap, X.account(me.id, "kit"), keys!.account)) }); await sync(); return c.toCode(s);
 }
 export const secretKeyCode = () => c.toCode(c.unb64(state.device!.secretKey));
-export const deviceLink = (email: string, key: string) => `${location.origin}/#chiave=${key}&email=${encodeURIComponent(email)}`;
+export const deviceLink = (email: string, key: string) => `${publicOrigin()}/#chiave=${key}&email=${encodeURIComponent(email)}`;
 
 // ---------- amministrazione ----------
 export async function invite(label: string): Promise<string> {
   const { invite: tk } = await call("POST", "/admin/inviti", { label }), me = state.me!;
-  return `${location.origin}/#invito=${tk}.${me.id}.${await c.idHash(keys!.id.pub)}.${state.profile!.recovery}`;
+  return `${publicOrigin()}/#invito=${tk}.${me.id}.${await c.idHash(keys!.id.pub)}.${state.profile!.recovery}`;
 }
 async function recoveryIdentity(): Promise<c.Identity> {
   // l'autenticita' sta nell'impronta ricordata dal primo giorno, non in chi ha consegnato la copia
@@ -739,10 +781,20 @@ export async function resetFinish(r: Reset, password: string): Promise<string> {
   const secret = c.random(32); await call("POST", "/admin/reset", { token: r.token, ...(await makeCredentials(r.userId, password, secret, r.account)) }); return c.toCode(secret);
 }
 export async function kitBegin(email: string, kit: string, code: string): Promise<Reset> {
+  if (LOCAL) {
+    const { me } = (await call("GET", "/io")) as { me: RawMe & { kitBox?: string } }, k = await c.secretKeys(await c.fromCode(kit), "kit");
+    if (!me.kitBox) throw fail(t("Questo caveau non ha un kit di recupero.", "This vault has no recovery kit."));
+    let account: Bytes; try { account = await c.open(k.wrap, X.account(me.id, "kit"), c.unb64(me.kitBox)); } catch { throw new ApiError(403, { error: "credenziali" }); }
+    return checkAccount({ token: "", userId: me.id, email: me.email, name: me.name, publicId: me.publicId, privateBox: me.privateBox }, account);
+  }
   const k = await c.secretKeys(await c.fromCode(kit), "kit"), r = await call("POST", "/kit", { email, auth: c.b64(k.auth), code });
   return checkAccount(r, await c.open(k.wrap, X.account(r.userId, "kit"), c.unb64(r.kitBox)));
 }
 export async function kitFinish(r: Reset, password: string): Promise<string> {
+  if (LOCAL) {
+    const secret = c.random(32); await call("POST", "/password", await makeCredentials(r.userId, password, secret, r.account));
+    pendingOpen = { me: ((await call("GET", "/io")) as { me: RawMe }).me, account: r.account }; return c.toCode(secret);
+  }
   const secret = c.random(32), { me } = await call("POST", "/kit/fine", { token: r.token, device: deviceName(), ...(await makeCredentials(r.userId, password, secret, r.account)) });
   pendingOpen = { me, account: r.account }; return c.toCode(secret);
 }
@@ -807,7 +859,7 @@ export async function createSend(data: Item, o: { expires: number; views: number
     });
   } catch (e) { throw offline(e); }
   // la chiave sta dopo il #: il browser non la manda mai al server, nemmeno a chi apre il link
-  return { id, url: `${location.origin}/#s=${id}.${c.b64(link)}` };
+  return { id, url: `${publicOrigin()}/#s=${id}.${c.b64(link)}` };
 }
 export async function listSends(): Promise<{ id: string; label: string; createdAt: number; expiresAt: number; views: number; maxViews: number | null; locked: boolean }[]> {
   const k = keys!, me = state.me!; let sends: any[];
