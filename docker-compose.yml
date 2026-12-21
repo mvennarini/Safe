@@ -9,6 +9,8 @@ services:
       SAFE_URL: ${SAFE_URL:-http://localhost:7233}
       # 1 solo se davanti c'e' un reverse proxy tuo: gli indirizzi dei visitatori si leggono da X-Forwarded-For.
       TRUST_PROXY: ${TRUST_PROXY:-0}
+      # facoltativo: codice di avvio fisso per il primo account (almeno 8 lettere o cifre); vuoto = casuale, nei log
+      SAFE_SETUP_CODE: ${SAFE_SETUP_CODE:-}
     ports: ["${SAFE_BIND:-127.0.0.1}:7233:7233"]
     volumes: ["safe-data:/data"]
     read_only: true

@@ -84,3 +84,5 @@ npx playwright install chromium && node test/e2e.mjs   # percorso completo in un
 [Come funziona la crittografia](docs/crittografia.md) · [Sicurezza e limiti](SECURITY.md) · Licenza [AGPL-3.0](LICENSE)
 
 Ideato e realizzato da Michele Vennarini con il supporto di strumenti di IA.
+
+Documentazione completa, in italiano: [docs/README.md](docs/README.md).

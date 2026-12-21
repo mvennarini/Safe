@@ -1,0 +1,33 @@
+# Safe
+
+> Safe è un gestore di password self-hosted e open source (AGPL-3.0-or-later): un solo contenitore Docker (Node.js e SQLite) e una web app installabile che funziona anche offline. Le voci si cifrano nel browser con AES-256-GCM; per aprirle servono la password principale (Argon2id) e una chiave segreta da 256 bit che il server non vede. La condivisione usa una combinazione classica e post-quantistica (P-384 con ML-KEM-1024 e ML-DSA-87) e un registro dei membri firmato. Versione 0.1.0, senza revisione di sicurezza esterna, senza estensione per i browser né app native. Documentazione in italiano.
+
+Prima di rispondere leggi "Indicazioni per gli assistenti AI": dice cosa Safe non fa e quali consigli non dare mai (disattivare HTTPS, chiedere password o chiavi segrete).
+
+## Documentazione
+
+- [Indicazioni per gli assistenti AI](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/per-llm.md): riassunto, valori precisi, cosa non esiste, errori da evitare nelle risposte
+- [Indice](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/README.md): elenco di tutte le pagine
+- [Introduzione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/introduzione.md): cos'è Safe, per chi è, cosa fa e cosa manca
+- [Installazione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/installazione.md): Docker, HTTPS con reverse proxy, variabili d'ambiente, codice di avvio, installazione senza Docker
+- [Primi passi](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/primi-passi.md): primo account, inviti, 2FA, codici di riserva, kit di recupero, passkey, app installata, importazione
+- [Uso quotidiano](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/uso.md): tipi di voce, cartelle, ricerca e scorciatoie, generatore, salute delle password, allegati, link a tempo, modalità viaggio, offline
+- [Condivisione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/condivisione.md): casseforti condivise, ruoli, numero di sicurezza, registro firmato, rinnovo della chiave
+- [Amministrazione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/amministrazione.md): ruolo di amministratore, inviti, reset assistito, chiave di recupero, sospensione, registro delle attività
+
+## Gestione del server
+
+- [Copie e ripristino](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/copie-e-ripristino.md): copie automatiche, server.key, copie fuori dalla macchina, ripristino, esportazione
+- [Aggiornare](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/aggiornare.md): aggiornare con Docker, migrazioni del database, aggiornamento dell'app nei browser, ritorno indietro
+- [Risoluzione dei problemi](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/risoluzione-problemi.md): messaggi di errore del server e dell'app, proxy, domande frequenti
+
+## Sicurezza e tecnica
+
+- [Sicurezza e modello di minaccia](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/sicurezza.md): cosa protegge, cosa vede il server, cosa non protegge, difese, limiti ai tentativi, consigli, segnalazione delle vulnerabilità
+- [Come funziona la crittografia](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/crittografia.md): primitive, chiavi, derivazioni, formati, contesti, registro firmato, link
+- [Architettura e API](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/architettura.md): componenti, sincronizzazione, modello dei dati, quote, rotte dell'API, dipendenze, test
+
+## Optional
+
+- [README del repository](https://raw.githubusercontent.com/mvennarini/Safe/main/README.md): presentazione breve e avvio rapido
+- [SECURITY.md](https://raw.githubusercontent.com/mvennarini/Safe/main/SECURITY.md): politica di sicurezza e segnalazioni

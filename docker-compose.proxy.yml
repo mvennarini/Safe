@@ -8,6 +8,7 @@ services:
     environment:
       SAFE_URL: ${SAFE_URL:?scrivi SAFE_URL nel file .env}
       TRUST_PROXY: 1
+      SAFE_SETUP_CODE: ${SAFE_SETUP_CODE:-}
     volumes: ["./data:/data"]
     networks: [edge]
     read_only: true

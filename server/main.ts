@@ -38,7 +38,7 @@ let setupCode: string | undefined;
 if (!store.get("SELECT 1 FROM users LIMIT 1")) {
   const A = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
   if (env.SAFE_SETUP_CODE && env.SAFE_SETUP_CODE.replace(/[^0-9A-Z]/gi, "").length < 8) { console.error("SAFE_SETUP_CODE troppo corto: servono almeno 8 lettere o cifre (oppure toglilo e Safe ne crea uno)."); process.exit(1); }
-  setupCode = (env.SAFE_SETUP_CODE ?? Array.from(crypto.randomBytes(8), (b) => A[b & 31]).join("").replace(/(.{4})/, "$1-")).toUpperCase();
+  setupCode = (env.SAFE_SETUP_CODE || Array.from(crypto.randomBytes(8), (b) => A[b & 31]).join("").replace(/(.{4})/, "$1-")).toUpperCase();
   console.log(`\n  Safe e' pronto per il primo account.\n  Apri ${url.origin} e inserisci questo codice: ${setupCode}\n`);
 }
 const server = serve({ url, trustProxy: env.TRUST_PROXY === "1", dist: join(root, "dist") }, api({ store, url, setupCode, version }));
