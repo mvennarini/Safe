@@ -1,6 +1,6 @@
 # Safe
 
-*[Leggi in italiano](README.it.md)*
+*[Leggi in italiano](README.it.md)* · Website: [safe.worldai.it](https://safe.worldai.it)
 
 A password manager you host at home. Passwords are encrypted in the browser: the server only keeps blocks it cannot read. It works offline, can be shared with other people and uses cryptography that holds up against quantum computers.
 

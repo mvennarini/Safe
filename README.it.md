@@ -1,6 +1,6 @@
 # Safe
 
-*[Read in English](README.md)*
+*[Read in English](README.md)* · Sito: [safe.worldai.it](https://safe.worldai.it)
 
 Password manager da ospitare in casa propria. Le password si cifrano nel browser: il server custodisce solo blocchi illeggibili. Funziona anche offline, si condivide con altre persone e usa crittografia resistente ai computer quantistici.
 
