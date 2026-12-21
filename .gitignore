@@ -6,3 +6,6 @@ data
 .DS_Store
 mac/.build/
 mac/build/
+ios/build/
+ios/Safe.xcodeproj/
+ios/App/Resources/core.js

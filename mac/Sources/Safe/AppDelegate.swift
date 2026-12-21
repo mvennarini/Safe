@@ -46,12 +46,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
   }
 
+  private var falls: [Date] = []
   func launch(_ mode: Mode) {
     let w = makeWindow()
     if web == nil { let h = NSHostingView(rootView: StartingView()); h.sizingOptions = []; w.contentView = h }
     w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
     let s = Server(mode: mode); server = s
-    s.onExit = { [weak self] why in self?.failed(why) }
+    s.onExit = { [weak self, weak s] why in
+      // partito e poi caduto: si riavvia da solo (al massimo tre volte in dieci minuti), la pagina si ricarica e resta com'era
+      guard let self = self else { return }
+      let now = Date(); self.falls = self.falls.filter { now.timeIntervalSince($0) < 600 }
+      if s?.readyAt != nil && self.falls.count < 3 { self.falls.append(now); self.restart() } else { self.failed(why) }
+    }
     s.start { [weak self] r in
       guard let self = self, self.server === s else { return }
       switch r {

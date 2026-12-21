@@ -1,5 +1,5 @@
 // Salute, condivisi, impostazioni, amministrazione.
-import { APP, LOCAL, native } from "./app.ts";
+import { APP, BIO, BIO_WITH, DEVICE, IOS, LOCAL, native } from "./app.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { idHash } from "../../core/crypto.ts";
 import * as safe from "./engine.ts";
@@ -46,7 +46,7 @@ function VaultDialog({ v, close }: { v?: Vault; close: () => void }) {
 
 // ---------- impostazioni ----------
 export const ACTIONS: Record<string, string> = { primo_avvio: t("Primo avvio", "First setup"), iscrizione: t("Account creato", "Account created"), accesso: t("Accesso", "Sign-in"), accesso_fallito: t("Accesso respinto", "Sign-in refused"), codice_errato: t("Codice 2FA sbagliato", "Wrong 2FA code"), passkey_aggiunta: t("Passkey aggiunta", "Passkey added"), passkey_tolta: t("Passkey tolta", "Passkey removed"), cassaforte_creata: t("Cassaforte creata", "Vault created"), cassaforte_eliminata: t("Cassaforte eliminata", "Vault deleted"), condivisione: t("Accesso a una cassaforte", "Vault access given"), condivisione_tolta: t("Accesso tolto", "Vault access removed"), chiave_rinnovata: t("Chiave di cassaforte rinnovata", "Vault key renewed"), password_cambiata: t("Password cambiata", "Password changed"), password_reimpostata: t("Password reimpostata da un amministratore", "Password reset by an administrator"), reset_negato: t("Reset negato: codice sbagliato", "Reset refused: wrong code"), kit_nuovo: t("Nuovo kit di recupero", "New recovery kit"), kit_usato: t("Kit di recupero usato", "Recovery kit used"), codici_nuovi: t("Nuovi codici di riserva", "New backup codes"), "2fa_cambiata": t("App 2FA cambiata", "2FA app changed"), dispositivo_revocato: t("Dispositivo scollegato", "Device disconnected"), invito: t("Invito creato", "Invite created"), ruolo: t("Ruolo cambiato", "Role changed"), sospensione: t("Account sospeso", "Account suspended"), riattivazione: t("Account riattivato", "Account reactivated"), eliminazione: t("Account eliminato", "Account deleted") };
-type SetDlg = null | "password" | "2fa" | "kit" | "codes" | "device" | "import" | "export" | "logout" | "otp";
+type SetDlg = null | "password" | "2fa" | "kit" | "codes" | "device" | "import" | "export" | "logout" | "otp" | "delete";
 /** Impronta dei file dell'app in uso (calcolata alla compilazione, nel nome della cache del service worker).
  *  Se cambia senza che tu abbia aggiornato Safe, il codice servito dal server e' cambiato: confrontala con quella pubblicata. */
 function Build() {
@@ -54,28 +54,48 @@ function Build() {
   useEffect(() => { void caches?.keys().then((k) => setV(k.find((x) => /^safe-[0-9a-f]{16}$/.test(x))?.slice(5) ?? null)).catch(() => {}); }, []);
   return v ? <p className="muted small">{t("Impronta di questa versione dell'app", "Fingerprint of this app version")}: <span className="mono">{v.replace(/(.{4})(?=.)/g, "$1 ")}</span></p> : null;
 }
-/** Touch ID nell'app: la chiave dell'account resta sul Mac, chiusa con una chiave del Secure Enclave che si usa solo con l'impronta. */
+/** Touch ID o Face ID nell'app: la chiave dell'account resta sul dispositivo, chiusa con una chiave del Secure Enclave che si usa solo con l'impronta. */
 function TouchIdRow() {
   const s = useSafe(), [on, setOn] = useState<boolean | null>(null), { busy, error, run } = useAction();
   useEffect(() => { void native<boolean>("touchid-stato", { user: s.me!.id }).then(setOn).catch(() => setOn(false)); }, [s.me]);
-  return <div className="set"><div><b><Icon name="finger" size={18} /> Touch ID</b><p className="muted small">{error || (on ? t("Apre Safe con l'impronta. La password resta il modo per entrare se l'impronta cambia.", "Opens Safe with your fingerprint. Your password still works if your fingerprints change.") : t("Apri Safe con l'impronta invece di scrivere la password.", "Open Safe with your fingerprint instead of typing your password."))}</p></div>
-    {on === null ? null : <Btn sm busy={busy} kind={on ? "danger" : undefined} onClick={() => void run(async () => { await safe.setTouchId(!on); setOn(!on); toast(on ? t("Touch ID tolto", "Touch ID removed") : t("Touch ID attivo", "Touch ID on")); })}>{on ? t("Togli", "Remove") : t("Attiva", "Turn on")}</Btn>}</div>;
+  return <div className="set"><div><b><Icon name="finger" size={18} /> {BIO}</b><p className="muted small">{error || (on ? t(`Apre Safe ${BIO_WITH[0]}. La password resta il modo per entrare se cambiano i dati registrati.`, `Opens Safe ${BIO_WITH[1]}. Your password still works if the enrolled data changes.`) : t(`Apri Safe ${BIO_WITH[0]} invece di scrivere la password.`, `Open Safe ${BIO_WITH[1]} instead of typing your password.`))}</p></div>
+    {on === null ? null : <Btn sm busy={busy} kind={on ? "danger" : undefined} onClick={() => void run(async () => { await safe.setTouchId(!on); setOn(!on); toast(on ? t(`${BIO} tolto`, `${BIO} removed`) : t(`${BIO} attivo`, `${BIO} on`)); })}>{on ? t("Togli", "Remove") : t("Attiva", "Turn on")}</Btn>}</div>;
 }
-/** La cartella sincronizzata dell'app: iCloud Drive, Google Drive, Dropbox o un disco di rete portano il caveau sugli altri Mac. */
+/** La cartella sincronizzata dell'app: iCloud Drive, Google Drive, Dropbox o un disco di rete portano il caveau sugli altri dispositivi. */
 function FolderCard() {
   const [f, setF] = useState<{ path: string; error: string | null; at: number } | null | undefined>(undefined), { busy, error, run } = useAction();
   useEffect(() => { const get = () => void safe.call("GET", "/cartella").then((r) => setF(r.folder)).catch(() => setF(null)); get(); const i = setInterval(get, 5000); return () => clearInterval(i); }, []);
   if (f === undefined) return null;
-  const where = (p: string) => p.replace(/^\/Users\/[^/]+\/Library\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/Users\/[^/]+\/Library\/CloudStorage\/([^/]+)/, (_, x: string) => x.replace(/-.*$/, "")).replace(/^\/Users\/[^/]+/, "~");
-  const status = !f ? t("Il caveau vive solo su questo Mac. Scegli una cartella di iCloud Drive, Google Drive o Dropbox per averlo anche sugli altri tuoi Mac.", "The vault lives only on this Mac. Choose an iCloud Drive, Google Drive or Dropbox folder to have it on your other Macs too.")
+  const where = (p: string) => p.replace(/^.*\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/private\/var\/mobile\/Library\/.*?\/File Provider Storage\/?/, "").replace(/^\/Users\/[^/]+\/Library\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/Users\/[^/]+\/Library\/CloudStorage\/([^/]+)/, (_, x: string) => x.replace(/-.*$/, "")).replace(/^\/Users\/[^/]+/, "~");
+  const status = !f ? t(`Il caveau vive solo su questo ${DEVICE}. Scegli una cartella di iCloud Drive, Google Drive o Dropbox per averlo anche sugli altri tuoi dispositivi.`, `The vault lives only on this ${DEVICE}. Choose an iCloud Drive, Google Drive or Dropbox folder to have it on your other devices too.`)
     : f.error === "altro" ? t("Questa cartella contiene un altro caveau: niente è stato copiato. Scegline un'altra.", "This folder holds another vault: nothing was copied. Choose another one.")
     : f.error ? t(`La cartella non risponde: ${f.error}`, `The folder is not responding: ${f.error}`)
     : t(`Sincronizzato ${f.at ? ago(f.at) : ""}. Nella cartella ci sono solo dati cifrati.`, `Synced ${f.at ? ago(f.at) : ""}. The folder holds only encrypted data.`);
   return <section className="card"><h2>{t("Sincronizzazione", "Sync")}</h2>
-    <div className="set"><div><b>{f ? where(f.path) : t("Solo questo Mac", "This Mac only")}</b><p className="muted small">{error || status}</p></div>
+    <div className="set"><div><b>{f ? where(f.path) : t(`Solo questo ${DEVICE}`, `This ${DEVICE} only`)}</b><p className="muted small">{error || status}</p></div>
       <div className="row">{f ? <Btn sm kind="danger" busy={busy} onClick={() => void run(() => native("cartella-togli"))}>{t("Smetti", "Stop")}</Btn> : null}<Btn sm icon="folder" busy={busy} onClick={() => void run(() => native("cartella-scegli"))}>{f ? t("Cambia", "Change") : t("Scegli la cartella", "Choose folder")}</Btn></div></div>
-    {f ? null : <p className="muted small">{t("Sull'altro Mac installa Safe, scegli la stessa cartella ed entra con la password e la chiave segreta.", "On the other Mac install Safe, choose the same folder and sign in with your password and secret key.")}</p>}
+    {f ? null : <p className="muted small">{t("Sull'altro dispositivo installa Safe, scegli la stessa cartella ed entra con la password e la chiave segreta.", "On the other device install Safe, choose the same folder and sign in with your password and secret key.")}</p>}
   </section>;
+}
+/** Nell'app per iPhone non c'e' una barra dei menu: modalita' ed eliminazione del caveau stanno qui. */
+function AppCard({ remove }: { remove: () => void }) {
+  const { busy, error, run } = useAction();
+  const mode = LOCAL ? t(`Il caveau vive su questo ${DEVICE}.`, `The vault lives on this ${DEVICE}.`) : t(`Collegata a ${APP?.origin ?? ""}.`, `Connected to ${APP?.origin ?? ""}.`);
+  return <section className="card"><h2>{t("App", "App")}</h2>
+    <div className="set"><div><b>{t("Modalità", "Mode")}</b><p className="muted small">{error || `${mode} ${t("I dati di ogni modalità restano su questo dispositivo.", "The data of each mode stays on this device.")}`}</p></div><Btn sm busy={busy} onClick={() => void run(async () => { if (confirm(t("Tornare alla scelta della modalità? Il caveau si chiude ma resta qui.", "Go back to choosing the mode? The vault closes but stays here."))) await native("modalita"); })}>{t("Cambia", "Change")}</Btn></div>
+    {LOCAL ? <div className="set"><div><b>{t("Elimina il caveau", "Delete the vault")}</b><p className="muted small">{t(`Cancella da questo ${DEVICE} tutte le voci, le chiavi e ${BIO}. La cartella sincronizzata resta com'è.`, `Erases every item, key and ${BIO} from this ${DEVICE}. The synced folder stays as it is.`)}</p></div><Btn sm kind="danger" onClick={remove}>{t("Elimina", "Delete")}</Btn></div> : null}
+  </section>;
+}
+/** Elimina il caveau dell'app (modalita' locale) o l'account sul server. Non si torna indietro. */
+function DeleteAll({ close }: { close: () => void }) {
+  const [word, setWord] = useState(""), { busy, error, run } = useAction(), ok = word.trim().toLowerCase() === "elimina" || word.trim().toLowerCase() === "delete";
+  return <Dialog title={LOCAL ? t("Eliminare il caveau?", "Delete the vault?") : t("Eliminare l'account?", "Delete your account?")} close={close}>
+    <p>{LOCAL ? t(`Tutte le voci e le chiavi spariscono da questo ${DEVICE}. Senza un'esportazione o un altro dispositivo sulla stessa cartella non si recuperano.`, `Every item and key disappears from this ${DEVICE}. Without an export or another device on the same folder they cannot be recovered.`)
+      : t("Il server cancella il tuo account e le tue casseforti personali. Le casseforti condivise restano a chi ne fa parte. Non si torna indietro.", "The server erases your account and your personal vaults. Shared vaults stay with their other members. This cannot be undone.")}</p>
+    <Field label={t("Scrivi ELIMINA per confermare", "Type DELETE to confirm")} value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
+    {error ? <Notice>{error}</Notice> : null}
+    <div className="dlg__acts"><Btn onClick={close}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" busy={busy} disabled={!ok} onClick={() => void run(async () => { if (LOCAL) await native("caveau-elimina"); else { await safe.call("DELETE", "/account"); await safe.logout(true); } })}>{t("Elimina per sempre", "Delete forever")}</Btn></div>
+  </Dialog>;
 }
 export function Settings() {
   const s = useSafe(), me = s.me!, prefs = s.profile!.prefs, [dlg, setDlg] = useState<SetDlg>(null), [log, setLog] = useState<{ devices: any[]; audit: any[] } | null>(null), { busy, error, run } = useAction(), close = () => setDlg(null);
@@ -100,10 +120,12 @@ export function Settings() {
       <div className="set"><div><b>{t("Svuota gli appunti", "Clear clipboard")}</b><p className="muted small">{t("Dopo aver copiato una password.", "After copying a password.")}</p></div><Seg label={t("Svuota gli appunti", "Clear clipboard")} value={prefs.clearClipboard} set={(clearClipboard) => pref({ clearClipboard })} options={[15, 30, 60, 0].map((v) => ({ v, l: v ? `${v} s` : t("Mai", "Never") }))} /></div>
       <div className="set"><div><b>{t("Lingua", "Language")}</b></div><Seg label={t("Lingua", "Language")} value={lang} set={setLang} options={[{ v: "it", l: "Italiano" }, { v: "en", l: "English" }]} /></div></section>
     {LOCAL ? null : <TravelCard />}
-    <section className="card"><h2>{t("I tuoi dati", "Your data")}</h2><SettingsOtpRow open={() => setDlg("otp")} />{row(t("Importa", "Import"), t("Da Bitwarden, Vaultwarden, Chrome, Safari, Firefox o da una copia di Safe.", "From Bitwarden, Vaultwarden, Chrome, Safari, Firefox or a Safe backup."), <Btn sm icon="up" onClick={() => setDlg("import")}>{t("Importa", "Import")}</Btn>)}{row(t("Esporta", "Export"), t("Una copia cifrata con una password a tua scelta.", "A copy encrypted with a password you choose."), <Btn sm icon="down" onClick={() => setDlg("export")}>{t("Esporta", "Export")}</Btn>)}{row(t("Esci da questo dispositivo", "Sign out of this device"), LOCAL ? t("Chiude il caveau e dimentica la chiave segreta su questo Mac. I dati restano: per rientrare servono password e chiave segreta.", "Closes the vault and forgets the secret key on this Mac. Your data stays: to get back in you need your password and secret key.") : t("Cancella la copia locale. I dati restano sul server.", "Erases the local copy. Your data stays on the server."), <Btn sm kind="danger" onClick={() => setDlg("logout")}>{t("Esci", "Sign out")}</Btn>)}</section>
+    <section className="card"><h2>{t("I tuoi dati", "Your data")}</h2><SettingsOtpRow open={() => setDlg("otp")} />{row(t("Importa", "Import"), t("Da Bitwarden, Vaultwarden, Chrome, Safari, Firefox o da una copia di Safe.", "From Bitwarden, Vaultwarden, Chrome, Safari, Firefox or a Safe backup."), <Btn sm icon="up" onClick={() => setDlg("import")}>{t("Importa", "Import")}</Btn>)}{row(t("Esporta", "Export"), t("Una copia cifrata con una password a tua scelta.", "A copy encrypted with a password you choose."), <Btn sm icon="down" onClick={() => setDlg("export")}>{t("Esporta", "Export")}</Btn>)}{row(t("Esci da questo dispositivo", "Sign out of this device"), LOCAL ? t(`Chiude il caveau e dimentica la chiave segreta su questo ${DEVICE}. I dati restano: per rientrare servono password e chiave segreta.`, `Closes the vault and forgets the secret key on this ${DEVICE}. Your data stays: to get back in you need your password and secret key.`) : t("Cancella la copia locale. I dati restano sul server.", "Erases the local copy. Your data stays on the server."), <Btn sm kind="danger" onClick={() => setDlg("logout")}>{t("Esci", "Sign out")}</Btn>)}</section>
+    {IOS ? <AppCard remove={() => setDlg("delete")} /> : null}
+    {LOCAL ? null : <section className="card"><h2>{t("Account", "Account")}</h2>{row(t("Elimina l'account", "Delete account"), t("Cancella dal server il tuo account e le tue casseforti personali.", "Erases your account and personal vaults from the server."), <Btn sm kind="danger" onClick={() => setDlg("delete")}>{t("Elimina", "Delete")}</Btn>)}</section>}
     {log?.audit.length ? <section className="card"><h2>{t("Attività recente", "Recent activity")}</h2><Log rows={log.audit} /></section> : null}
     <Build />
-    {dlg === "password" ? <ChangePassword close={close} /> : dlg === "2fa" ? <Change2fa close={close} /> : dlg === "kit" || dlg === "codes" ? <NewCodes kind={dlg} close={close} /> : dlg === "device" ? <AddDevice close={close} /> : dlg === "import" ? <Import close={close} /> : dlg === "export" ? <Export close={close} /> : dlg === "logout" ? <Logout close={close} /> : dlg === "otp" ? <OtpImport close={close} /> : null}
+    {dlg === "password" ? <ChangePassword close={close} /> : dlg === "2fa" ? <Change2fa close={close} /> : dlg === "kit" || dlg === "codes" ? <NewCodes kind={dlg} close={close} /> : dlg === "device" ? <AddDevice close={close} /> : dlg === "import" ? <Import close={close} /> : dlg === "export" ? <Export close={close} /> : dlg === "logout" ? <Logout close={close} /> : dlg === "otp" ? <OtpImport close={close} /> : dlg === "delete" ? <DeleteAll close={close} /> : null}
   </View>;
 }
 const Log = ({ rows }: { rows: any[] }) => <ul className="log">{rows.map((a) => <li key={a.id} className={/fallito|errato|negato/.test(a.action) ? "is-bad" : ""}><span>{ACTIONS[a.action] ?? a.action}{a.detail && !["password", "passkey", "owner", "editor", "reader", "admin", "user"].includes(a.detail) ? `: ${a.detail}` : a.detail === "passkey" || a.detail === "password" ? ` (${a.detail})` : ""}{a.target ? ` · ${a.target}` : ""}</span><small>{a.actor ? `${a.actor}, ` : ""}{a.ip}</small><time>{dateTime(a.at)}</time></li>)}</ul>;

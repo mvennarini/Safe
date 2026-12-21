@@ -18,7 +18,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       guard TouchID.available, let k = body["key"] as? String, let account = Data(base64URL: k), account.count == 32 else { return replyHandler(nil, "Touch ID non è disponibile su questo Mac.") }
       do { try TouchID.save(mode, user: user, account: account); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
     case "touchid-apri":
-      TouchID.open(mode, user: user, reason: "aprire Safe") { r in
+      TouchID.open(mode, user: user, reason: "sbloccare il caveau") { r in
         switch r { case .success(let d): replyHandler(d.base64URL, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) }
       }
     case "touchid-togli":

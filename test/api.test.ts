@@ -305,3 +305,11 @@ test("password violate: al servizio va solo il prefisso, con riempimento; rispos
   for (const p of ["0018a", "0018", "0018AB", "GGGGG"]) assert.equal((await call(pia, "GET", `/violate/${p}`)).status, 400, p);
   assert.equal((await call(pia, "GET", "/violate/FFFFF")).body.error, "servizio_esterno");
 });
+test("ognuno puo' eliminare il proprio account, ma l'ultimo amministratore no finche' c'e' qualcun altro", async () => {
+  await call(anna, "POST", "/conferma", { auth: anna.auth }); const inv = (await call(anna, "POST", "/admin/inviti", { label: "Ugo" })).body.invite, ugo = await register("ugo@casa.it", { invite: inv });
+  await call(ugo, "POST", "/blocco"); assert.equal((await call(ugo, "DELETE", "/account")).body.error, "conferma", "serve la password recente");
+  await call(ugo, "POST", "/conferma", { auth: ugo.auth }); const r = await call(ugo, "DELETE", "/account"); assert.equal(r.status, 200); assert.match(r.cookie, /=$/, "il cookie si cancella");
+  assert.equal((await call(ugo, "GET", "/sync")).status, 401); assert.equal(store.get("SELECT 1 FROM users WHERE id = ?", ugo.id), undefined);
+  assert.equal(store.get("SELECT 1 FROM vaults WHERE id = ?", ugo.vault), undefined, "la sua cassaforte personale se ne va");
+  await call(anna, "POST", "/conferma", { auth: anna.auth }); assert.equal((await call(anna, "DELETE", "/account")).body.error, "ultimo_admin");
+});

@@ -12,8 +12,10 @@ const env = process.env;
 // possono leggere), e quando l'app si chiude lo standard input finisce e il server se ne va con lei.
 const app = env.SAFE_APP === "1" ? await new Promise<{ token: string }>((ok) => {
   let buf = ""; const on = (c: Buffer) => { buf += c.toString("utf8"); const i = buf.indexOf("\n"); if (i < 0) return; process.stdin.off("data", on); ok({ token: buf.slice(0, i).trim() }); };
-  process.stdin.on("data", on); process.stdin.on("end", () => process.exit(0));
+  process.stdin.on("data", on); process.stdin.on("end", () => { console.error(`${new Date().toISOString()} l'app si e' chiusa: esco`); process.exit(0); });
 }) : undefined;
+// nell'app un errore non gestito chiude il server: almeno il motivo resta nel registro
+if (app) for (const ev of ["uncaughtException", "unhandledRejection"] as const) process.on(ev, (e) => { console.error(`${new Date().toISOString()} ${ev}:`, e instanceof Error ? e.stack : e); process.exit(70); });
 if (app && !/^[A-Za-z0-9_-]{32,128}$/.test(app.token)) { console.error("Gettone dell'app non valido."); process.exit(1); }
 const  dir = env.SAFE_DATA ?? join(root, "data"), port = Number(env.PORT ?? 7233);
 const url = new URL(env.SAFE_URL ?? `http://localhost:${port}`);

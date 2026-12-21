@@ -531,16 +531,26 @@ export function api(o: Options): Route[] {
     s.tx(() => { s.run("UPDATE users SET status = ? WHERE id = ?", status, u.id); if (status === "suspended") endSessions(u.id, "revocato"); s.nextRev(); });
     audit(r, status === "suspended" ? "sospensione" : "riattivazione", user.id, u.id); ping(everyone()); return {};
   };
+  /** Via la persona, le sue casseforti personali e il suo posto in quelle condivise (che restano agli altri). */
+  const removeUser = (u: Row) => s.tx(() => {
+    endSessions(u.id, "revocato");
+    for (const m of s.all("SELECT m.vault_id, v.kind FROM members m JOIN vaults v ON v.id = m.vault_id WHERE m.user_id = ?", u.id))
+      if (m.kind === "personal") s.run("DELETE FROM vaults WHERE id = ?", m.vault_id); else dropMember(m.vault_id, u.id);
+    s.run("DELETE FROM users WHERE id = ?", u.id); s.nextRev();
+  });
   const deleteUser: Handler = (r, [uid]) => {
     const { user } = admin(r, true), u = target(uid);
     if (u.id === user.id || lastAdmin(u)) throw new Err(409, "ultimo_admin");
-    s.tx(() => {
-      endSessions(u.id, "revocato");
-      for (const m of s.all("SELECT m.vault_id, v.kind FROM members m JOIN vaults v ON v.id = m.vault_id WHERE m.user_id = ?", u.id))
-        if (m.kind === "personal") s.run("DELETE FROM vaults WHERE id = ?", m.vault_id); else dropMember(m.vault_id, u.id);
-      s.run("DELETE FROM users WHERE id = ?", u.id); s.nextRev();
-    });
+    removeUser(u);
     audit(r, "eliminazione", user.id, null, u.name); ping(everyone()); return {};
+  };
+  /** La persona elimina il proprio account (lo chiede anche l'App Store): password recente, e se e' l'ultimo amministratore
+   *  solo quando non resta nessun altro. Le casseforti condivise restano a chi ne fa parte. */
+  const deleteSelf: Handler = (r) => {
+    const { user } = fresh(r);
+    if (lastAdmin(user) && Number(s.get("SELECT count(*) n FROM users WHERE id <> ?", user.id)!.n) > 0) throw new Err(409, "ultimo_admin");
+    removeUser(user); r.setCookie = "";
+    audit(r, "eliminazione", null, null, user.name); ping(everyone()); return {};
   };
   /** Reset con la persona presente: password (o passkey) recente dell'amministratore e codice 2FA di chi ha dimenticato la password. */
   const resetBegin: Handler = (r, [uid]) => {
@@ -765,6 +775,7 @@ export function api(o: Options): Route[] {
       if (u.id !== user.id) throw new Err(403, "passkey");
       s.run("UPDATE sessions SET reauth_until = ? WHERE id = ?", Date.now() + REAUTH, session.id); return {};
     }],
+    ["DELETE", "/account", deleteSelf],
     ["PUT", "/profilo", (r) => { // anche le casseforti approvate stanno qui
       const { user } = me(r);
       if (s.run("UPDATE users SET profile_box = ?, profile_rev = profile_rev + 1 WHERE id = ? AND profile_rev = ?", blob(r.body.profileBox, "profileBox", 380_000), user.id, int(r.body.rev, "rev")) !== 1) throw new Err(409, "conflitto");

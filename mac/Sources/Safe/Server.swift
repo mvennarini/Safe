@@ -8,6 +8,8 @@ final class Server {
   private var proc: Process?
   private var stdin: Pipe?
   var onExit: ((String) -> Void)?
+  /** Quando ha detto di essere pronto: un'uscita dopo l'avvio si ripara riavviando, una all'avvio no. */
+  private(set) var readyAt: Date?
 
   init(mode: Mode) {
     self.mode = mode
@@ -39,11 +41,14 @@ final class Server {
       let d = h.availableData
       guard !d.isEmpty, let s = String(data: d, encoding: .utf8) else { return }
       err?.write(d)
-      for line in s.split(separator: "\n") { lastLine = String(line); if line.contains("SAFE_PRONTO") { finish(.success(())) } }
+      for line in s.split(separator: "\n") { lastLine = String(line); if line.contains("SAFE_PRONTO") { DispatchQueue.main.async { self.readyAt = Date() }; finish(.success(())) } }
     }
     p.terminationHandler = { [weak self] t in
       output.fileHandleForReading.readabilityHandler = nil
-      let why = lastLine.isEmpty ? "Il server di Safe si è fermato (codice \(t.terminationStatus))." : lastLine
+      // il motivo vero nel registro; all'utente l'ultima riga solo se e' un messaggio d'errore del server
+      let how = t.terminationReason == .uncaughtSignal ? "segnale \(t.terminationStatus)" : "codice \(t.terminationStatus)"
+      err?.write(Data("\(Date()) server uscito: \(how)\n".utf8))
+      let why = lastLine.isEmpty || lastLine.contains("SAFE_PRONTO") ? "Il server di Safe si è fermato (\(how))." : lastLine
       finish(.failure(NSError(domain: "Safe", code: Int(t.terminationStatus), userInfo: [NSLocalizedDescriptionKey: why])))
       DispatchQueue.main.async { if self?.proc === t { self?.proc = nil; self?.onExit?(why) } }
     }

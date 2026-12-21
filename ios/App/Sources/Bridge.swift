@@ -1,0 +1,100 @@
+// Quello che la pagina puo' chiedere all'app. Risponde solo alla pagina di Safe (127.0.0.1, la porta dell'app).
+import UIKit
+import UniformTypeIdentifiers
+import WebKit
+
+@MainActor
+final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegate, UIDocumentPickerDelegate {
+  weak var host: Host?
+  private var clipCount = -1
+  private var clipUntil: Date?
+  private var clipTimer: Timer?
+  private var picked: ((Bool) -> Void)?
+  private var downloads: [WKDownload: URL] = [:]
+
+  func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
+    guard let host = host, m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "127.0.0.1", m.frameInfo.securityOrigin.port == Int(Settings.port(host.mode)),
+          let body = m.body as? [String: Any], let op = body["op"] as? String else { return replyHandler(nil, "Richiesta non valida.") }
+    let mode = host.mode, user = body["user"] as? String ?? ""
+    switch op {
+    case "touchid-stato":
+      replyHandler(Biometria.available && Biometria.has(mode, user: user), nil)
+    case "touchid-salva":
+      guard Biometria.available, let k = body["key"] as? String, let account = Data(base64URL: k), account.count == 32 else { return replyHandler(nil, "\(Biometria.name) non è disponibile su questo dispositivo.") }
+      do { try Biometria.save(mode, user: user, account: account); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
+    case "touchid-apri":
+      Biometria.open(mode, user: user, reason: "sbloccare il caveau") { r in
+        switch r { case .success(let d): replyHandler(d.base64URL, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) }
+      }
+    case "touchid-togli":
+      Biometria.forget(mode); replyHandler(true, nil)
+    case "appunti":
+      // solo su questo dispositivo (niente Appunti universali) e con scadenza: iOS lo toglie da solo anche se l'app e' chiusa
+      let text = body["text"] as? String ?? "", secret = body["secret"] as? Bool ?? false, after = body["after"] as? Double ?? 0
+      var o: [UIPasteboard.OptionsKey: Any] = [:]
+      if secret { o[.localOnly] = true; if after > 0 { o[.expirationDate] = Date().addingTimeInterval(after) } }
+      UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]], options: o)
+      clipCount = secret ? UIPasteboard.general.changeCount : -1
+      clipUntil = secret && after > 0 ? Date().addingTimeInterval(after) : nil
+      clipTimer?.invalidate()
+      if let u = clipUntil { clipTimer = Timer.scheduledTimer(withTimeInterval: u.timeIntervalSinceNow, repeats: false) { [weak self] _ in Task { @MainActor in self?.clearClip() } } }
+      replyHandler(true, nil)
+    case "appunti-svuota":
+      clearClip(); replyHandler(true, nil)
+    case "cartella-scegli":
+      let p = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
+      p.delegate = self; p.directoryURL = FileManager.default.url(forUbiquityContainerIdentifier: nil)
+      picked = { ok in replyHandler(ok, nil) }
+      host.present(p)
+    case "cartella-togli":
+      host.setFolder(nil); replyHandler(true, nil)
+    case "caveau-elimina":
+      guard mode == .locale else { return replyHandler(nil, "Solo per il caveau su questo dispositivo.") }
+      replyHandler(true, nil); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { host.eraseLocal() }
+    case "modalita":
+      replyHandler(true, nil); DispatchQueue.main.async { host.changeMode() }
+    default:
+      replyHandler(nil, "Operazione sconosciuta.")
+    }
+  }
+
+  /** Svuota solo se negli appunti c'e' ancora il segreto copiato da Safe: quello che hai copiato dopo resta. */
+  func clearClip() {
+    clipTimer?.invalidate(); clipTimer = nil
+    if clipCount >= 0 && UIPasteboard.general.changeCount == clipCount { UIPasteboard.general.items = [] }
+    clipCount = -1; clipUntil = nil
+  }
+  /** Andando sullo sfondo il timer si ferma: se il tempo e' gia' passato si svuota ora (la scadenza di iOS fa il resto). */
+  func clearIfDue() { if let u = clipUntil, u <= Date() { clearClip() } }
+
+  // MARK: cartella
+  func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    let f = picked; picked = nil
+    guard let u = urls.first else { f?(false); return }
+    f?(true); host?.setFolder(u)
+  }
+  func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { picked?(false); picked = nil }
+
+  // MARK: esportazioni e foglio di recupero: si salvano dove si vuole, con il foglio di condivisione
+  func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String, completionHandler: @escaping @MainActor (URL?) -> Void) {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let u = dir.appendingPathComponent(name.isEmpty ? "safe" : name); downloads[d] = u; completionHandler(u)
+  }
+  func downloadDidFinish(_ d: WKDownload) {
+    guard let u = downloads.removeValue(forKey: d) else { return }
+    let vc = UIActivityViewController(activityItems: [u], applicationActivities: nil)
+    vc.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: u.deletingLastPathComponent()) }
+    host?.present(vc)
+  }
+  func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { if let u = downloads.removeValue(forKey: d) { try? FileManager.default.removeItem(at: u.deletingLastPathComponent()) } }
+}
+
+extension Data {
+  init?(base64URL s: String) {
+    var b = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+    while b.count % 4 != 0 { b += "=" }
+    self.init(base64Encoded: b)
+  }
+  var base64URL: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+}
