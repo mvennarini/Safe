@@ -10,7 +10,7 @@ Password manager da ospitare in casa propria. Le password si cifrano nel browser
 - Più persone, casseforti condivise con permessi, condivisione di una singola voce
 - Accesso con password principale e 2FA obbligatoria, oppure passkey (Face ID, impronta, chiave fisica)
 - App installabile (PWA) che si apre, legge e modifica senza rete, poi si sincronizza
-- App per Mac che funziona anche senza server: solo sul Mac, su più Mac con una cartella di iCloud Drive o Google Drive, o collegata al tuo server; con Touch ID
+- App per Mac, Windows, iPhone e Android che funzionano anche senza server: solo sul dispositivo, con una cartella sincronizzata (iCloud Drive, Google Drive, OneDrive, Dropbox) o collegate al tuo server; con Touch ID, Face ID o l'impronta
 - Generatore, controllo di password deboli e ripetute, tutto sul dispositivo
 - Importa da Bitwarden, Vaultwarden, Chrome, Safari, Firefox; esporta in un file cifrato
 - Italiano e inglese
@@ -50,9 +50,16 @@ Con Nginx Proxy Manager: inoltra a `http`, porta `7233`, certificato SSL e "Forc
 | `SAFE_BIND` | `127.0.0.1` | Interfaccia su cui ascolta Docker |
 | `SAFE_SETUP_CODE` | casuale | Codice per il primo account |
 
-## App per Mac
+## App
 
-Per chi vuole solo l'app, senza server: `./mac/build.sh --installa` costruisce `Safe.app` e la mette in `/Applications` (servono gli strumenti di Xcode e Node 22.18). Alla prima apertura si sceglie dove vive il caveau. Dettagli in [L'app per Mac](docs/app-mac.md).
+Per chi vuole solo l'app, senza server. Alla prima apertura si sceglie dove vive il caveau.
+
+| App | Si costruisce con | Dettagli |
+|---|---|---|
+| Mac | `./mac/build.sh --installa` (strumenti di Xcode, Node 22.18) | [L'app per Mac](docs/app-mac.md) |
+| Windows | `./windows/build.sh` (Node 22.18; `makensis` per il programma d'installazione) | [L'app per Windows](docs/app-windows.md) |
+| iPhone e iPad | `./ios/build.sh` (Xcode, XcodeGen) | [L'app per iPhone e iPad](docs/app-iphone.md) |
+| Android | `./android/build.sh` (Android SDK, Java 21) | [L'app per Android](docs/app-android.md) |
 
 ## Copie di sicurezza
 

@@ -1,0 +1,11 @@
+{
+  "name": "safe-windows",
+  "private": true,
+  "description": "Safe per Windows: la finestra con il server di Safe sul PC.",
+  "license": "AGPL-3.0-or-later",
+  "main": "main.cjs",
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "electron": "45.8.2"
+  }
+}

@@ -10,7 +10,7 @@ import { download, MASTER_MIN } from "./util.ts";
 import { Btn, CopyBtn, Decode, DotCtx, Field, Notice, OtpInput, Qr, Strength, Title, useAction, useSafe, Wordmark } from "./ui.tsx";
 
 /** La prima richiesta automatica, all'apertura dell'app: una volta sola per pagina. */
-let autoDone = false;
+let autoDone = false; // e solo nei primi secondi dopo l'apertura: un caveau creato e poi bloccato aspetta il clic
 export function Gate({ opening, closing = false }: { opening: boolean; closing?: boolean }) {
   const s = useSafe(), cv = useRef<HTMLCanvasElement>(null), door = useRef<Door | null>(null), [mood, setMood] = useState<Mood>("idle"), [narrow, setNarrow] = useState(innerWidth < 860);
   const now = s.phase === "locked" || s.phase === "boot" || (opening && !!s.device && mood !== "busy"), held = useRef(now);
@@ -54,7 +54,7 @@ function Unlock({ work }: { work: Work }) {
   // Touch ID o Face ID partono da soli solo all'apertura dell'app; dopo un blocco aspettano il tuo clic.
   useEffect(() => {
     if (!APP) { void safe.canUnlockPasskey().then(setPk); return; }
-    void safe.touchIdReady().then((r) => { setTid(r); if (r && !autoDone && !asked.current) { autoDone = true; asked.current = true; touch(); } });
+    void safe.touchIdReady().then((r) => { setTid(r); if (r && !autoDone && !asked.current && performance.now() < 20000) { autoDone = true; asked.current = true; touch(); } });
   }, []);
   const go = () => { if (pw) void run(() => work(() => safe.unlock(pw))).then((ok) => { if (!ok) setPw(""); }); };
   return (

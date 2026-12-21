@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Safe" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fondo</item>
+    <item name="android:colorBackground">@color/fondo</item>
+    <item name="android:statusBarColor">@color/fondo</item>
+    <item name="android:navigationBarColor">@color/fondo</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+    <item name="android:colorAccent">#C9CDD1</item>
+  </style>
+  <color name="fondo">#0A0B0B</color>
+</resources>

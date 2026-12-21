@@ -9,3 +9,13 @@ mac/build/
 ios/build/
 ios/Safe.xcodeproj/
 ios/App/Resources/core.js
+windows/build/
+android/.gradle/
+
+android/app/build/
+android/app/src/main/assets/
+android/local.properties
+
+android/*.jks
+android/.kotlin/
+android/build/

@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- La prima apertura delle app per Windows e Android: dove vive il caveau. La stessa pagina dell'app per iPhone (SetupView),
+     in HTML. Su Windows l'app le passa window.safeSetup: info(), local(), folder(), server(indirizzo); su Android l'oggetto
+     sincrono SafeSetupN, che qui diventa uguale. Accanto: icona.png e fonts/. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'">
+<title>Safe</title>
+<style>
+  @font-face { font-family: "Red Hat Display"; src: url(fonts/red-hat-display-400-700-latin.woff2) format("woff2"); font-weight: 400 700; }
+  @font-face { font-family: "Red Hat Text"; src: url(fonts/red-hat-text-400-600-latin.woff2) format("woff2"); font-weight: 400 600; }
+  :root { --bg: #0a0b0b; --surface: rgba(255,255,255,.035); --surface-on: rgba(255,255,255,.07); --line: #262a2b; --line-on: rgba(255,255,255,.22); --ink: #eceeed; --muted: #959a99; --accent: #c9cdd1; --bad: #ff8c80; color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 400 1rem/1.45 "Red Hat Text", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  html { scrollbar-width: none; } ::-webkit-scrollbar { display: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
+  main { max-width: 35rem; margin: 0 auto; padding: max(2.5rem, env(safe-area-inset-top)) 1.5rem max(2.5rem, env(safe-area-inset-bottom)); display: grid; gap: 1.5rem; }
+  img { width: 4rem; height: 4rem; border-radius: .95rem; }
+  h1 { margin: 0 0 .375rem; font: 600 clamp(1.75rem, 1.2rem + 2vw, 2.125rem)/1.15 "Red Hat Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.01em; }
+  p { margin: 0; color: var(--muted); }
+  .opts { display: grid; gap: .75rem; }
+  button.opt { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 1.875rem 1fr auto; gap: .875rem; align-items: start; padding: 1rem; border-radius: 1rem; background: var(--surface); border: 1px solid var(--line); cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+  button.opt[hidden] { display: none; }
+  button.opt:hover, button.opt.on { background: var(--surface-on); border-color: var(--line-on); }
+  button.opt:active { transform: scale(.99); }
+  button.opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt svg { width: 1.5rem; height: 1.5rem; margin: .125rem 0 0 .1875rem; stroke: var(--ink); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .opt b { display: block; font-weight: 600; margin-bottom: .25rem; }
+  .opt span { color: var(--muted); font-size: .9375rem; }
+  .opt i { margin-top: .375rem; width: .5rem; height: .5rem; border-right: 2px solid var(--muted); border-top: 2px solid var(--muted); transform: rotate(45deg); }
+  form { display: grid; gap: .625rem; }
+  form[hidden] { display: none; }
+  input { font: 400 1rem "IBM Plex Mono", ui-monospace, Consolas, monospace; color: var(--ink); background: rgba(0,0,0,.4); border: 1px solid var(--line); border-radius: .75rem; padding: 0 .875rem; min-height: 3rem; outline: none; -webkit-user-select: text; user-select: text; }
+  input:focus { border-color: var(--line-on); }
+  input::placeholder { color: rgba(149,154,153,.6); }
+  button.go { font: 600 1rem "Red Hat Text", "Segoe UI", system-ui, sans-serif; min-height: 3rem; border: 0; border-radius: .75rem; background: var(--accent); color: #0a0b0b; cursor: pointer; }
+  button.go:disabled { opacity: .5; cursor: default; }
+  .err { color: var(--bad); font-size: .9375rem; }
+  .err:empty { display: none; }
+  small { color: rgba(149,154,153,.8); font-size: .8125rem; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icona.png" alt="">
+  <div><h1 data-t="title"></h1><p data-t="later"></p></div>
+  <div class="opts">
+    <button class="opt" id="o-local" type="button"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div><b data-t="localT"></b><span data-t="localD"></span></div><i></i></button>
+    <button class="opt" id="o-folder" type="button" hidden><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><div><b data-t="folderT"></b><span data-t="folderD"></span></div><i></i></button>
+    <button class="opt" id="o-server" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></svg><div><b data-t="serverT"></b><span data-t="serverD"></span></div><i></i></button>
+  </div>
+  <form id="f" hidden><input id="addr" type="url" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://safe.casa.it"><button class="go" id="go" type="submit" data-t="connect"></button></form>
+  <div class="err" id="err" role="alert"></div>
+  <small data-t="foot"></small>
+</main>
+<script>
+(async () => {
+  const A = window.SafeSetupN;
+  const S = window.safeSetup || {
+    info: async () => JSON.parse(A.info()), local: async () => A.local(), folder: async () => false,
+    server: (u) => new Promise((ok) => { window.__setupDone = ok; A.server(u); }),
+  };
+  const it = (navigator.language || "it").toLowerCase().startsWith("it");
+  const info = await S.info(), dev = info.device, bio = info.bio === "android" ? (it ? "l'impronta" : "your fingerprint") : info.bio;
+  const T = it ? {
+    title: "Dove vive il tuo caveau?", later: "Puoi cambiarlo in seguito dalle impostazioni.",
+    localT: `Solo su questo ${dev}`, localD: `Il caveau resta qui, cifrato. Nessun server e nessun account: basta la password${bio ? ` e, se vuoi, ${bio}` : ""}.`,
+    folderT: "Con una cartella", folderD: "Scegli una cartella di OneDrive, Google Drive, Dropbox o iCloud Drive: porta il caveau sui tuoi altri dispositivi. Dentro ci sono solo dati cifrati.",
+    serverT: "Con il tuo server Safe", serverD: "Per famiglie e gruppi: condivisione e più persone. Il codice che legge le password resta quello dell'app.",
+    connect: "Collega", checking: "Controllo…", https: "Serve un indirizzo https, come https://safe.casa.it",
+    foot: "Safe è open source (AGPL). Le chiavi nascono e restano sui tuoi dispositivi.",
+  } : {
+    title: "Where does your vault live?", later: "You can change this later in settings.",
+    localT: `Only on this ${dev}`, localD: `The vault stays here, encrypted. No server and no account: just your password${bio ? ` and, if you like, ${bio}` : ""}.`,
+    folderT: "With a folder", folderD: "Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder: it brings the vault to your other devices. It only holds encrypted data.",
+    serverT: "With your Safe server", serverD: "For families and groups: sharing and more people. The code that reads your passwords stays the app's own.",
+    connect: "Connect", checking: "Checking…", https: "An https address is needed, like https://safe.home.com",
+    foot: "Safe is open source (AGPL). Your keys are created and stay on your devices.",
+  };
+  document.documentElement.lang = it ? "it" : "en";
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = T[e.dataset.t];
+  const $ = (id) => document.getElementById(id), err = $("err"), form = $("f"), addr = $("addr"), go = $("go");
+  if (info.folder) $("o-folder").hidden = false;
+  const pick = (id) => { for (const b of document.querySelectorAll(".opt")) b.classList.toggle("on", b.id === id); err.textContent = ""; };
+  $("o-local").onclick = () => { pick("o-local"); form.hidden = true; S.local(); };
+  $("o-folder").onclick = async () => { pick("o-folder"); form.hidden = true; if (!(await S.folder())) pick(""); };
+  $("o-server").onclick = () => { pick("o-server"); form.hidden = false; addr.focus(); };
+  const sync = () => { go.disabled = !addr.value.trim(); }; addr.oninput = sync; sync();
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    let a = addr.value.trim(); if (!a.includes("://")) a = "https://" + a;
+    let u; try { u = new URL(a); } catch { u = null; }
+    if (!u || u.protocol !== "https:") { err.textContent = T.https; return; }
+    go.disabled = true; go.textContent = T.checking; err.textContent = "";
+    const r = await S.server(u.origin);
+    if (r) { err.textContent = r; go.disabled = false; go.textContent = T.connect; }
+  };
+})();
+</script>
+</body>
+</html>

@@ -197,6 +197,12 @@ export function parseImport(name: string, body: string): Item[] {
   if (c.pass < 0) throw new Error("formato");
   return rows.map((r) => ({ ...base, type: "login", title: r[c.title] || host(r[c.url]) || "?", username: r[c.user] ?? "", password: r[c.pass] ?? "", urls: r[c.url] ? [r[c.url]] : [], notes: r[c.notes] ?? "", totp: r[c.totp] ?? "" }));
 }
-export function download(name: string, body: string, type = "application/json") {
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+export function download(name: string, body: string, type = "application/json") { void saveBlob(name, new Blob([body], { type })); }
+/** Salva un file sul dispositivo. Nella vista web di Android un link "download" non fa nulla: lo salva l'app, dove si sceglie. */
+export async function saveBlob(name: string, blob: Blob) {
+  if (APP?.platform === "android") {
+    const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+    await native("salva", { name, type: blob.type || "application/octet-stream", data }); return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 }

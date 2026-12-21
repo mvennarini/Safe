@@ -8,7 +8,7 @@ import { applyFilter, CHOICES, dragEnd, dragStart, FolderPick, Library, lookOf, 
 import { changePasswordUrl, decodeQr, resizeIcon, sshFingerprint, sshKeygen } from "./tools.ts";
 import { Btn, COLORS, CopyBtn, css, Dialog, Field, Glyph, Icon, IconBtn, Notice, Qr, Seg, Strength, Tile, toast, useAction, useSafe, VaultDot } from "./ui.tsx";
 import { LOCAL } from "./app.ts";
-import { cleanPath, copy, emptyItem, expiryOf, generate, genPrefs, host, KIND_ORDER, matches, otpCode, parseOtp, rotateDue, safeLink, sshCommand, subtitle, TYPES, wifiQr } from "./util.ts";
+import { cleanPath, copy, emptyItem, expiryOf, generate, genPrefs, host, KIND_ORDER, matches, otpCode, parseOtp, rotateDue, safeLink, saveBlob, sshCommand, subtitle, TYPES, wifiQr } from "./util.ts";
 import { DotRead } from "./dotfield.tsx";
 import type { Attachment, Entry, Item, Kind } from "./types.ts";
 
@@ -239,7 +239,7 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
 function Files({ e, rw }: { e: Entry; rw: boolean }) {
   const files = e.data.files ?? [], pick = useRef<HTMLInputElement>(null), { busy, error, run } = useAction(), [drop, setDrop] = useState<Attachment | null>(null), [over, setOver] = useState(false);
   const add = (list: FileList | File[]) => void run(async () => { let cur = safe.getState().items.get(e.id)!; for (const f of [...list]) { if (f.size > 25 * 1048576) throw safe.fail(t(`"${f.name}" supera i 25 MB.`, `"${f.name}" is over 25 MB.`)); const a = await safe.uploadFile(cur.vault, cur.id, f, f.name); cur = safe.getState().items.get(e.id)!; await safe.save(cur.vault, cur.id, { ...cur.data, files: [...(cur.data.files ?? []), a] }, cur); cur = safe.getState().items.get(e.id)!; } toast(t("Allegato", "Attached")); });
-  const get = (a: Attachment) => void run(async () => { const b = await safe.openFile(e.vault, a), u = URL.createObjectURL(b), l = document.createElement("a"); l.href = u; l.download = a.name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); });
+  const get = (a: Attachment) => void run(async () => { await saveBlob(a.name, await safe.openFile(e.vault, a)); });
   const del = (a: Attachment) => void run(async () => { const cur = safe.getState().items.get(e.id)!; await safe.save(cur.vault, cur.id, { ...cur.data, files: (cur.data.files ?? []).filter((x) => x.id !== a.id) }, cur); await safe.dropFile(a.id).catch(() => {}); setDrop(null); });
   if (!files.length && !rw) return null;
   return <section className={`files${over ? " is-over" : ""}`} onDragOver={(ev) => { if (rw && ev.dataTransfer.types.includes("Files")) { ev.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)} onDrop={(ev) => { if (!rw || !ev.dataTransfer.files.length) return; ev.preventDefault(); setOver(false); add(ev.dataTransfer.files); }}>

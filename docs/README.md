@@ -6,6 +6,9 @@
 - [Installazione](installazione.md)
 - [Primi passi](primi-passi.md)
 - [L'app per Mac](app-mac.md)
+- [L'app per Windows](app-windows.md)
+- [L'app per iPhone e iPad](app-iphone.md)
+- [L'app per Android](app-android.md)
 
 ## Usare Safe
 
