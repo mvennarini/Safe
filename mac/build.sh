@@ -67,5 +67,5 @@ if [ -n "${SAFE_NOTARIZZA:-}" ]; then
   echo "Notarizzazione..."; ZIP="$OUT/Safe.zip"; ditto -c -k --keepParent "$APP" "$ZIP"
   xcrun notarytool submit "$ZIP" --keychain-profile "$SAFE_NOTARIZZA" --wait && xcrun stapler staple "$APP"; rm -f "$ZIP"
 fi
-if [[ " $* " == *" --dmg "* ]]; then rm -f "$OUT/Safe.dmg"; hdiutil create -volname Safe -srcfolder "$APP" -ov -format UDZO "$OUT/Safe.dmg" >/dev/null && echo "DMG: $OUT/Safe.dmg"; fi
+if [[ " $* " == *" --dmg "* ]]; then mac/dmg.sh "$APP" "$OUT/Safe.dmg" "${ID:-}"; fi
 if [[ " $* " == *" --installa "* ]]; then pkill -x Safe 2>/dev/null || true; sleep 0.5; rm -rf /Applications/Safe.app; cp -R "$APP" /Applications/ && echo "Installata in /Applications/Safe.app"; fi
