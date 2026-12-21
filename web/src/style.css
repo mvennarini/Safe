@@ -424,7 +424,7 @@ mark { background: none; color: #fff; text-shadow: 0 0 12px rgba(190,215,255,.75
 .topsearch .topsearch__box input { all: unset; flex: 1; min-width: 0; color: var(--ink); font-size: .92rem; cursor: text; }
 .topsearch .topsearch__box input::placeholder { color: var(--muted); }
 .work--fixed > .topsearch { margin-bottom: -.4rem; }
-@media (max-width: 860px) { .work > .topsearch, .work.work--fixed > .topsearch { position: absolute; top: max(1rem, env(safe-area-inset-top)); right: 1rem; width: auto; margin: 0; z-index: 6; } .topsearch__key { display: none; } .topsearch__box { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-2); } .topsearch .topsearch__box input { display: none; } .view__head, .home__head, .vault__top { padding-right: 3.3rem; } }
+@media (max-width: 860px) { .work > .topsearch, .work:not(.work--fixed) > .topsearch, .work.work--fixed > .topsearch { position: absolute; top: calc(max(.5rem, env(safe-area-inset-top)) + .5rem); right: 1rem; width: auto; margin: 0; z-index: 6; } .topsearch__key { display: none; } .topsearch__box { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-2); } .topsearch .topsearch__box input { display: none; } .view__head, .home__head, .vault__top { padding-right: 3.3rem; } }
 
 /* telefono: nessun campo sotto i 16 px, se no iOS ingrandisce la pagina al tocco (regola di Michele) */
 @media (pointer: coarse) { input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: max(16px, 1em) !important; } }
