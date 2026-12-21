@@ -1,0 +1,22 @@
+# Dietro un reverse proxy in un altro container: nessuna porta pubblicata, i dati in ./data.
+services:
+  safe:
+    build: .
+    image: safe:locale
+    container_name: safe
+    restart: unless-stopped
+    environment:
+      SAFE_URL: ${SAFE_URL:?scrivi SAFE_URL nel file .env}
+      TRUST_PROXY: 1
+    volumes: ["./data:/data"]
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    pids_limit: 200
+    cpus: 1
+    security_opt: ["no-new-privileges:true"]
+networks:
+  edge:
+    external: true

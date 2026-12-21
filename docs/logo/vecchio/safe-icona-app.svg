@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="1024" height="1024">
+<title>Safe</title>
+<rect width="120" height="120" rx="28" fill="#0A0A0A"/>
+<g transform="translate(60 60) scale(1.15) translate(-73 -65)">
+<line x1="92" y1="47" x2="92" y2="83" stroke="#fff" stroke-width="14" stroke-linecap="round"/>
+<circle cx="72" cy="65" r="25" fill="#fff"/>
+<circle cx="72" cy="59.5" r="6" fill="#0A0A0A"/><path d="M68.5 63 L75.5 63 L77.5 78 L66.5 78 Z" fill="#0A0A0A"/>
+</g></svg>

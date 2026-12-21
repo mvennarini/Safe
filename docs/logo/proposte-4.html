@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe - proposte di logo, terzo giro</title>
+<style>
+  @font-face { font-family: "RHD"; src: url("../../web/public/fonts/red-hat-display-400-700-latin.woff2") format("woff2"); font-weight: 400 700; }
+  :root { --bg: #0a0b0b; --ink: #eceeed; --muted: #959a99; --line: #262a2b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 "RHD", system-ui, sans-serif; padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem; }
+  h1 { font: 500 2rem/1.1 "RHD", system-ui, sans-serif; margin: 0 0 .4rem; }
+  p.lead { color: var(--muted); margin: 0 0 2rem; max-width: 64ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: 1rem; }
+  .card { border: 1px solid var(--line); border-radius: 20px; padding: 1.3rem 1.4rem 1.2rem; background: #111313; display: grid; gap: 1rem; }
+  .card h2 { margin: 0; font: 500 1.05rem/1.2 "RHD", system-ui, sans-serif; display: flex; gap: .6rem; align-items: baseline; }
+  .card h2 b { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 9px; background: #1c1f1f; border: 1px solid #33383a; font-size: .95rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .86rem; }
+  .big { border-radius: 14px; background: radial-gradient(120% 120% at 30% 20%, #1a1d1d, #0c0d0d); display: grid; place-items: center; padding: 1.6rem 1rem; min-height: 11rem; }
+  .big svg { width: 100%; max-width: 24rem; max-height: 15rem; height: auto; }
+  .row { display: flex; gap: .8rem; align-items: center; }
+  .side { flex: 1; display: flex; align-items: center; gap: 1rem; padding: .9rem 1rem; border-radius: 12px; background: #0e1010; border: 1px solid var(--line); min-width: 0; }
+  .side svg, .light svg { height: 2.1rem; width: auto; max-width: 100%; }
+  .side small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+  .light { flex: 1; display: flex; align-items: center; justify-content: center; padding: .9rem 1rem; border-radius: 12px; background: #eceeed; color: #111; }
+  .app { width: 3.6rem; height: 3.6rem; border-radius: 22%; background: radial-gradient(circle at 35% 30%, #23272a, #0b0c0c); border: 1px solid #2a2e30; display: grid; place-items: center; flex: none; color: var(--ink); overflow: hidden; }
+  .app svg { width: 92%; height: auto; }
+  .fav { display: flex; gap: .5rem; align-items: center; } .fav span { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px; background: #1a1d1d; } .fav svg { width: 1.25rem; height: 1.25rem; }
+</style>
+</head>
+<body>
+<h1>Safe: la porta del login, misura della serratura</h1>
+<p class="lead">Il simbolo è la porta del login, rifatta in vettoriale con la stessa geometria di door.ts: anelli con la tacca, denti, il mozzo con la polvere e il bordo luminoso della serratura. La scritta usa i puntini dei campi dell'app. Ogni proposta è mostrata grande, piccola nella barra, su fondo chiaro, come icona dell'app e come favicon.</p>
+<div class="grid" id="grid"></div>
+<script>
+// numeri casuali ripetibili, cosi' ogni anteprima e' identica
+const rnd = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// ---- la porta, come in door.ts ----
+const RINGS = 6, GAP = [0, .34, .2, .16, .13, .1], RADIUS = [.13, .34, .52, .7, .88, 1.06], TOP = Math.PI / 2, LOGIN = [0, 1.9, -2.4, .9, -1.2, 2.7];
+function door({ cx, cy, U, density = .42, rows = null, teeth = true, rings = 5, hub = true, rot = LOGIN, dot = 1.05, from = 1, dust = 380, hs = 1 }) {
+  const R = rnd(7); let s = ""; const put = (an, r, size, op = 1, sc = 1) => { s += `<circle cx="${(cx + Math.cos(an) * r * U).toFixed(1)}" cy="${(cy - Math.sin(an) * r * U).toFixed(1)}" r="${(size * .0062 * U * dot * sc).toFixed(2)}"${op < 1 ? ` opacity="${op.toFixed(2)}"` : ""}/>`; };
+  for (let i = from; i <= rings; i++) {
+    const rw = rows ?? 2;
+    for (let k = 0; k < rw; k++) { const r = RADIUS[i] + (rw > 1 ? (k / (rw - 1) - .5) : 0) * .115, n = Math.round(r * 260 * density); for (let j = 0; j < n; j++) { const an = (j / n) * Math.PI * 2, off = Math.abs(Math.atan2(Math.sin(an - TOP), Math.cos(an - TOP))); if (off < GAP[i]) continue; const edge = k === 0 || k === rw - 1; put(an + rot[i], r, edge ? 2.5 : 1.8, edge ? 1 : .75); } }
+    if (teeth) for (let j = 1; j < 24; j++) for (let k = 0; k < 1; k++) put(TOP + (j / 24) * Math.PI * 2 + rot[i], RADIUS[i] - .075 - k * .011, 2, .7);
+  }
+  if (hub) {
+    const hole = (x, y) => { const c = Math.hypot(x, y - .045) - .062, w = .026 + (.045 - y) * .16, k = Math.max(y - .045, -.125 - y, Math.abs(x) - w); return Math.min(c, k); };
+    const N = dust;
+    for (let j = 0; j < N; j++) { const r = Math.sqrt(j / N) * .225, an = j * 2.39996, x = Math.cos(an) * r, y = Math.sin(an) * r; if (hole(x, y) > .022) put(Math.atan2(y, x), Math.hypot(x, y) * hs, 1.5, .25 + R() * .4, Math.sqrt(hs)); }
+    for (let j = 0, n = 0; n < 150 && j < 60000; j++) { const x = (R() - .5) * .3, y = (R() - .5) * .4, h = hole(x, y); if (h > .002 && h < .018) { put(Math.atan2(y, x), Math.hypot(x, y) * hs, 2.5, 1, Math.sqrt(hs)); n++; } }
+  }
+  return `<g fill="currentColor">${s}</g>`;
+}
+// solo il mozzo: la serratura del login (piu' fitta, per stare in piccolo)
+const keyhole = (cx, cy, U) => door({ cx, cy, U, rings: 0, dot: 1.25, dust: 520 });
+// ---- la scritta coi puntini dei campi (5x7) ----
+const DOTS = { S: "01111100001000001110000010000111110", a: "00000000000111000001011111000101111", f: "00110010010100011100010000100001000", e: "00000000000111010001111111000001110", A: "01110100011000111111100011000110001", F: "11111100001000011110100001000010000", E: "11111100001000011110100001000011111" };
+const dotWord = (x0, y0, p, word, gapCols = 1.6) => { let s = "", x = x0; for (const ch of word) { const g = DOTS[ch]; for (let k = 0; k < 35; k++) if (g[k] === "1") s += `<circle cx="${(x + (k % 5) * p + p / 2).toFixed(1)}" cy="${(y0 + Math.floor(k / 5) * p + p / 2).toFixed(1)}" r="${(p * .4).toFixed(2)}"/>`; x += (5 + gapCols) * p; } return `<g fill="currentColor">${s}</g>`; };
+const wordW = (p, n = 4, gapCols = 1.6) => (n * (5 + gapCols) - gapCols) * p;
+
+const one = (hs, from) => () => { const U = 60, p = 9.2; return { w: 2.3 * U + 24 + wordW(p), h: 2.3 * U, body: door({ cx: 1.15 * U, cy: 1.15 * U, U, hs, from, dust: Math.round(380 * hs * hs) }) + dotWord(2.3 * U + 24, 1.15 * U - 3.5 * p, p, "Safe") }; };
+const ic = (hs, from) => () => door({ cx: 50, cy: 50, U: 40, density: .3, dot: 1.6, hs, from, dust: Math.round(380 * hs * hs) });
+const VARIANTS = [
+  { name: "Com'era", why: "La 1 del terzo giro, per confronto.", draw: one(1, 1), icon: ic(1, 1) },
+  { name: "Serratura più grande", why: "Il mozzo una volta e mezza; tolto l'anello più interno per fargli posto.", draw: one(1.5, 2), icon: ic(1.5, 2) },
+  { name: "Serratura grande", why: "Il mozzo quasi il doppio: la serratura si legge anche nella barra e nella favicon.", draw: one(1.85, 2), icon: ic(1.85, 2) },
+];
+const svgOf = (d) => `<svg viewBox="-4 -4 ${d.w + 8} ${d.h + 8}" role="img" aria-label="Safe">${d.body}</svg>`;
+document.fonts.load("600 76px RHD").then(() => {
+  document.getElementById("grid").innerHTML = VARIANTS.map((v, i) => { const big = v.draw(), small = (v.side ?? v.draw)(); const ic = `<svg viewBox="0 0 100 100">${v.icon()}</svg>`; return `<section class="card"><h2><b>${i + 1}</b>${v.name}</h2><p>${v.why}</p>
+    <div class="big">${svgOf(big)}</div>
+    <div class="row"><div class="side">${svgOf(small)}<small>barra</small></div><div class="light">${svgOf(small)}</div><div class="app">${ic}</div><div class="fav"><span>${ic}</span></div></div></section>`; }).join("");
+});
+</script>
+</body>
+</html>

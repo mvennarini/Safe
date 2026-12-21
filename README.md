@@ -1,0 +1,86 @@
+# Safe
+
+Password manager da ospitare in casa propria. Le password si cifrano nel browser: il server custodisce solo blocchi illeggibili. Funziona anche offline, si condivide con altre persone e usa crittografia resistente ai computer quantistici.
+
+**Stato: 0.1, prima versione. Non ha ancora ricevuto una revisione di sicurezza professionale esterna.** Tieni una copia delle password importanti anche altrove finché non ti fidi.
+
+## Cosa fa
+
+- Accessi, carte, note e reti Wi-Fi (con QR per gli ospiti), codici 2FA, cronologia delle password, cestino
+- Più persone, casseforti condivise con permessi, condivisione di una singola voce
+- Accesso con password principale e 2FA obbligatoria, oppure passkey (Face ID, impronta, chiave fisica)
+- App installabile (PWA) che si apre, legge e modifica senza rete, poi si sincronizza
+- Generatore, controllo di password deboli e ripetute, tutto sul dispositivo
+- Importa da Bitwarden, Vaultwarden, Chrome, Safari, Firefox; esporta in un file cifrato
+- Italiano e inglese
+
+## Installazione
+
+```sh
+git clone <indirizzo del repository> safe && cd safe
+echo 'SAFE_URL=https://safe.esempio.it' > .env
+echo 'TRUST_PROXY=1' >> .env
+docker compose up -d --build
+docker compose logs safe      # mostra il codice di avvio
+```
+
+Apri l'indirizzo, inserisci il codice e crea il primo account, che è l'amministratore. Gli altri entrano con un invito.
+
+Per provarlo sul computer dove gira basta `docker compose up -d --build` e `http://localhost:7233`.
+
+### HTTPS
+
+Fuori da `localhost` serve HTTPS, altrimenti i browser bloccano cifratura, passkey e uso offline. Va bene qualsiasi reverse proxy, anche con un nome che punta a un indirizzo di casa. Con Caddy:
+
+```
+safe.esempio.it {
+    reverse_proxy 127.0.0.1:7233
+}
+```
+
+Con Nginx Proxy Manager: inoltra a `http`, porta `7233`, certificato SSL e "Force SSL". Se il proxy è in un altro container, mettilo nella stessa rete Docker e togli `ports`. Il proxy deve passare `X-Forwarded-For`.
+
+`SAFE_URL` deve essere l'indirizzo esatto. Le passkey sono legate al nome: se lo cambi, vanno registrate di nuovo.
+
+| Variabile | Predefinito | |
+|---|---|---|
+| `SAFE_URL` | `http://localhost:7233` | Indirizzo con cui si apre Safe |
+| `TRUST_PROXY` | `0` | `1` solo dietro un proxy tuo |
+| `SAFE_BIND` | `127.0.0.1` | Interfaccia su cui ascolta Docker |
+| `SAFE_SETUP_CODE` | casuale | Codice per il primo account |
+
+## Copie di sicurezza
+
+Il volume `/data` contiene tutto:
+
+- `safe.db`, e in `backup/` una copia al giorno per 7 giorni;
+- `server.key`, che protegge i segreti 2FA. Senza questo file il database non si riavvia: **conserva una copia anche fuori dal server**, in un posto diverso dal database.
+
+Per ripristinare: ferma il container, rimetti `server.key` e una copia come `safe.db` (togliendo `safe.db-wal` e `safe.db-shm`), riavvia. I dispositivi rimandano da soli le voci create dopo la copia. Se nel frattempo erano cambiati i membri di una cassaforte condivisa, i dispositivi la segnalano e tengono la loro versione: creane una nuova e spostaci le voci.
+
+## Se qualcosa va storto
+
+| | |
+|---|---|
+| Password dimenticata | Un amministratore la reimposta con te accanto: serve il tuo codice 2FA |
+| Amministratore unico che la dimentica | Kit di recupero stampato al primo avvio, più 2FA |
+| Telefono perso | Codici di riserva |
+| Dispositivo rubato | Impostazioni, Dispositivi, Scollega: cancella i dati appena torna in rete |
+| Password, kit e passkey tutti persi | I dati non si recuperano. Nessuno può farlo |
+
+## Sviluppo
+
+Serve Node 22.18 o successivo.
+
+```sh
+npm ci
+npm run build && npm start     # http://localhost:7233
+npm test                       # crittografia e API
+npx playwright install chromium && node test/e2e.mjs   # percorso completo in un browser, anche contro un server che mente
+```
+
+`core/` crittografia, `server/` API e archivio, `web/` app. In produzione il server usa una sola libreria esterna, `@simplewebauthn/server`.
+
+[Come funziona la crittografia](docs/crittografia.md) · [Sicurezza e limiti](SECURITY.md) · Licenza [AGPL-3.0](LICENSE)
+
+Ideato e realizzato da Michele Vennarini con il supporto di strumenti di IA.

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="44 37 62 56" width="620" height="560">
+<title>Safe — simbolo</title>
+<defs><mask id="k" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="100"><rect x="0" y="0" width="200" height="100" fill="#fff"/><circle cx="72" cy="59.5" r="6" fill="#000"/><path d="M68.5 63 L75.5 63 L77.5 78 L66.5 78 Z" fill="#000"/></mask></defs>
+<g mask="url(#k)" fill="#FFFFFF"><circle cx="72" cy="65" r="25"/><line x1="92" y1="47" x2="92" y2="83" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/></g>
+</svg>

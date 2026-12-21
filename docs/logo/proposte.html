@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe - proposte di logo</title>
+<style>
+  :root { --bg: #0a0b0b; --ink: #eceeed; --muted: #959a99; --line: #262a2b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 "Red Hat Text", system-ui, sans-serif; padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem; }
+  h1 { font: 500 2rem/1.1 "Red Hat Display", system-ui, sans-serif; margin: 0 0 .4rem; }
+  p.lead { color: var(--muted); margin: 0 0 2rem; max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: 1rem; }
+  .card { border: 1px solid var(--line); border-radius: 20px; padding: 1.3rem 1.4rem 1.2rem; background: #111313; display: grid; gap: 1rem; }
+  .card h2 { margin: 0; font: 500 1.05rem/1.2 "Red Hat Display", system-ui, sans-serif; display: flex; gap: .6rem; align-items: baseline; }
+  .card h2 b { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 9px; background: #1c1f1f; border: 1px solid #33383a; font-size: .95rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .86rem; }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+  .big > div { border-radius: 14px; background: radial-gradient(120% 120% at 30% 20%, #1a1d1d, #0c0d0d); display: grid; place-items: center; padding: 1.2rem .8rem; min-height: 9rem; }
+  .big svg { width: 100%; max-width: 15rem; height: auto; }
+  .row { display: flex; gap: .8rem; align-items: center; }
+  .side { flex: 1; display: flex; align-items: center; gap: 1rem; padding: .9rem 1rem; border-radius: 12px; background: #0e1010; border: 1px solid var(--line); }
+  .side svg { height: 2rem; width: auto; }
+  .side small, .light small { color: var(--muted); font-size: .72rem; }
+  .light { flex: 1; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .9rem 1rem; border-radius: 12px; background: #eceeed; color: #111; }
+  .light svg { height: 2rem; width: auto; }
+  .app { width: 3.6rem; height: 3.6rem; border-radius: 22%; background: radial-gradient(circle at 35% 30%, #23272a, #0b0c0c); border: 1px solid #2a2e30; display: grid; place-items: center; flex: none; }
+  .app svg { width: 70%; height: auto; }
+</style>
+</head>
+<body>
+<h1>Safe: proposte di logo</h1>
+<p class="lead">Tutte con la S maiuscola, una f e una e nuove. La "a" resta il simbolo con la serratura, che è già l'icona dell'app. In ogni proposta: piena, a puntini come nell'app, piccola nella barra, su fondo chiaro e come icona.</p>
+<div class="grid" id="grid"></div>
+<script>
+// Geometria comune: linea di base 83, altezza della x 47, altezza delle maiuscole 16 (centri dei tratti), tratto 14.
+const B = 83, X = 47, C = 16, W = 14;
+const P = (cx, cy, rx, ry, deg) => { const a = deg * Math.PI / 180; return [+(cx + rx * Math.cos(a)).toFixed(2), +(cy + ry * Math.sin(a)).toFixed(2)]; };
+// la "a": disco con la serratura e l'asta (come il simbolo di adesso), centrata in ax
+const A = (ax, id, fill = "currentColor") => `<mask id="${id}" maskUnits="userSpaceOnUse" x="-50" y="-20" width="400" height="160" style="stroke:none"><rect x="-50" y="-20" width="400" height="160" fill="#fff"/><circle cx="${ax}" cy="59.5" r="6" fill="#000"/><path d="M${ax - 3.5} 63h7l2 15h-11z" fill="#000"/></mask><g mask="url(#${id})" fill="${fill}" stroke="none"><circle cx="${ax}" cy="65" r="25"/><line x1="${ax + 20}" y1="47" x2="${ax + 20}" y2="83" stroke="${fill}" stroke-width="14" stroke-linecap="round"/></g>`;
+// S maiuscola a due occhielli; k allarga quello in basso, t sposta le terminazioni
+function S(sx, o = {}) {
+  const top = o.top ?? C, mid = (top + B) / 2, rt = (mid - top) / 2, rb = (B - mid) / 2, wt = o.wt ?? 16, wb = o.wb ?? 18, t1 = o.t1 ?? -28, t2 = o.t2 ?? 152;
+  const a = P(sx, top + rt, wt, rt, t1), m = [sx, mid], b = P(sx, mid + rb, wb, rb, t2);
+  return `M${a} A${wt} ${rt} 0 1 0 ${m} A${wb} ${rb} 0 1 1 ${b}`;
+}
+// e: anello aperto con la barra
+function E(cx, o = {}) {
+  const r = o.r ?? 18, cy = (X + B) / 2, by = o.by ?? cy, end = o.end ?? 40;
+  const s = [cx + r, by], e = P(cx, cy, r, r, end);
+  const start = by === cy ? s : P(cx, cy, r, r, Math.asin((by - cy) / r) * 180 / Math.PI);
+  return { ring: `M${start} A${r} ${r} 0 1 0 ${e}`, bar: `M${cx - r} ${by} H${start[0]}` };
+}
+const VARIANTS = [
+  { n: 1, name: "Geometrica", why: "S a due occhielli regolari, f con il gancio corto e la barra sui due lati, e circolare con la barra al centro. La più pulita, vicina al carattere dell'app (Red Hat Display).",
+    draw: (id) => { const e = E(196); return { w: 229, body: `<path d="${S(26)}"/><g transform="translate(9 0)">${A(78, id)}</g><g transform="translate(7 0)"><path d="M138 ${B}V30a14 14 0 0 1 14-14h4M126 ${X}h24"/><path d="${e.ring}"/><path d="${e.bar}" stroke-width="10"/></g>` }; } },
+  { n: 2, name: "Gancio lungo", why: "f più alta delle altre lettere, con il gancio che scende come una chiave che gira; barra solo a destra. La e ha la barra alta e la coda tagliata in orizzontale.",
+    draw: (id) => { const e = E(194, { by: 62, end: 25 }); return { w: 227, body: `<path d="${S(26, { wt: 15, wb: 19 })}"/><g transform="translate(9 0)">${A(78, id)}</g><g transform="translate(7 0)"><path d="M134 ${B}V26a14 14 0 0 1 14-14a12 12 0 0 1 10 6M134 ${X}h20"/><path d="${e.ring}" stroke-linecap="butt"/><path d="${e.bar}" stroke-width="10"/></g>` }; } },
+  { n: 3, name: "Stencil", why: "Tagli come in una porta blindata: la S, la f e la e sono interrotte dove le parti si incastrano. Si lega alla serratura e agli anelli della porta d'ingresso.",
+    draw: (id) => { const e = E(196, { end: 38 }); return { w: 229, body: `<path d="${S(26, { t1: -22, t2: 158 })}" stroke-dasharray="78 7 200"/><g transform="translate(9 0)">${A(78, id)}</g><g transform="translate(7 0)"><path d="M138 ${B}V54M138 40V30a14 14 0 0 1 14-14h4M124 ${X}h8M144 ${X}h8"/><path d="${e.ring}"/><path d="M178 65h12M197 65h17" stroke-width="10" stroke-linecap="butt"/></g>` }; } },
+  { n: 4, name: "Larga", why: "Lettere più larghe e basse, S con le terminazioni quasi orizzontali e la e con la barra inclinata. Più presenza a misure piccole, nella barra e nell'icona.",
+    draw: (id) => { const r = 20, cx = 198, cy = 65, e = P(cx, cy, r, r, 38); return { w: 233, body: `<path d="${S(28, { top: 22, wt: 19, wb: 21, t1: -14, t2: 166 })}"/><g transform="translate(9 0)">${A(82, id)}</g><g transform="translate(7 0)"><path d="M142 ${B}V34a14 14 0 0 1 14-14h6M128 ${X}h30"/><path d="M${cx + r} 60 A${r} ${r} 0 1 0 ${e}"/><path d="M${cx - r + 2} 70 L${cx + r} 60" stroke-width="10"/></g>` }; } },
+  { n: 5, name: "A puntini", why: "S, f ed e fatte di puntini come i campi e la porta dell'app; la a resta piena con la serratura, così il simbolo spicca. È la più legata allo stile di Safe.",
+    draw: (id) => {
+      const G = { S: ["01111", "10000", "10000", "01110", "00001", "00001", "11110"], f: ["00110", "01001", "01000", "11110", "01000", "01000", "01000"], e: ["00000", "00000", "01110", "10001", "11111", "10000", "01111"] };
+      const dots = (g, x0) => g.flatMap((row, r) => [...row].map((b, c) => b === "1" ? `<circle cx="${x0 + c * 10}" cy="${23 + r * 10}" r="4.3"/>` : "")).join("");
+      return { w: 244, fillOnly: true, body: `<g fill="currentColor" stroke="none">${dots(G.S, 6)}${dots(G.f, 118)}${dots(G.e, 176)}</g><g transform="translate(9 0)">${A(84, id)}</g><g transform="translate(16 0)"></g>` };
+    } },
+  { n: 6, name: "Monolinea", why: "Tratto un po' più sottile, S e f disegnate in un solo gesto, e con la coda che prosegue verso destra. Più leggera ed elegante, meno da cassaforte.",
+    draw: (id) => { const e = E(194, { end: 55 }); return { w: 229, sw: 12, body: `<path d="${S(26, { wt: 15, wb: 17, t1: -35, t2: 145 })}"/><g transform="translate(9 0)">${A(78, id)}</g><g transform="translate(7 0)"><path d="M126 ${X}h10a4 4 0 0 0 4-4V30a14 14 0 0 1 14-14M140 ${X}V${B}"/><path d="${e.ring}"/><path d="${e.bar}" stroke-width="9"/></g>` }; } },
+];
+let k = 0;
+const svg = (v, { dotted = false, color = "currentColor" } = {}) => {
+  const id = `m${k++}`, d = v.draw(id), pat = `p${k++}`;
+  const style = `fill="none" stroke="${color}" stroke-width="${d.sw ?? W}" stroke-linecap="round" stroke-linejoin="round"`;
+  const dot = dotted ? `<defs><pattern id="${pat}" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r=".95" fill="#fff"/></pattern><mask id="${pat}m"><rect x="-10" y="0" width="300" height="110" fill="url(#${pat})"/></mask></defs>` : "";
+  return `<svg viewBox="-4 2 ${d.w} 96" role="img" aria-label="Safe" style="color:${color}">${dot}<g ${style} ${dotted ? `mask="url(#${pat}m)"` : ""}>${d.body}</g></svg>`;
+};
+const icon = (id) => `<svg viewBox="44 37 62 56">${A(72, id)}</svg>`;
+document.getElementById("grid").innerHTML = VARIANTS.map((v) => `<section class="card"><h2><b>${v.n}</b>${v.name}</h2><p>${v.why}</p>
+  <div class="big"><div>${svg(v)}</div><div>${svg(v, { dotted: true })}</div></div>
+  <div class="row"><div class="side">${svg(v)}<small>barra laterale</small></div><div class="light">${svg(v, { color: "#111" })}</div><div class="app">${icon("i" + v.n)}</div></div></section>`).join("");
+</script>
+</body>
+</html>

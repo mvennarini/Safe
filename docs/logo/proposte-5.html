@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe - proposte di logo dall'icona a particelle</title>
+<style>
+  @font-face { font-family: "RHD"; src: url("../../web/public/fonts/red-hat-display-400-700-latin.woff2") format("woff2"); font-weight: 400 700; }
+  :root { --bg: #0a0b0b; --ink: #eceeed; --muted: #959a99; --line: #262a2b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 "RHD", system-ui, sans-serif; padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem; }
+  h1 { font: 500 2rem/1.1 "RHD", system-ui, sans-serif; margin: 0 0 .4rem; }
+  p.lead { color: var(--muted); margin: 0 0 2rem; max-width: 64ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: 1rem; }
+  .card { border: 1px solid var(--line); border-radius: 20px; padding: 1.3rem 1.4rem 1.2rem; background: #111313; display: grid; gap: 1rem; }
+  .card h2 { margin: 0; font: 500 1.05rem/1.2 "RHD", system-ui, sans-serif; display: flex; gap: .6rem; align-items: baseline; }
+  .card h2 b { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 9px; background: #1c1f1f; border: 1px solid #33383a; font-size: .95rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .86rem; }
+  .big { border-radius: 14px; background: radial-gradient(120% 120% at 30% 20%, #1a1d1d, #0c0d0d); display: grid; place-items: center; padding: 1.6rem 1rem; min-height: 11rem; }
+  .big svg { width: 100%; max-width: 24rem; max-height: 15rem; height: auto; }
+  .row { display: flex; gap: .8rem; align-items: center; }
+  .side { flex: 1; display: flex; align-items: center; gap: 1rem; padding: .9rem 1rem; border-radius: 12px; background: #0e1010; border: 1px solid var(--line); min-width: 0; }
+  .side svg, .light svg { height: 2.2rem; width: auto; max-width: 100%; }
+  .side small { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+  .light { flex: 1; display: flex; align-items: center; justify-content: center; padding: .9rem 1rem; border-radius: 12px; background: #eceeed; color: #111; }
+  .app { width: 3.6rem; height: 3.6rem; border-radius: 22%; overflow: hidden; flex: none; color: var(--ink); background: #0a0a0a; border: 1px solid #2a2e30; }
+  .app svg { width: 100%; height: 100%; display: block; }
+  .fav { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 6px; overflow: hidden; background: #0a0a0a; color: var(--ink); } .fav svg { width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<h1>Safe: il logo dall'icona a particelle</h1>
+<p class="lead">Il simbolo è l'icona attuale della PWA rifatta in vettoriale: una nuvola di particelle che si addensa attorno al buco della serratura, col bordo acceso e un pulviscolo che sfuma. Accanto, la scritta coi puntini dei campi (o, per confronto, nel carattere dell'app).</p>
+<div class="grid" id="grid"></div>
+<script>
+const rnd = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// la serratura in coordinate -1..1 (y verso il basso): testa tonda, gambo che si allarga verso il basso
+const hole = (x, y) => { const c = Math.hypot(x, y + .17) - .2, w = .085 + (y + .05) * .2, k = Math.max(-.05 - y, y - .42, Math.abs(x) - w); return Math.min(c, k); };
+/** La nuvola: n particelle, piu' fitte vicino al buco; rim = particelle del bordo; dust = pulviscolo di fondo (0 = niente). */
+function cloud(cx, cy, S, { n = 1400, rim = 260, dust = 0, spread = .3, seed = 3, size = 1, square = 0 } = {}) {
+  const R = rnd(seed); let s = "";
+  const put = (x, y, r, o) => { s += `<circle cx="${(cx + x * S).toFixed(1)}" cy="${(cy + y * S).toFixed(1)}" r="${(r * S * size).toFixed(2)}" opacity="${o.toFixed(2)}"/>`; };
+  for (let i = 0, k = 0; k < n && i < n * 40; i++) {
+    const x = (R() * 2 - 1) * .95, y = (R() * 2 - 1) * .95, d = hole(x, y); if (d < .02) continue;
+    // contorno della nuvola: tondo, o tra tondo e quadrato come nell'icona
+    const e = square ? Math.pow(Math.pow(Math.abs(x), 4) + Math.pow(Math.abs(y + .05), 4), .25) : Math.hypot(x, y + .05);
+    const p = Math.exp(-d / spread) * (1 - Math.min(1, Math.max(0, (e - .62) / .22)));
+    if (R() > p) continue; k++; put(x, y, .009 + R() * .008, .45 + R() * .55 * Math.exp(-d / .25));
+  }
+  for (let i = 0, k = 0; k < rim && i < 80000; i++) { const x = (R() * 2 - 1) * .5, y = (R() * 2 - 1) * .7, d = hole(x, y); if (d > .02 && d < .045) { put(x, y, .009 + R() * .004, .95); k++; } }
+  for (let i = 0; i < dust; i++) put((R() * 2 - 1), (R() * 2 - 1), .004 + R() * .005, .15 + R() * .4);
+  return `<g fill="currentColor">${s}</g>`;
+}
+const DOTS = { S: "01111100001000001110000010000111110", a: "00000000000111000001011111000101111", f: "00110010010100011100010000100001000", e: "00000000000111010001111111000001110", A: "01110100011000111111100011000110001", F: "11111100001000011110100001000010000", E: "11111100001000011110100001000011111" };
+const dotWord = (x0, y0, p, word, gapCols = 1.6) => { let s = "", x = x0; for (const ch of word) { const g = DOTS[ch]; for (let k = 0; k < 35; k++) if (g[k] === "1") s += `<circle cx="${(x + (k % 5) * p + p / 2).toFixed(1)}" cy="${(y0 + Math.floor(k / 5) * p + p / 2).toFixed(1)}" r="${(p * .4).toFixed(2)}"/>`; x += (5 + gapCols) * p; } return `<g fill="currentColor">${s}</g>`; };
+const wordW = (p, n = 4, gapCols = 1.6) => (n * (5 + gapCols) - gapCols) * p;
+// l'icona dell'app: fondo scuro, nuvola quadrata e pulviscolo, come quella di adesso
+const tile = () => `<rect width="100" height="100" fill="#0a0a0a"/>` + cloud(50, 52, 50, { n: 1500, rim: 240, dust: 260, square: 1, size: .9 });
+
+const P = 9.2, H = 7 * P;
+const V = [
+  { name: "Nuvola e Safe a puntini", why: "La nuvola dell'icona, tonda e senza pulviscolo, accanto a Safe coi puntini dei campi. Simbolo e scritta sono fatti della stessa materia: puntini.",
+    draw: () => { const S = 70; return { w: 2 * S * .8 + 22 + wordW(P), h: 2 * S * .8, body: cloud(S * .8, S * .8 + 3, S) + dotWord(2 * S * .8 + 22, S * .8 - H / 2, P, "Safe") }; } },
+  { name: "Icona e Safe a puntini", why: "L'icona dell'app intera, col suo quadrato scuro e il pulviscolo, usata come simbolo davanti alla scritta: identica a quella che si vede sulla schermata del telefono.",
+    draw: () => { const S = 120; return { w: S + 22 + wordW(P), h: S, body: `<svg x="0" y="0" width="${S}" height="${S}" viewBox="0 0 100 100"><defs><clipPath id="r"><rect width="100" height="100" rx="23"/></clipPath></defs><g clip-path="url(#r)" style="color:#eceeed">${tile()}</g></svg>` + dotWord(S + 22, S / 2 - H / 2, P, "Safe") }; } },
+  { name: "Nuvola stretta", why: "La nuvola raccolta attorno alla serratura, più piccola e fitta, alta poco più delle lettere: il simbolo sta in riga con la scritta come una lettera in più.",
+    draw: () => { const S = 62; return { w: S * 1.25 + 16 + wordW(P), h: S * 1.35, body: cloud(S * .62, S * .66, S, { n: 900, rim: 220, spread: .17 }) + dotWord(S * 1.25 + 16, S * .66 - H / 2, P, "Safe") }; } },
+  { name: "Nuvola e Safe pieno", why: "Per confronto: la stessa nuvola con Safe nel carattere dell'app. La scritta si legge meglio in piccolo, i puntini legano di più con l'app.",
+    draw: () => { const S = 70; return { w: 2 * S * .8 + 20 + 205, h: 2 * S * .8, body: cloud(S * .8, S * .8 + 3, S) + `<text x="${2 * S * .8 + 18}" y="${S * .8 + 26}" font-family="RHD" font-size="78" font-weight="600" letter-spacing="-1.5" fill="currentColor">Safe</text>` }; } },
+  { name: "Verticale", why: "La nuvola sopra e SAFE a puntini sotto: per la pagina di accesso e la schermata d'avvio. Nella barra resta orizzontale come la 1.",
+    draw: () => { const S = 80, p = 7.4, ww = wordW(p), W = Math.max(2 * S * .8, ww); return { w: W, h: 2 * S * .8 + 18 + 7 * p, body: cloud(W / 2, S * .8 + 3, S) + dotWord((W - ww) / 2, 2 * S * .8 + 18, p, "SAFE") }; },
+    side: () => V[0].draw() },
+];
+const svgOf = (d) => `<svg viewBox="-4 -4 ${d.w + 8} ${d.h + 8}" role="img" aria-label="Safe">${d.body}</svg>`;
+document.fonts.load("600 78px RHD").then(() => {
+  document.getElementById("grid").innerHTML = V.map((v, i) => { const big = v.draw(), small = (v.side ?? v.draw)(); const ic = `<svg viewBox="0 0 100 100">${tile()}</svg>`; return `<section class="card"><h2><b>${i + 1}</b>${v.name}</h2><p>${v.why}</p>
+    <div class="big">${svgOf(big)}</div>
+    <div class="row"><div class="side">${svgOf(small)}<small>barra</small></div><div class="light">${svgOf(small)}</div><div class="app">${ic}</div><div class="fav"><svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0a0a0a"/>${cloud(50, 52, 56, { n: 260, rim: 90, spread: .2, size: 2.2 })}</svg></div></div></section>`; }).join("");
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+// Avvio: legge la configurazione, apre l'archivio, serve app e API dallo stesso indirizzo.
+import crypto from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { Store } from "./db.ts";
+import { api } from "./api.ts";
+import { serve } from "./http.ts";
+
+const root = join(import.meta.dirname, "..");
+const env = process.env, dir = env.SAFE_DATA ?? join(root, "data"), port = Number(env.PORT ?? 7233);
+const url = new URL(env.SAFE_URL ?? `http://localhost:${port}`);
+const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+if (url.protocol !== "https:" && !local) {
+  console.error(`SAFE_URL=${url.origin}: fuori da localhost serve https, altrimenti il browser blocca cifratura, passkey e uso offline.`);
+  process.exit(1);
+}
+const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version as string;
+// database, copie e chiave leggibili solo da Safe, anche quelli creati prima di questa regola
+process.umask(0o077);
+const store = new Store(dir);
+const tight = (f: string, mode: number) => { try { chmodSync(f, mode); } catch (e) { console.warn(`Permessi di ${f} non stretti:`, (e as Error).message); } };
+for (const f of [dir, join(dir, "backup")]) if (existsSync(f)) tight(f, 0o700);
+for (const f of readdirSync(dir).filter((x) => /\.(db|db-wal|db-shm|key)$/.test(x))) tight(join(dir, f), 0o600);
+if (existsSync(join(dir, "backup"))) for (const f of readdirSync(join(dir, "backup"), { withFileTypes: true })) tight(join(dir, "backup", f.name), f.isDirectory() ? 0o700 : 0o600);
+
+/** Copia coerente del database ogni giorno, le ultime 7. La chiave server.key va messa al sicuro a parte. */
+function backup() {
+  const b = join(dir, "backup"), name = `safe-${new Date().toISOString().slice(0, 10)}.db`;
+  mkdirSync(b, { recursive: true, mode: 0o700 });
+  if (readdirSync(b).includes(name)) return;
+  store.run("VACUUM INTO ?", join(b, name));
+  for (const old of readdirSync(b).filter((f) => /^safe-[\d-]+\.db$/.test(f)).sort().slice(0, -7)) rmSync(join(b, old));
+}
+try { backup(); } catch (e) { console.error("Backup non riuscito:", e); }
+setInterval(() => { try { backup(); } catch (e) { console.error("Backup non riuscito:", e); } }, 3600e3).unref();
+
+let setupCode: string | undefined;
+if (!store.get("SELECT 1 FROM users LIMIT 1")) {
+  const A = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  if (env.SAFE_SETUP_CODE && env.SAFE_SETUP_CODE.replace(/[^0-9A-Z]/gi, "").length < 8) { console.error("SAFE_SETUP_CODE troppo corto: servono almeno 8 lettere o cifre (oppure toglilo e Safe ne crea uno)."); process.exit(1); }
+  setupCode = (env.SAFE_SETUP_CODE ?? Array.from(crypto.randomBytes(8), (b) => A[b & 31]).join("").replace(/(.{4})/, "$1-")).toUpperCase();
+  console.log(`\n  Safe e' pronto per il primo account.\n  Apri ${url.origin} e inserisci questo codice: ${setupCode}\n`);
+}
+const server = serve({ url, trustProxy: env.TRUST_PROXY === "1", dist: join(root, "dist") }, api({ store, url, setupCode, version }));
+server.listen(port, env.HOST ?? (local && !env.SAFE_DATA ? "127.0.0.1" : "0.0.0.0"), () => console.log(`Safe ${version} in ascolto sulla porta ${port} (${url.origin})`));
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => { server.close(); server.closeAllConnections(); store.close(); process.exit(0); });

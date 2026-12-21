@@ -1,0 +1,104 @@
+// Il poco HTTP che serve, senza framework: meno codice di altri fra la rete e le password.
+import http from "node:http";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { extname, join, relative, sep } from "node:path";
+import { isIP } from "node:net";
+
+export class Err extends Error {
+  status: number; code: string; extra?: object;
+  constructor(status: number, code: string, extra?: object) { super(code); this.status = status; this.code = code; this.extra = extra; }
+}
+export interface Req { method: string; path: string; query: URLSearchParams; body: any; ip: string; ua: string; cookie: string | null; raw: http.IncomingMessage; res: http.ServerResponse; setCookie: string | null }
+export type Handler = (r: Req, params: string[]) => unknown;
+/** Quanto puo' essere grande il corpo, e un controllo da fare prima di leggerlo. Torna una funzione da chiamare alla fine.
+ * `raw`: il corpo sono byte (application/octet-stream) e arriva come Buffer, senza passare da JSON. */
+export interface Limit { max: number; raw?: boolean; before?: (r: Req) => (() => void) | void }
+/** Risposta che non e' JSON (allegati, icone). Sempre scaricata come file e con nosniff: il browser non la interpreta mai come pagina. */
+export class Raw { body: Buffer; type: string; constructor(body: Buffer, type = "application/octet-stream") { this.body = body; this.type = type; } }
+export type Route = [string, string, Handler, Limit?];
+export interface Config { url: URL; trustProxy: boolean; dist: string }
+
+const CSP = [
+  "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "font-src 'self'", "img-src 'self' data: blob:", "connect-src 'self'",
+  "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types safe",
+].join("; ");
+export function headers(https: boolean): Record<string, string> {
+  return {
+    "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self), clipboard-write=(self)",
+    "X-Robots-Tag": "noindex, nofollow", ...(https ? { "Strict-Transport-Security": "max-age=63072000" } : {}),
+  };
+}
+const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".wasm": "application/wasm", ".webmanifest": "application/manifest+json", ".txt": "text/plain; charset=utf-8" };
+
+/** I file dell'app si leggono tutti all'avvio: un percorso richiesto e' solo una chiave in questa mappa, mai un file su disco. */
+function loadStatic(dir: string) {
+  const files = new Map<string, { body: Buffer; type: string }>();
+  const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else files.set("/" + relative(dir, p).split(sep).join("/"), { body: readFileSync(p), type: MIME[extname(p)] ?? "application/octet-stream" }); } };
+  try { walk(dir); } catch { console.warn("Interfaccia non trovata: esegui npm run build."); }
+  return files;
+}
+
+const MAX_BODY = 64 * 1024;
+async function readBody(req: http.IncomingMessage, max: number, raw = false): Promise<any> {
+  if (Number(req.headers["content-length"] ?? 0) > max) throw new Err(413, "troppo_grande");
+  if (!(req.headers["content-type"] ?? "").startsWith(raw ? "application/octet-stream" : "application/json")) throw new Err(415, raw ? "byte" : "json");
+  const parts: Buffer[] = []; let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) throw new Err(413, "troppo_grande"); parts.push(c); }
+  if (raw) return Buffer.concat(parts);
+  let v; try { v = JSON.parse(Buffer.concat(parts).toString("utf8")); } catch { throw new Err(400, "json"); }
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Err(400, "json");
+  return v;
+}
+
+export function serve(cfg: Config, routes: Route[]) {
+  const https = cfg.url.protocol === "https:", name = https ? "__Host-safe" : "safe", base = headers(https), files = loadStatic(cfg.dist); let warned = false;
+  // l'anteprima dei link (og:image) vuole indirizzi completi: li scrive qui l'indirizzo vero del sito
+  const idx = files.get("/index.html"); if (idx) idx.body = Buffer.from(idx.body.toString("utf8").replaceAll("%SAFE_URL%", cfg.url.origin));
+  const table = routes.map(([m, p, h, l]) => ({ m, l, re: new RegExp(`^/api${p.replace(/:id/g, "([A-Za-z0-9_-]{1,200})")}$`), h }));
+  return http.createServer({ headersTimeout: 15e3, requestTimeout: 120e3, maxHeaderSize: 16384 }, async (req, res) => {
+    const send = (status: number, body: Buffer | string, h: Record<string, string>) => { res.writeHead(status, { ...base, ...h }); res.end(req.method === "HEAD" ? undefined : body); };
+    const json = (status: number, v: unknown, h: Record<string, string> = {}) => send(status, JSON.stringify(v ?? {}), { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...h });
+    let after: (() => void) | void = undefined;
+    try {
+      const u = new URL(req.url ?? "/", cfg.url), method = req.method ?? "GET";
+      if (!u.pathname.startsWith("/api/")) {
+        if (method !== "GET" && method !== "HEAD") return json(405, { error: "metodo" });
+        // le pagine dell'app sono tutte index.html; un file con estensione che non c'e' resta un 404
+        const f = files.get(u.pathname) ?? (extname(u.pathname) ? undefined : files.get("/index.html"));
+        if (!f) return send(404, "404", { "Content-Type": "text/plain" });
+        return send(200, f.body, { "Content-Type": f.type, "Cache-Control": u.pathname.startsWith("/assets/") || u.pathname.startsWith("/fonts/") ? "public, max-age=31536000, immutable" : "no-cache" });
+      }
+      const path = u.pathname.slice(4);
+      let hit: RegExpExecArray | null = null;
+      const route = table.find((t) => t.m === method && (hit = t.re.exec(u.pathname)));
+      if (!route) throw new Err(404, "non_trovato");
+      if (method !== "GET") {
+        // contro le richieste da altri siti: origine esatta, oltre al cookie SameSite=Strict e al corpo JSON
+        if (req.headers.origin !== cfg.url.origin) throw new Err(403, "origine", { atteso: cfg.url.origin });
+      }
+      const sfs = req.headers["sec-fetch-site"];
+      if (sfs && sfs !== "same-origin" && sfs !== "none") throw new Err(403, "origine");
+      if (!cfg.trustProxy && !warned && req.headers["x-forwarded-for"]) { warned = true; console.warn("Le richieste arrivano da un proxy ma TRUST_PROXY non e' 1: per i limiti ai tentativi tutti i visitatori sembrano lo stesso."); }
+      // l'indirizzo dichiarato dal proxy vale solo se la richiesta arriva davvero da un proxy della rete locale o della macchina
+      const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""), near = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(peer);
+      const fwd = cfg.trustProxy && near ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()!.trim() : "";
+      const r: Req = {
+        method, path, query: u.searchParams, body: {}, ip: isIP(fwd) ? fwd : req.socket.remoteAddress ?? "", ua: String(req.headers["user-agent"] ?? "").slice(0, 300),
+        cookie: (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(name + "="))?.slice(name.length + 1) ?? null, raw: req, res, setCookie: null,
+      };
+      after = route.l?.before?.(r);
+      if (method !== "GET") r.body = await readBody(req, route.l?.max ?? MAX_BODY, route.l?.raw);
+      const out = await route.h(r, hit!.slice(1));
+      if (res.headersSent) return;
+      if (out instanceof Raw) return send(200, out.body, { "Content-Type": out.type, "Content-Disposition": "attachment", "Cache-Control": "no-store", "Content-Length": String(out.body.length) });
+      json(200, out, r.setCookie === null ? {} : { "Set-Cookie": `${name}=${r.setCookie}; Path=/; HttpOnly; SameSite=Strict${https ? "; Secure" : ""}; Max-Age=${r.setCookie ? 7776000 : 0}` });
+    } catch (e) {
+      if (res.headersSent) { res.end(); return; }
+      if (e instanceof Err) return json(e.status, { error: e.code, ...e.extra }, req.complete ? {} : { Connection: "close" }); // il resto di un corpo rifiutato non si legge
+      console.error("Errore interno:", e instanceof Error ? e.stack : e);
+      json(500, { error: "interno" });
+    } finally { after?.(); }
+  });
+}

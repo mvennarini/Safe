@@ -1,0 +1,8 @@
+/* Pagina di chi riceve un link: una colonna sola, centrata, sopra lo stesso sfondo dell'app. */
+.send { position: relative; z-index: 1; min-height: 100dvh; display: grid; place-items: center; padding: max(1.5rem, env(safe-area-inset-top)) clamp(1rem, 5vw, 3rem) max(1.5rem, env(safe-area-inset-bottom)); }
+.send__pane { width: min(100%, 36rem); display: grid; gap: 1.1rem; }
+.send__head { display: flex; justify-content: center; margin-bottom: .4rem; animation: fade-up .8s var(--ease) both; }
+.send__pane > .card { animation: fade-up .8s var(--ease) both; }
+.send__wait { justify-items: center; text-align: center; padding-block: 2.5rem; }
+.send__tile { display: grid; place-items: center; width: 3rem; height: 3rem; flex: none; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--ink-2); }
+.send__foot { text-align: center; text-wrap: pretty; max-width: 32rem; justify-self: center; }

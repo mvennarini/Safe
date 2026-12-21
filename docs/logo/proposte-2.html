@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safe - proposte di logo, secondo giro</title>
+<style>
+  @font-face { font-family: "RHD"; src: url("../../web/public/fonts/red-hat-display-400-700-latin.woff2") format("woff2"); font-weight: 400 700; }
+  @font-face { font-family: "Plex"; src: url("../../web/public/fonts/ibm-plex-mono-500-latin.woff2") format("woff2"); font-weight: 500; }
+  :root { --bg: #0a0b0b; --ink: #eceeed; --muted: #959a99; --line: #262a2b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 "RHD", system-ui, sans-serif; padding: 2.5rem clamp(1rem, 4vw, 3rem) 4rem; }
+  h1 { font: 500 2rem/1.1 "RHD", system-ui, sans-serif; margin: 0 0 .4rem; }
+  p.lead { color: var(--muted); margin: 0 0 2rem; max-width: 62ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 34rem), 1fr)); gap: 1rem; }
+  .card { border: 1px solid var(--line); border-radius: 20px; padding: 1.3rem 1.4rem 1.2rem; background: #111313; display: grid; gap: 1rem; }
+  .card h2 { margin: 0; font: 500 1.05rem/1.2 "RHD", system-ui, sans-serif; display: flex; gap: .6rem; align-items: baseline; }
+  .card h2 b { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 9px; background: #1c1f1f; border: 1px solid #33383a; font-size: .95rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .86rem; }
+  .big { border-radius: 14px; background: radial-gradient(120% 120% at 30% 20%, #1a1d1d, #0c0d0d); display: grid; place-items: center; padding: 1.6rem 1rem; min-height: 10rem; }
+  .big svg { width: 100%; max-width: 21rem; height: auto; overflow: visible; }
+  .row { display: flex; gap: .8rem; align-items: center; }
+  .side { flex: 1; display: flex; align-items: center; gap: 1rem; padding: .9rem 1rem; border-radius: 12px; background: #0e1010; border: 1px solid var(--line); min-width: 0; }
+  .side svg { height: 1.9rem; width: auto; overflow: visible; }
+  .side small { color: var(--muted); font-size: .72rem; }
+  .light { flex: 1; display: flex; align-items: center; justify-content: center; padding: .9rem 1rem; border-radius: 12px; background: #eceeed; color: #111; }
+  .light svg { height: 1.9rem; width: auto; overflow: visible; }
+  .app { width: 3.6rem; height: 3.6rem; border-radius: 22%; background: radial-gradient(circle at 35% 30%, #23272a, #0b0c0c); border: 1px solid #2a2e30; display: grid; place-items: center; flex: none; color: var(--ink); }
+  .app svg { width: 72%; height: auto; }
+</style>
+</head>
+<body>
+<h1>Safe: proposte di logo, secondo giro</h1>
+<p class="lead">Questa volta niente lettere disegnate a mano: si parte da ciò che l'app ha già, cioè il carattere Red Hat Display, il quadrante a puntini della porta, i puntini dei campi e la serratura. Ogni proposta è mostrata grande, piccola nella barra, su fondo chiaro e come icona dell'app.</p>
+<div class="grid" id="grid"></div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+// serratura: cerchio piu' gambo a trapezio, centrata in (x, y), alta h
+const key = (x, y, h, fill = "currentColor") => { const r = h * .27, cy = y - h / 2 + r; return `<circle cx="${x}" cy="${cy}" r="${r}" fill="${fill}"/><path d="M${x - r * .45} ${cy + r * .5}L${x + r * .45} ${cy + r * .5}L${x + r * .85} ${y + h / 2}L${x - r * .85} ${y + h / 2}Z" fill="${fill}"/>`; };
+// quadrante: anelli di puntini con la tacca in alto e la serratura al centro, come la porta
+function dial(cx, cy, R, { rings = 4, hole = true, dot = 1 } = {}) {
+  let s = "";
+  for (let i = 0; i < rings; i++) {
+    const r = R * (.42 + i * (.58 / (rings - 1 || 1))), n = Math.round(r * 1.05), gap = .42 - i * .05;
+    for (let j = 0; j < n; j++) { const a = -Math.PI / 2 + (j / n) * Math.PI * 2, off = Math.abs(Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2))); if (off < gap) continue; s += `<circle cx="${(cx + Math.cos(a) * r).toFixed(2)}" cy="${(cy + Math.sin(a) * r).toFixed(2)}" r="${(R * .028 * dot).toFixed(2)}" fill="currentColor"/>`; }
+  }
+  if (hole) s += `<circle cx="${cx}" cy="${cy}" r="${R * .3}" fill="currentColor"/>` + key(cx, cy, R * .34, "var(--cut, #0c0d0d)");
+  return s;
+}
+// i glifi a puntini dei campi dell'app (5x7)
+const DOTS = { S: "01111100001000001110000010000111110", a: "00000000000111000001011111000101111", f: "00110010010100011100010000100001000", e: "00000000000111010001111111000001110" };
+const dotWord = (x0, y0, p, word, gapCols = 1.6) => { let s = "", x = x0; for (const ch of word) { const g = DOTS[ch]; for (let k = 0; k < 35; k++) if (g[k] === "1") s += `<circle cx="${x + (k % 5) * p + p / 2}" cy="${y0 + Math.floor(k / 5) * p + p / 2}" r="${p * .4}" fill="currentColor"/>`; x += (5 + gapCols) * p; } return s; };
+const keyDots = (x0, y0, p) => { const g = ["01110", "11111", "11011", "11011", "11111", "01110", "00000"].join(""), K = "00000000000010000100001000000000000"; let s = ""; const M = ["01110", "11011", "10001", "11011", "11011", "11111", "01110"].join(""); for (let k = 0; k < 35; k++) if (M[k] === "1") s += `<circle cx="${x0 + (k % 5) * p + p / 2}" cy="${y0 + Math.floor(k / 5) * p + p / 2}" r="${p * .4}" fill="currentColor"/>`; return s; };
+
+// testo misurato col carattere vero, per mettere i pezzi al posto giusto
+const meas = document.createElementNS(NS, "svg"); meas.style.cssText = "position:absolute;visibility:hidden"; document.body.append(meas);
+const width = (txt, font, size, weight, ls = 0) => { const t = document.createElementNS(NS, "text"); t.setAttribute("font-family", font); t.setAttribute("font-size", size); t.setAttribute("font-weight", weight); t.setAttribute("letter-spacing", ls); t.textContent = txt; meas.append(t); const w = t.getComputedTextLength(); t.remove(); return w; };
+const text = (x, y, txt, font, size, weight, ls = 0, extra = "") => `<text x="${x}" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" letter-spacing="${ls}" fill="currentColor" ${extra}>${txt}</text>`;
+
+const VARIANTS = [
+  { name: "Quadrante e scritta", why: "Il simbolo è la porta dell'app in piccolo: anelli di puntini con la tacca e la serratura al centro. Accanto, Safe nel carattere dell'app, semibold e stretto. La più sobria: il simbolo da solo fa già da icona.",
+    draw() { const w = width("Safe", "RHD", 64, 600, -1.5); return { w: 92 + w, h: 80, body: dial(38, 40, 36) + text(88, 62, "Safe", "RHD", 64, 600, -1.5) }; },
+    icon: () => dial(50, 50, 40) },
+  { name: "La a è il caveau", why: "Al posto della a c'è il quadrante, con la sua asta come una a vera. S, f ed e sono il carattere dell'app. Riprende la home: il caveau è il centro di Safe.",
+    draw() { const S = width("S", "RHD", 68, 600), fe = width("fe", "RHD", 68, 600, -1), R = 20, cy = 66 - R; const ax = S + 4 + R, x2 = ax + R + 5; return { w: x2 + fe, h: 80, body: text(0, 66, "S", "RHD", 68, 600) + `<circle cx="${ax}" cy="${cy}" r="${R - 3}" fill="none" stroke="currentColor" stroke-width="6"/>` + dial(ax, cy, R - 7, { rings: 2, dot: 1.6 }) + `<rect x="${ax + R - 6}" y="${cy - R}" width="6.5" height="${2 * R}" rx="3.2" fill="currentColor"/>` + text(x2, 66, "fe", "RHD", 68, 600, -1) }; },
+    icon: () => dial(50, 50, 40, { rings: 3, dot: 1.2 }) },
+  { name: "Puntini dei campi", why: "Safe scritto con gli stessi puntini dei campi password e del login, la firma visiva dell'app. Davanti, una serratura fatta di puntini. Tecnica, riconoscibile, coerente con tutto il resto.",
+    draw() { const p = 8; return { w: 7 * p + 4 * 6.6 * p, h: 7 * p, body: keyDots(0, 0, p) + dotWord(7 * p, 0, p, "Safe") }; },
+    icon: () => keyDots(22, 22, 8) },
+  { name: "SAFE spaziato", why: "Tutto maiuscolo, tratto sottile e molto spazio fra le lettere, da marchio di casseforti. La A non ha la barra: al suo posto c'è la serratura. Elegante, la più adulta.",
+    draw() { const sw = 5.5, h = 54, y = 12, B = 40, G = 30, X = (i) => i * (B + G); const st = `fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"`;
+      const S = `<path d="M${X(0) + 37} ${y + 7}C${X(0) + 32} ${y} ${X(0) + 5} ${y - 2} ${X(0) + 5} ${y + 13}C${X(0) + 5} ${y + 29} ${X(0) + 39} ${y + 24} ${X(0) + 39} ${y + 40}C${X(0) + 39} ${y + 56} ${X(0) + 9} ${y + 55} ${X(0) + 2} ${y + 47}" ${st}/>`;
+      const ax = X(1) + B / 2, A = `<path d="M${ax - 23} ${y + h}L${ax} ${y}L${ax + 23} ${y + h}" ${st}/>` + key(ax, y + 38, 15);
+      const F = `<path d="M${X(2) + 34} ${y}H${X(2) + 6}V${y + h}M${X(2) + 6} ${y + 26}H${X(2) + 28}" ${st}/>`, E = `<path d="M${X(3) + 34} ${y}H${X(3) + 6}V${y + h}H${X(3) + 34}M${X(3) + 6} ${y + 26}H${X(3) + 28}" ${st}/>`;
+      return { w: X(3) + B, h: 78, body: S + A + F + E }; },
+    icon: () => `<path d="M26 80L50 20L74 80" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>` + key(50, 60, 22) },
+  { name: "Taglio", why: "Safe nel carattere dell'app, in grassetto, tagliato da una fessura orizzontale: la metà di sopra è scostata, come l'anta di una cassaforte che si chiude. Moderna, si legge bene anche piccola.",
+    draw(id) { const w = width("Safe", "RHD", 72, 700, -2); const t = (dx) => text(dx, 64, "Safe", "RHD", 72, 700, -2); return { w: w + 8, h: 80, body: `<defs><clipPath id="${id}t"><rect x="-10" y="-10" width="${w + 40}" height="${10 + 38}"/></clipPath><clipPath id="${id}b"><rect x="-10" y="${38 + 2.5}" width="${w + 40}" height="60"/></clipPath></defs><g clip-path="url(#${id}t)">${t(3.5)}</g><g clip-path="url(#${id}b)">${t(0)}</g>` }; },
+    icon: (id) => `<defs><clipPath id="${id}it"><rect width="100" height="48"/></clipPath><clipPath id="${id}ib"><rect y="52" width="100" height="60"/></clipPath></defs><g clip-path="url(#${id}it)">${text(22, 76, "S", "RHD", 72, 700, 0, 'transform="translate(5 0)"')}</g><g clip-path="url(#${id}ib)">${text(22, 76, "S", "RHD", 72, 700)}</g>` },
+  { name: "Mono con serratura", why: "Safe in IBM Plex Mono, il carattere dei codici nell'app, con la serratura come cursore lampeggiante alla fine. Dice password, sviluppatori, self-hosted. La più tecnica.",
+    draw() { const w = width("Safe", "Plex", 62, 500); return { w: w + 40, h: 80, body: text(0, 60, "Safe", "Plex", 62, 500) + `<g class="blink">${key(w + 18, 42, 40)}</g>` }; },
+    icon: () => text(15, 64, "S", "Plex", 52, 500) + key(70, 46, 34) },
+];
+let k = 0;
+const svgOf = (v, color) => { const id = `v${k++}`, d = v.draw(id); return `<svg viewBox="-6 -4 ${d.w + 12} ${d.h + 8}" role="img" aria-label="Safe" style="color:${color};--cut:${color === "#111" ? "#eceeed" : "#0c0d0d"}">${d.body}</svg>`; };
+Promise.all(["600 64px RHD", "700 72px RHD", "500 62px Plex"].map((f) => document.fonts.load(f))).then(() => {
+  document.getElementById("grid").innerHTML = VARIANTS.map((v, i) => `<section class="card"><h2><b>${String.fromCharCode(65 + i)}</b>${v.name}</h2><p>${v.why}</p>
+    <div class="big">${svgOf(v, "#eceeed")}</div>
+    <div class="row"><div class="side">${svgOf(v, "#eceeed")}<small>barra laterale</small></div><div class="light">${svgOf(v, "#111")}</div><div class="app"><svg viewBox="0 0 100 100" style="--cut:#151819">${v.icon("i" + i)}</svg></div></div></section>`).join("");
+});
+</script>
+<style>.blink { animation: bl 1.1s steps(1) infinite; } @keyframes bl { 50% { opacity: .25; } }</style>
+</body>
+</html>

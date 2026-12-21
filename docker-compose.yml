@@ -1,0 +1,22 @@
+services:
+  safe:
+    build: .
+    image: safe:0.1.0
+    container_name: safe
+    restart: unless-stopped
+    environment:
+      # L'indirizzo esatto con cui apri Safe. Fuori da localhost deve essere https.
+      SAFE_URL: ${SAFE_URL:-http://localhost:7233}
+      # 1 solo se davanti c'e' un reverse proxy tuo: gli indirizzi dei visitatori si leggono da X-Forwarded-For.
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+    ports: ["${SAFE_BIND:-127.0.0.1}:7233:7233"]
+    volumes: ["safe-data:/data"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    pids_limit: 200
+    cpus: 1
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  safe-data:
