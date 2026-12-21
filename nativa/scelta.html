@@ -77,7 +77,7 @@
     localT: `Only on this ${dev}`, localD: `The vault stays here, encrypted. No server and no account: just your password${bio ? ` and, if you like, ${bio}` : ""}.`,
     folderT: "With a folder", folderD: "Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder: it brings the vault to your other devices. It only holds encrypted data.",
     serverT: "With your Safe server", serverD: "For families and groups: sharing and more people. The code that reads your passwords stays the app's own.",
-    connect: "Connect", checking: "Checking…", https: "An https address is needed, like https://safe.home.com",
+    connect: "Connect", checking: "Checking…", https: "An https address is needed, like https://safe.example.com",
     foot: "Safe is open source (AGPL). Your keys are created and stay on your devices.",
   };
   // su Android la cartella si sceglie con il selettore di sistema: meglio un'app che tiene una cartella vera, come Syncthing
@@ -87,6 +87,7 @@
   document.documentElement.lang = it ? "it" : "en";
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T[e.dataset.t];
   const $ = (id) => document.getElementById(id), err = $("err"), form = $("f"), addr = $("addr"), go = $("go");
+  if (!it) addr.placeholder = "https://safe.example.com";
   if (info.folder) $("o-folder").hidden = false;
   const pick = (id) => { for (const b of document.querySelectorAll(".opt")) b.classList.toggle("on", b.id === id); err.textContent = ""; };
   $("o-local").onclick = () => { pick("o-local"); form.hidden = true; S.local(); };

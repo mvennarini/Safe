@@ -1,100 +1,102 @@
 # Safe
 
-Password manager da ospitare in casa propria. Le password si cifrano nel browser: il server custodisce solo blocchi illeggibili. Funziona anche offline, si condivide con altre persone e usa crittografia resistente ai computer quantistici.
+*[Leggi in italiano](README.it.md)*
 
-**Stato: 0.1, prima versione. Non ha ancora ricevuto una revisione di sicurezza professionale esterna.** Tieni una copia delle password importanti anche altrove finché non ti fidi.
+A password manager you host at home. Passwords are encrypted in the browser: the server only keeps blocks it cannot read. It works offline, can be shared with other people and uses cryptography that holds up against quantum computers.
 
-## Cosa fa
+**Status: 0.1, first release. It has not yet had an external professional security review.** Keep a copy of your important passwords somewhere else too until you trust it.
 
-- Accessi, carte, note e reti Wi-Fi (con QR per gli ospiti), codici 2FA, cronologia delle password, cestino
-- Più persone, casseforti condivise con permessi, condivisione di una singola voce
-- Accesso con password principale e 2FA obbligatoria, oppure passkey (Face ID, impronta, chiave fisica)
-- App installabile (PWA) che si apre, legge e modifica senza rete, poi si sincronizza
-- App per Mac, Windows, iPhone e Android che funzionano anche senza server: solo sul dispositivo, con una cartella sincronizzata (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) o collegate al tuo server; con Touch ID, Face ID o l'impronta
-- Generatore, controllo di password deboli e ripetute, tutto sul dispositivo
-- Importa da Bitwarden, Vaultwarden, Chrome, Safari, Firefox; esporta in un file cifrato
-- Italiano e inglese
+## What it does
 
-## Installazione
+- Logins, cards, notes and Wi-Fi networks (with a QR code for guests), 2FA codes, password history, trash
+- Several people, shared vaults with permissions, sharing a single item
+- Sign in with a main password and mandatory 2FA, or with a passkey (Face ID, fingerprint, security key)
+- Installable app (PWA) that opens, reads and edits without a network, then syncs
+- Apps for Mac, Windows, iPhone and Android that also work without a server: on the device only, with a synced folder (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) or connected to your server; with Touch ID, Face ID or fingerprint
+- Generator and a check for weak and reused passwords, all on the device
+- Import from Bitwarden, Vaultwarden, Chrome, Safari, Firefox; export to an encrypted file
+- English and Italian
+
+## Installation
 
 ```sh
-git clone <indirizzo del repository> safe && cd safe
-echo 'SAFE_URL=https://safe.esempio.it' > .env
+git clone <repository address> safe && cd safe
+echo 'SAFE_URL=https://safe.example.com' > .env
 echo 'TRUST_PROXY=1' >> .env
 docker compose up -d --build
-docker compose logs safe      # mostra il codice di avvio
+docker compose logs safe      # shows the setup code
 ```
 
-Apri l'indirizzo, inserisci il codice e crea il primo account, che è l'amministratore. Gli altri entrano con un invito.
+Open the address, enter the code and create the first account, which is the administrator. Everyone else joins with an invitation.
 
-Per provarlo sul computer dove gira basta `docker compose up -d --build` e `http://localhost:7233`.
+To try it on the computer it runs on, `docker compose up -d --build` and `http://localhost:7233` are enough.
 
 ### HTTPS
 
-Fuori da `localhost` serve HTTPS, altrimenti i browser bloccano cifratura, passkey e uso offline. Va bene qualsiasi reverse proxy, anche con un nome che punta a un indirizzo di casa. Con Caddy:
+Away from `localhost` you need HTTPS, otherwise browsers block encryption, passkeys and offline use. Any reverse proxy works, including one with a name pointing to a home address. With Caddy:
 
 ```
-safe.esempio.it {
+safe.example.com {
     reverse_proxy 127.0.0.1:7233
 }
 ```
 
-Con Nginx Proxy Manager: inoltra a `http`, porta `7233`, certificato SSL e "Force SSL". Se il proxy è in un altro container, mettilo nella stessa rete Docker e togli `ports`. Il proxy deve passare `X-Forwarded-For`.
+With Nginx Proxy Manager: forward to `http`, port `7233`, SSL certificate and "Force SSL". If the proxy runs in another container, put it on the same Docker network and remove `ports`. The proxy must pass `X-Forwarded-For`.
 
-`SAFE_URL` deve essere l'indirizzo esatto. Le passkey sono legate al nome: se lo cambi, vanno registrate di nuovo.
+`SAFE_URL` must be the exact address. Passkeys are tied to the name: if you change it, they have to be registered again.
 
-| Variabile | Predefinito | |
+| Variable | Default | |
 |---|---|---|
-| `SAFE_URL` | `http://localhost:7233` | Indirizzo con cui si apre Safe |
-| `TRUST_PROXY` | `0` | `1` solo dietro un proxy tuo |
-| `SAFE_BIND` | `127.0.0.1` | Interfaccia su cui ascolta Docker |
-| `SAFE_SETUP_CODE` | casuale | Codice per il primo account |
+| `SAFE_URL` | `http://localhost:7233` | Address Safe is opened at |
+| `TRUST_PROXY` | `0` | `1` only behind a proxy you run |
+| `SAFE_BIND` | `127.0.0.1` | Interface Docker listens on |
+| `SAFE_SETUP_CODE` | random | Code for the first account |
 
-## App
+## Apps
 
-Per chi vuole solo l'app, senza server. Alla prima apertura si sceglie dove vive il caveau.
+For people who only want the app, without a server. On first launch you choose where the vault lives.
 
-| App | Si costruisce con | Dettagli |
+| App | Built with | Details |
 |---|---|---|
-| Mac | `./mac/build.sh --installa` (strumenti di Xcode, Node 22.18) | [L'app per Mac](docs/app-mac.md) |
-| Windows | `./windows/build.sh` (Node 22.18; `makensis` per il programma d'installazione) | [L'app per Windows](docs/app-windows.md) |
-| iPhone e iPad | `./ios/build.sh` (Xcode, XcodeGen) | [L'app per iPhone e iPad](docs/app-iphone.md) |
-| Android | `./android/build.sh` (Android SDK, Java 21) | [L'app per Android](docs/app-android.md) |
+| Mac | `./mac/build.sh --installa` (Xcode tools, Node 22.18) | [The Mac app](docs/en/app-mac.md) |
+| Windows | `./windows/build.sh` (Node 22.18; `makensis` for the installer) | [The Windows app](docs/en/app-windows.md) |
+| iPhone and iPad | `./ios/build.sh` (Xcode, XcodeGen) | [The iPhone and iPad app](docs/en/app-iphone.md) |
+| Android | `./android/build.sh` (Android SDK, Java 21) | [The Android app](docs/en/app-android.md) |
 
-## Copie di sicurezza
+## Backups
 
-Il volume `/data` contiene tutto:
+The `/data` volume holds everything:
 
-- `safe.db`, e in `backup/` una copia al giorno per 7 giorni;
-- `server.key`, che protegge i segreti 2FA. Senza questo file il database non si riavvia: **conserva una copia anche fuori dal server**, in un posto diverso dal database.
+- `safe.db`, and in `backup/` one copy a day for 7 days;
+- `server.key`, which protects the 2FA secrets. Without this file the database will not start again: **keep a copy off the server too**, in a different place from the database.
 
-Per ripristinare: ferma il container, rimetti `server.key` e una copia come `safe.db` (togliendo `safe.db-wal` e `safe.db-shm`), riavvia. I dispositivi rimandano da soli le voci create dopo la copia. Se nel frattempo erano cambiati i membri di una cassaforte condivisa, i dispositivi la segnalano e tengono la loro versione: creane una nuova e spostaci le voci.
+To restore: stop the container, put back `server.key` and a copy as `safe.db` (removing `safe.db-wal` and `safe.db-shm`), restart. Devices send back on their own the items created after the copy. If the members of a shared vault changed in the meantime, devices flag it and keep their own version: create a new vault and move the items into it.
 
-## Se qualcosa va storto
+## If something goes wrong
 
 | | |
 |---|---|
-| Password dimenticata | Un amministratore la reimposta con te accanto: serve il tuo codice 2FA |
-| Amministratore unico che la dimentica | Kit di recupero stampato al primo avvio, più 2FA |
-| Telefono perso | Codici di riserva |
-| Dispositivo rubato | Impostazioni, Dispositivi, Scollega: cancella i dati appena torna in rete |
-| Password, kit e passkey tutti persi | I dati non si recuperano. Nessuno può farlo |
+| Forgotten password | An administrator resets it with you beside them: your 2FA code is needed |
+| Sole administrator forgets it | Recovery kit printed on first launch, plus 2FA |
+| Lost phone | Backup codes |
+| Stolen device | Settings, Devices, Disconnect: it wipes the data as soon as it is back online |
+| Password, kit and passkeys all lost | The data cannot be recovered. Nobody can do it |
 
-## Sviluppo
+## Development
 
-Serve Node 22.18 o successivo.
+You need Node 22.18 or later.
 
 ```sh
 npm ci
 npm run build && npm start     # http://localhost:7233
-npm test                       # crittografia e API
-npx playwright install chromium && node test/e2e.mjs   # percorso completo in un browser, anche contro un server che mente
+npm test                       # cryptography and API
+npx playwright install chromium && node test/e2e.mjs   # the full path in a browser, also against a lying server
 ```
 
-`core/` crittografia, `server/` API e archivio, `web/` app. In produzione il server usa una sola libreria esterna, `@simplewebauthn/server`.
+`core/` cryptography, `server/` API and storage, `web/` app. In production the server uses a single external library, `@simplewebauthn/server`.
 
-[Come funziona la crittografia](docs/crittografia.md) · [Sicurezza e limiti](SECURITY.md) · Licenza [AGPL-3.0](LICENSE)
+[How the cryptography works](docs/en/crittografia.md) · [Security and limits](SECURITY.md) · Licence [AGPL-3.0](LICENSE)
 
-Ideato e realizzato da Michele Vennarini con il supporto di strumenti di IA.
+Designed and built by Michele Vennarini with the help of AI tools.
 
-Documentazione completa, in italiano: [docs/README.md](docs/README.md).
+Full documentation in English: [docs/en/README.md](docs/en/README.md). In Italian: [docs/README.md](docs/README.md).

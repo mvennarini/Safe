@@ -1,5 +1,7 @@
 # Introduzione
 
+*[Read in English](en/introduzione.md)*
+
 Safe è un gestore di password da installare su un server tuo: un computer di casa, un NAS con Docker, una piccola macchina virtuale. È pensato per una persona, una famiglia o un piccolo gruppo di lavoro che vuole tenere le proprie password in casa, senza affidarle a un servizio esterno.
 
 Il codice è aperto, con licenza AGPL-3.0. L'autore è Michele Vennarini.

@@ -1,5 +1,7 @@
 # L'app per Windows
 
+*[Read in English](en/app-windows.md)*
+
 Safe per Windows funziona come l'[app per Mac](app-mac.md): è una finestra con dentro l'interfaccia di Safe e il server di Safe, che gira sul PC e risponde solo all'app. Funziona anche **senza nessun server**.
 
 Il codice sta nella cartella [`windows/`](../windows) del repository. È fatta con Electron: il server è lo stesso codice di `server/`, eseguito dal Node che sta dentro Electron.

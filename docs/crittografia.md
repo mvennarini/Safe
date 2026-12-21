@@ -1,5 +1,7 @@
 # Come funziona la crittografia
 
+*[Read in English](en/crittografia.md)*
+
 Codice: `core/crypto.ts` (primitive e formati), `core/roster.ts` (registro dei membri), `web/src/engine.ts` (uso delle chiavi nell'app), `server/secure.ts` (segreti lato server). Un formato pubblicato non cambia significato: una modifica usa un nuovo numero di versione. Oggi tutti i formati sono alla versione 1.
 
 Tutta la cifratura delle voci avviene nel browser. Il server non usa mai `core/crypto.ts` per decifrare: custodisce blocchi e controlla i permessi. Cosa vede il server è elencato in [Sicurezza](sicurezza.md).

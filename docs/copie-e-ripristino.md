@@ -1,5 +1,7 @@
 # Copie e ripristino
 
+*[Read in English](en/copie-e-ripristino.md)*
+
 Due cose diverse:
 
 - le **copie del server** (database e `server.key`), che servono a chi gestisce l'installazione se la macchina si rompe;

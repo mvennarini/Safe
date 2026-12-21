@@ -1,5 +1,7 @@
 # Documentazione di Safe
 
+*[Read in English](en/README.md)*
+
 ## Per iniziare
 
 - [Introduzione](introduzione.md)

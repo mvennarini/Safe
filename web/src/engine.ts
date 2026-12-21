@@ -192,7 +192,7 @@ export async function unlockTouchId() {
   const me = await db.get<RawMe>("me"); if (!me) throw new ApiError(401, { error: "accesso" });
   let k: string;
   // annullare non e' un errore: si resta sulla password senza messaggi
-  try { k = await native<string>("touchid-apri", { user: me.id }); } catch (e) { const m = e instanceof Error ? e.message : ""; throw fail(/annullat/i.test(m) ? "" : m || t("Touch ID non ha funzionato.", "Touch ID did not work.")); }
+  try { k = await native<string>("touchid-apri", { user: me.id }); } catch (e) { const m = e instanceof Error ? e.message : ""; throw fail(/SAFE_ANNULLATO|annullat/i.test(m) ? "" : m || t("Touch ID non ha funzionato.", "Touch ID did not work.")); }
   // la chiave che torna deve aprire davvero questo account: openWith controlla la chiave privata contro quella pubblica
   await openWith(me, c.unb64(k));
 }

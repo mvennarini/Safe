@@ -66,7 +66,7 @@ class Engine(private val ctx: Context, private val cartella: Cartella? = null) {
       override fun onPageFinished(v: WebView, url: String) {
         if (v !== web) return
         val json = JSONObject.quote(cfg.toString())
-        v.evaluateJavascript("(() => { try { if (typeof safeStart !== 'function') return 'il nucleo non si e\\' caricato'; safeStart($json); return ''; } catch (e) { return String(e && e.stack || e); } })()") { r ->
+        v.evaluateJavascript("(() => { try { if (typeof safeStart !== 'function') return ${JSONObject.quote(ctx.getString(R.string.core_not_loaded))}; safeStart($json); return ''; } catch (e) { return String(e && e.stack || e); } })()") { r ->
           val err = JSONArray("[$r]").optString(0, "")
           done(err.ifEmpty { null })
         }

@@ -3,6 +3,7 @@ options:
   bundleIdPrefix: io.github.mvennarini
   deploymentTarget: { iOS: "17.0" }
   createIntermediateGroups: true
+  developmentLanguage: en
 settings:
   base:
     MARKETING_VERSION: "0.1.0"
@@ -29,6 +30,9 @@ targets:
         buildPhase: resources
       - path: App/Resources/core.js
         buildPhase: resources
+      # testi di Info.plist (Face ID) in inglese e italiano
+      - path: App/Lingue
+        buildPhase: resources
       - path: ../dist
         type: folder
         buildPhase: resources
@@ -36,14 +40,14 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Safe
-        CFBundleDevelopmentRegion: it
+        CFBundleDevelopmentRegion: en
         LSRequiresIPhoneOS: true
         UILaunchScreen: { UIColorName: Fondo }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
         UIUserInterfaceStyle: Dark
-        NSFaceIDUsageDescription: "Safe usa Face ID per aprire il caveau senza scrivere la password."
+        NSFaceIDUsageDescription: "Safe uses Face ID to open your vault without typing your password."
         UIFileSharingEnabled: false
         LSSupportsOpeningDocumentsInPlace: false
     settings:

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Testi delle parti native dell'app in italiano. L'inglese (predefinito) sta in values/strings.xml. -->
+<resources>
+  <string name="bio_not_on">Lo sblocco con l\'impronta non è attivo per questo caveau.</string>
+  <string name="bio_changed">L\'impronta non apre più questo caveau, di solito perché le impronte registrate sono cambiate. Entra con la password e riattivala nelle impostazioni.</string>
+  <string name="bio_broken">L\'impronta non apre più questo caveau. Entra con la password e riattivala nelle impostazioni.</string>
+  <string name="bio_subtitle">Sblocca il caveau</string>
+  <string name="bio_use_password">Usa la password</string>
+  <string name="bio_unavailable">L\'impronta non è disponibile su questo telefono.</string>
+  <string name="folder">Cartella</string>
+  <string name="core_not_loaded">il nucleo non si è caricato</string>
+  <string name="core_not_started">Il nucleo di Safe non parte: %1$s</string>
+  <string name="port_busy">La porta di Safe su questo telefono è occupata da un\'altra app. Chiudi Safe e riaprilo.</string>
+  <string name="webview_old">La vista web di questo telefono è troppo vecchia. Aggiorna \"Android System WebView\" dal Play Store.</string>
+  <string name="server_https">Serve un indirizzo https.</string>
+  <string name="server_not_safe">A quell\'indirizzo non c\'è un server Safe.</string>
+  <string name="server_no_answer">Il server non risponde: %1$s</string>
+  <string name="device_phone">telefono</string>
+  <string name="error">Errore</string>
+  <string name="file_invalid">File non valido.</string>
+  <string name="not_saved">Non salvato.</string>
+  <string name="local_vault_only">Solo per il caveau su questo telefono.</string>
+  <string name="unknown_operation">Operazione sconosciuta.</string>
+  <string name="start_failed_title">Safe non riesce a partire</string>
+  <string name="start_failed_message">%1$s\n\nI tuoi dati non sono toccati.</string>
+  <string name="retry">Riprova</string>
+  <string name="change_mode">Cambia modalità</string>
+</resources>

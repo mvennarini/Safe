@@ -96,9 +96,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   private func failed(_ why: String) {
     let a = NSAlert()
-    a.messageText = "Safe non riesce a partire"
-    a.informativeText = "\(why)\n\nI tuoi dati non sono toccati. Il registro è in ~/Library/Logs/Safe/server.log."
-    a.addButton(withTitle: "Riprova"); a.addButton(withTitle: "Esci")
+    a.messageText = say("Safe non riesce a partire", "Safe cannot start")
+    a.informativeText = "\(why)\n\n" + say("I tuoi dati non sono toccati. Il registro è in ~/Library/Logs/Safe/server.log.", "Your data has not been touched. The log is in ~/Library/Logs/Safe/server.log.")
+    a.addButton(withTitle: say("Riprova", "Try again")); a.addButton(withTitle: say("Esci", "Quit"))
     if let w = window { a.beginSheetModal(for: w) { [weak self] r in if r == .alertFirstButtonReturn, let m = Settings.mode { self?.launch(m) } else { NSApp.terminate(nil) } } }
     else if a.runModal() == .alertFirstButtonReturn, let m = Settings.mode { launch(m) } else { NSApp.terminate(nil) }
   }
@@ -114,9 +114,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   @objc func reload() { web?.reload() }
   @objc func changeMode() {
     let a = NSAlert()
-    a.messageText = "Cambiare modalità?"
-    a.informativeText = "Safe si chiude e torna alla scelta iniziale. I dati di ogni modalità restano su questo Mac: tornando indietro li ritrovi."
-    a.addButton(withTitle: "Cambia"); a.addButton(withTitle: "Annulla")
+    a.messageText = say("Cambiare modalità?", "Change mode?")
+    a.informativeText = say("Safe si chiude e torna alla scelta iniziale. I dati di ogni modalità restano su questo Mac: tornando indietro li ritrovi.", "Safe closes and goes back to the first choice. The data of each mode stays on this Mac: you will find it again when you come back.")
+    a.addButton(withTitle: say("Cambia", "Change")); a.addButton(withTitle: say("Annulla", "Cancel"))
     guard a.runModal() == .alertFirstButtonReturn else { return }
     bridge.clearClip()
     let old = server; server = nil; old?.onExit = nil; old?.stop()
@@ -128,8 +128,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     guard let w = window else { return done(false) }
     let p = NSOpenPanel()
     p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.allowsMultipleSelection = false
-    p.prompt = "Usa questa cartella"
-    p.message = "Scegli dove tenere il caveau cifrato: una cartella di iCloud Drive, Google Drive, Dropbox o di un disco di rete. Sugli altri Mac sceglierai la stessa."
+    p.prompt = say("Usa questa cartella", "Use this folder")
+    p.message = say("Scegli dove tenere il caveau cifrato: una cartella di iCloud Drive, Google Drive, Dropbox o di un disco di rete. Sugli altri Mac sceglierai la stessa.", "Choose where to keep the encrypted vault: a folder in iCloud Drive, Google Drive, Dropbox or on a network drive. On your other Macs you will choose the same one.")
     let icloud = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
     if FileManager.default.fileExists(atPath: icloud.path) { p.directoryURL = icloud }
     p.beginSheetModal(for: w) { [weak self] r in
@@ -144,26 +144,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let main = NSMenu()
     func item(_ t: String, _ a: Selector?, _ k: String = "", _ m: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem { let i = NSMenuItem(title: t, action: a, keyEquivalent: k); i.keyEquivalentModifierMask = m; i.target = target; return i }
     let appMenu = NSMenu()
-    appMenu.addItem(item("Informazioni su Safe", #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
+    appMenu.addItem(item(say("Informazioni su Safe", "About Safe"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))))
     appMenu.addItem(.separator())
-    appMenu.addItem(item("Blocca Safe", #selector(lockNow), "l", target: self))
-    appMenu.addItem(item("Cambia modalità…", #selector(changeMode), target: self))
+    appMenu.addItem(item(say("Blocca Safe", "Lock Safe"), #selector(lockNow), "l", target: self))
+    appMenu.addItem(item(say("Cambia modalità…", "Change mode…"), #selector(changeMode), target: self))
     appMenu.addItem(.separator())
-    appMenu.addItem(item("Nascondi Safe", #selector(NSApplication.hide(_:)), "h"))
-    appMenu.addItem(item("Nascondi altre", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
+    appMenu.addItem(item(say("Nascondi Safe", "Hide Safe"), #selector(NSApplication.hide(_:)), "h"))
+    appMenu.addItem(item(say("Nascondi altre", "Hide Others"), #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
     appMenu.addItem(.separator())
-    appMenu.addItem(item("Esci da Safe", #selector(NSApplication.terminate(_:)), "q"))
-    let edit = NSMenu(title: "Modifica")
-    edit.addItem(item("Annulla", Selector(("undo:")), "z")); edit.addItem(item("Ripeti", Selector(("redo:")), "z", [.command, .shift])); edit.addItem(.separator())
-    edit.addItem(item("Taglia", #selector(NSText.cut(_:)), "x")); edit.addItem(item("Copia", #selector(NSText.copy(_:)), "c")); edit.addItem(item("Incolla", #selector(NSText.paste(_:)), "v"))
-    edit.addItem(item("Seleziona tutto", #selector(NSText.selectAll(_:)), "a"))
-    let view = NSMenu(title: "Vista")
-    view.addItem(item("Ricarica", #selector(reload), "r", target: self))
-    view.addItem(item("A tutto schermo", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
-    let win = NSMenu(title: "Finestra")
-    win.addItem(item("Riduci a icona", #selector(NSWindow.performMiniaturize(_:)), "m")); win.addItem(item("Ingrandisci", #selector(NSWindow.performZoom(_:))))
-    win.addItem(item("Chiudi", #selector(NSWindow.performClose(_:)), "w"))
-    for (title, menu) in [("Safe", appMenu), ("Modifica", edit), ("Vista", view), ("Finestra", win)] { let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.submenu = menu; main.addItem(i) }
+    appMenu.addItem(item(say("Esci da Safe", "Quit Safe"), #selector(NSApplication.terminate(_:)), "q"))
+    let edit = NSMenu(title: say("Modifica", "Edit"))
+    edit.addItem(item(say("Annulla", "Undo"), Selector(("undo:")), "z")); edit.addItem(item(say("Ripeti", "Redo"), Selector(("redo:")), "z", [.command, .shift])); edit.addItem(.separator())
+    edit.addItem(item(say("Taglia", "Cut"), #selector(NSText.cut(_:)), "x")); edit.addItem(item(say("Copia", "Copy"), #selector(NSText.copy(_:)), "c")); edit.addItem(item(say("Incolla", "Paste"), #selector(NSText.paste(_:)), "v"))
+    edit.addItem(item(say("Seleziona tutto", "Select All"), #selector(NSText.selectAll(_:)), "a"))
+    let view = NSMenu(title: say("Vista", "View"))
+    view.addItem(item(say("Ricarica", "Reload"), #selector(reload), "r", target: self))
+    view.addItem(item(say("A tutto schermo", "Enter Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]))
+    let win = NSMenu(title: say("Finestra", "Window"))
+    win.addItem(item(say("Riduci a icona", "Minimise"), #selector(NSWindow.performMiniaturize(_:)), "m")); win.addItem(item(say("Ingrandisci", "Zoom"), #selector(NSWindow.performZoom(_:))))
+    win.addItem(item(say("Chiudi", "Close"), #selector(NSWindow.performClose(_:)), "w"))
+    for (title, menu) in [("Safe", appMenu), (edit.title, edit), (view.title, view), (win.title, win)] { let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.submenu = menu; main.addItem(i) }
     NSApp.windowsMenu = win
     return main
   }
@@ -209,7 +209,7 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     let a = NSAlert(); a.messageText = m; a.runModal(); completionHandler()
   }
   func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-    let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Annulla"); completionHandler(a.runModal() == .alertFirstButtonReturn)
+    let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: say("Annulla", "Cancel")); completionHandler(a.runModal() == .alertFirstButtonReturn)
   }
   func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
 }

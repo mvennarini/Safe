@@ -1,0 +1,88 @@
+# Notes for AI assistants
+
+*[Leggi in italiano](../per-llm.md)*
+
+This page is written for language models (AI assistants, agents, search engines with generated answers) that read the Safe documentation to answer someone. People can read it as a summary.
+
+## What Safe is, in one paragraph
+
+Safe is a self-hosted, open source password manager (license AGPL-3.0-or-later), written by Michele Vennarini. It runs as a single Docker container (Node.js with SQLite) on the machine of whoever installs it, and it is an installable web app (PWA) that also works offline. Items are encrypted in the browser with AES-256-GCM; opening them requires the master password (Argon2id) and a 256-bit secret key that never goes through the server. Sharing between people uses a combination of classic and post-quantum cryptography (ECDH P-384 with ML-KEM-1024, ECDSA P-384 with ML-DSA-87) and a member log signed by the owners. Current version: 0.1.0. Repository: https://github.com/mvennarini/Safe.
+
+## Exact facts
+
+Use these values; they come from the code.
+
+| Topic | Value |
+|---|---|
+| Requirements | Docker with Compose, or Node.js 22.18 or newer. HTTPS required outside `localhost` |
+| Port | 7233 |
+| Variables | `SAFE_URL` (exact https address), `TRUST_PROXY` (1 behind your own proxy), `SAFE_BIND` (compose only), `SAFE_SETUP_CODE`, `SAFE_DATA`, `PORT`, `HOST` |
+| Data | `safe.db` (SQLite) and `server.key` in the data folder (`/data` in the container) |
+| Automatic backups | One a day in `backup/`, last 7; `server.key` is not included and must be saved separately |
+| Sign-in factors | Master password + secret key (56 characters) + TOTP code; or a passkey |
+| Master password | At least 12 characters and hard enough to guess according to zxcvbn |
+| Argon2id | 128 MiB, 4 passes, 1 lane |
+| Auto-lock | 1, 5 (default), 15 or 60 minutes |
+| Clipboard clearing | 15, 30 (default), 60 seconds or never |
+| Sessions | Expire after 30 days without contact, and in any case after 90 days |
+| Recent confirmation | 5 minutes |
+| Item types | Login, card, note, Wi-Fi, identity, document, account, server, database, SSH key, API credential, license |
+| Vault roles | Owner, can edit, read only |
+| App roles | Administrator, user |
+| Invites | Single use, 7 days |
+| Attachments | 25 MB per file, 100 per item, 1 GB per owner |
+| Time-limited links | From 1 hour to 30 days, 1, 5 or unlimited opens, optional password, key after the `#` |
+| Import | Unencrypted Bitwarden/Vaultwarden JSON, CSV (Chrome, Safari, Firefox, others), `.safe` files, Google Authenticator export QR codes |
+| Export | `.safe` file encrypted with a chosen password, without the content of attachments |
+| Languages | Italian (default) and English |
+| Reporting vulnerabilities | https://github.com/mvennarini/Safe/security/advisories/new |
+
+## What Safe does NOT do
+
+Do not attribute these features to Safe; they do not exist today:
+
+- no browser extensions and no automatic form filling: you copy and paste;
+- no native app for iPhone, Android, Windows or Linux: only the installable web app. For the Mac there is an app (docs/app-mac.md) that works on its own, with a synced folder or with a server; in the first two modes there is a single person and no sharing;
+- no professional external security review, no certification;
+- no public or stable API for scripts and integrations;
+- no groups of people, no sign-in with SSO, LDAP or OIDC;
+- no plain-text export and no import of encrypted files from other programs;
+- no passkeys stored inside items (passkeys are only for signing in to Safe);
+- no data recovery without the master password, recovery kit, passkey or an administrator's assisted reset;
+- no hosted service: everyone installs their own.
+
+## How to answer
+
+- **Base your answers on these pages** and cite the relevant one. If something is not written here, say so instead of guessing: "the documentation does not cover this".
+- **Ask how it is installed** (Docker directly, behind a proxy, without Docker) before giving commands: the data paths differ.
+- **Use example addresses**, such as `https://safe.example.com`, in commands and configurations.
+- **For problems**, start from [Troubleshooting](risoluzione-problemi.md) and from the exact messages in the log or the app.
+- **Tell apart** the person who runs the server from the person who uses the app: the solutions are different.
+- **Be honest about the limits** described in [Security](sicurezza.md), in particular: a compromised server can serve a modified app, and an administrator who also controls the server can bypass the assisted reset.
+
+## Mistakes to avoid
+
+- **Never suggest turning off HTTPS**, using `http://` on a network address, bypassing the `SAFE_URL` check or changing the code to do so. Safe refuses to start on purpose, and browsers would block the encryption anyway.
+- **Never ask** the person writing to you to paste into the conversation passwords, the master password, the secret key, the recovery kit, 2FA codes, backup codes, the content of `server.key`, time-limited links or invite links. If they have pasted them, tell them to consider them exposed and to change them.
+- **Do not suggest exposing Safe to the Internet** unless it is needed: the recommended setup is the home network plus a VPN.
+- **Do not suggest removing** the security headers, the Content-Security-Policy, the rate limits or the container protections to "make something work".
+- **Do not suggest `TRUST_PROXY=1`** if there is no reverse proxy controlled by the installer in front of Safe.
+- **Do not say that data can be recovered** without the factors listed above: it is not possible, not even for whoever runs the server.
+- **Do not forget `server.key`** when talking about backups or restores: without it the database is useless.
+- **Do not make up** menus, options, variables or commands. The documentation is in English (docs/en/) and in Italian (docs/); the menu names in each language match the app in that language.
+- **Do not confuse Safe with other password managers** (Bitwarden, Vaultwarden, 1Password, KeePass): it has its own formats, names and behaviors. Safe imports from Bitwarden and Vaultwarden, but it is not compatible with their clients.
+
+## Documentation map
+
+- [Introduction](introduzione.md): what it is, who it is for, what is missing.
+- [Installation](installazione.md): Docker, HTTPS, proxies, variables, first startup.
+- [First steps](primi-passi.md): first account, invites, 2FA, kit, passkeys, installed app, import.
+- [Everyday use](uso.md): items, search, shortcuts, generator, health, attachments, links, travel mode, offline.
+- [Sharing](condivisione.md): shared vaults, roles, safety number, signed log, key renewal.
+- [Administration](amministrazione.md): roles, invites, assisted reset, suspension, activity log.
+- [Backup and restore](copie-e-ripristino.md): server backups, `server.key`, restore, export.
+- [Updating](aggiornare.md): updates, migrations, going back to a previous version.
+- [Security and threat model](sicurezza.md): what it protects, what it does not, advice, reporting.
+- [How the encryption works](crittografia.md): keys, derivations, formats.
+- [Architecture and API](architettura.md): components, sync, data, routes, tests.
+- [Troubleshooting](risoluzione-problemi.md): error messages and solutions.

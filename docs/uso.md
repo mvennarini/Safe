@@ -1,5 +1,7 @@
 # Uso quotidiano
 
+*[Read in English](en/uso.md)*
+
 Questa pagina descrive tutto quello che puoi fare con Safe una volta entrato. Per creare l'account e installare l'app vedi [Primi passi](primi-passi.md); per lavorare con altre persone vedi [Condivisione](condivisione.md).
 
 ## Com'è fatta l'app
@@ -44,7 +46,7 @@ Campi comuni:
 - **Etichette**: separate da virgole, al massimo 20 per voce.
 - **Icona**: una delle icone di Safe, quella del sito (la scarica il server, vedi [Sicurezza](sicurezza.md)), un'immagine caricata o il link di un'immagine. Viene rimpicciolita a meno di 12 KB e salvata cifrata dentro la voce.
 
-Nell'editor la forza della password si vede mentre scrivi, "Genera" ne crea una con le impostazioni del generatore, e nella chiave 2FA puoi incollare la schermata del QR o sceglierla con il pulsante "QR". Cmd+S o Ctrl+S salva, Esc chiude (chiedendo se scartare le modifiche).
+Nell'editor la forza della password si vede mentre scrivi, "Genera" ne crea una con le impostazioni del generatore, il pulsante accanto apre le stesse opzioni del generatore (modelli, tipo, lunghezza, caratteri, simboli) e ogni modifica rigenera la password, e nella chiave 2FA puoi incollare la schermata del QR o sceglierla con il pulsante "QR". Cmd+S o Ctrl+S salva, Esc chiude (chiedendo se scartare le modifiche).
 
 Una voce cifrata occupa al massimo circa 220 KB: testi molto lunghi vanno negli allegati.
 

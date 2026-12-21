@@ -1,8 +1,8 @@
 // Italiano e inglese scritti insieme, uno accanto all'altro: nessun testo resta senza traduzione.
 export type Lang = "it" | "en";
 const saved = localStorage.getItem("lingua");
-// italiano sempre, anche con il browser in inglese; l'inglese solo se lo si sceglie nelle impostazioni
-export const lang: Lang = saved === "en" ? "en" : "it";
+// la scelta fatta nelle impostazioni; senza scelta, la lingua del sistema: italiano per chi lo usa, inglese per tutti gli altri
+export const lang: Lang = saved === "en" || saved === "it" ? saved : /^it\b/i.test(navigator.language) ? "it" : "en";
 document.documentElement.lang = lang;
 export const t = (it: string, en: string) => (lang === "it" ? it : en);
 export function setLang(l: Lang) { localStorage.setItem("lingua", l); location.reload(); }

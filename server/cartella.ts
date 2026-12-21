@@ -9,6 +9,7 @@
 // - cambiato in entrambi: vince la versione piu' recente, e se e' una voce l'altra non si perde: va in `lost`,
 //   e il dispositivo la rimette accanto come "copia in conflitto".
 // Un file sparito vale come eliminazione solo se qui nel frattempo non e' cambiato niente.
+import { say } from "./lingua.ts";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from "node:fs";
@@ -181,7 +182,7 @@ export function replicate(s: Store, chosen: string, notify: () => void): Folder 
       error = null; at = Date.now();
     } catch (e) {
       error = (e as Error).message === "altro" ? "altro" : (e as Error).message;
-      console.error("Cartella sincronizzata:", error);
+      console.error(say("Cartella sincronizzata:", "Synced folder:"), error);
     }
     if (changed) notify();
   };

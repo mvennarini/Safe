@@ -1,0 +1,183 @@
+# The Mac app
+
+*[Leggi in italiano](../app-mac.md)*
+
+Safe for Mac is a real app, in `/Applications`, that also works **without any server**. Inside it has the same interface and the same cryptography as the web app. On top of that it has:
+
+- the Safe server, which runs on the Mac and answers only the app;
+- Touch ID;
+- the macOS clipboard;
+- automatic locking when the Mac goes to sleep.
+
+The app's code is in the [`mac/`](../../mac) folder of the repository.
+
+## The three modes
+
+The first time you open it, the app asks where the vault lives. You can change this later from the **Safe > Change mode…** menu. The data of each mode stays on the Mac and is still there when you switch back.
+
+| Mode | For whom | What you need |
+|---|---|---|
+| **Only on this Mac** | One person, one Mac | Nothing: a master password and, if you like, Touch ID |
+| **On several Macs, with a folder** | One person, several Macs | A synced folder: iCloud Drive, Google Drive, Dropbox, Syncthing, a network drive |
+| **With your Safe server** | Families and groups, phones | A Safe server that is already installed ([Installation](installazione.md)) |
+
+### Only on this Mac
+
+The vault is an SQLite database in `~/Library/Application Support/Safe/locale/`. It contains only encrypted blocks, as on a server.
+
+These are the differences from the web app:
+
+- **First launch.** No setup code, email or two-step verification: it only asks for your name and the master password.
+- **The sheet to save.** It contains the **secret key** and the **recovery kit**. Keep it: without the password and without the kit nobody can open the vault again, not even you.
+- **Missing features.** There is no sharing with other people, no time-limited links, passkeys, connected devices or administration. They need several people or a public address, which do not exist here.
+- **Unchanged features.** Everything else works as on the web: items, folders, attachments, generator, password health, import and export. Breached passwords and site icons are also still there: the internal server fetches them from the network on your behalf.
+
+### On several Macs, with a folder
+
+This is the local mode plus a synced folder. You turn it on in two ways:
+
+- the first time you open the app;
+- later, in **Settings > Sync > Choose folder**.
+
+It works with any service that syncs a folder on the Mac.
+
+**The first Mac** creates the vault and copies it into the folder. **On the other Macs:**
+
+1. install Safe and choose **the same folder**;
+2. sign in with the master password and the secret key.
+
+You do not need any account with Safe.
+
+How the folder is chosen:
+
+- **an empty folder**, or a folder that already contains `safe.json`: Safe uses it as it is;
+- **a folder with other files:** Safe creates a `Safe` subfolder.
+
+What is in the folder:
+
+```
+safe.json                  placeholder: says the folder belongs to Safe
+persona/<id>.json          your encrypted boxes (as the server keeps them)
+casseforti/<id>.json       one per vault, with the signed member log
+voci/<id>.json             one per item, encrypted
+allegati/<id>.json         one per attachment, encrypted
+```
+
+The files contain only what a server would see ([Security](sicurezza.md#what-the-server-sees)):
+
+- **blocks encrypted on the Mac:** item names, passwords, sites, notes and attachments stay unreadable;
+- **a few metadata in plain text:** how many items there are, when they change, how large they are;
+- **keys:** never. To open the vault you always need the master password **and** the 256-bit secret key, which is not in the folder.
+
+Someone who gets into your iCloud or Google Drive finds blocks they cannot open.
+
+**How it syncs.** Each Mac keeps its own database and compares it with the folder:
+
+- right after every change;
+- when a file in the folder changes;
+- in any case every 30 seconds.
+
+For each file it remembers the last version the Mac and the folder agreed on. From there:
+
+- **changed only on the Mac:** it is written to the folder;
+- **changed only in the folder:** it is read on the Mac, and the open app updates by itself;
+- **changed on two Macs before they synced:** the most recent version takes the item's place. The other one **is not lost**: it appears next to it as "*name* (conflicting copy)", on all Macs. Check the copy and delete the one you do not need;
+- **gone from the folder:** this counts as a deletion only if nothing has changed on the Mac in the meantime. Otherwise the change wins and the file comes back.
+
+**Copies created by the services.** If two Macs write the same file at the same time, iCloud and Google Drive create copies such as `abc 2.json`. Safe recognises them from the id written inside, merges them and removes them.
+
+**Files not downloaded yet.** With "Optimise Mac Storage", iCloud may leave only a placeholder in the folder. Safe asks macOS to download the file and reads it on the next round.
+
+**A folder from another vault** is never mixed with yours. If you choose a folder that contains someone else's vault, Safe does not read or write anything, and says so in the settings.
+
+**Password changed or kit used on one Mac.** The other Macs receive the change: the old password no longer opens them. After the recovery kit, the secret key changes too. On the other Macs you get back in from **Can't get in?** with the new password and the new secret key.
+
+### With your Safe server
+
+The app connects to a Safe server that is already installed. Enter its `https` address, and before saving it the app checks that it answers like a Safe server.
+
+It works like the web app, with three differences:
+
+- **The interface code comes from the app, not from the server.** It is signed and the same at every launch. A compromised server **cannot change the code that reads your password**, which in the web app is the main weak point ([Security](sicurezza.md#what-safe-does-not-protect)).
+- **The session cookie stays in the app.** It is in a file readable only by your user, not in the web view.
+- **The site's passkeys do not work here**, because macOS grants them only to apps tied to the domain. To open Safe on the Mac there is Touch ID; passkeys can still be used from the browser and the phone.
+
+The app and the server must be the same version of Safe, or close versions. Update the app when you update the server.
+
+## Touch ID
+
+You turn it on in **Settings > Access > Touch ID**, after signing in with the password. When the app opens, it asks for your fingerprint straight away. **Use password** is always available.
+
+**How it works.** The account key (256 bits) is sealed with AES-256-GCM. The sealing key comes from an ECDH P-256 exchange with a key in the Mac's **Secure Enclave**. That key has three properties:
+
+- it never leaves the chip;
+- it can be used only after a fingerprint;
+- it is valid only with the fingerprints enrolled **today**.
+
+The `touchid.json` file in the data folder contains three things, none of them useful on its own:
+
+- the chip's key in encrypted form, which only that chip can use;
+- an ephemeral public key;
+- the encrypted box.
+
+Copying the file to another Mac is of no use.
+
+**When Touch ID turns off.** If you add or remove a fingerprint, the chip's key is no longer valid. The app tells you and you go back to the password; then you turn it on again. Changing the master password does not turn off Touch ID, because the account key stays the same.
+
+**Leaving the vault** from the settings also deletes Touch ID.
+
+## The app's other safeguards
+
+- **The internal server answers only the app.** It listens only on `127.0.0.1`. Every request, pages included, must carry a random 256-bit token that the app generates at every launch and puts in its cookie. The token reaches the server through standard input, not the environment, which other processes can read. Without the token the server answers `403` and nothing else.
+- **The server shuts down with the app.** If the app quits or crashes, the server notices and shuts down too.
+- **Automatic locking** when the Mac goes to sleep, the screen turns off or locks, or you switch to another user. It also locks with **Cmd+L**.
+- **Clipboard.** A copied password is marked as *concealed*: clipboard managers and Handoff do not keep it. It is cleared after the time chosen in the settings, even if the app is in the background. It is cleared only if that password is still on the clipboard: anything you copied afterwards stays.
+- **External links** (the items' websites) open in the browser, never inside Safe.
+- **Exports and the recovery sheet** are saved with the macOS save dialog.
+- **Cmd+R reloads** without closing the vault, as in the web app.
+
+## Files and folders
+
+| Where | What |
+|---|---|
+| `/Applications/Safe.app` | The app. It also contains Node.js, to run the server |
+| `~/Library/Application Support/Safe/locale/` | Vault for the local mode: `safe.db`, `server.key`, daily backups in `backup/` (the last 7), `touchid.json` |
+| `~/Library/Application Support/Safe/server/` | Server mode: only the session file and `touchid.json` |
+| `~/Library/WebKit/io.github.mvennarini.safe/` | Web view data: the device's copy (as in the browser) |
+| `~/Library/Logs/Safe/server.log` | Internal server log (no secrets) |
+| Preferences `io.github.mvennarini.safe` | Mode, folder, server address |
+
+All data folders are readable only by your user (permissions 700 and 600).
+
+**Backups in local mode.** The internal server makes a copy of the database every day in `backup/`. Time Machine is enough to also have copies off the Mac. With the synced folder, every Mac has the whole vault anyway.
+
+## Building the app from source
+
+You need macOS 13 or later, the Xcode tools (`xcode-select --install`) and Node.js 22.18 or later.
+
+```bash
+git clone https://github.com/mvennarini/Safe.git && cd Safe
+npm ci
+./mac/build.sh             # creates mac/build/Safe.app
+./mac/build.sh --installa  # and copies it to /Applications
+./mac/build.sh --dmg       # also creates mac/build/Safe.dmg
+```
+
+What the script does, in order:
+
+1. builds the interface (`npm run build`) and the Swift app;
+2. puts your system's Node.js, the server files and only the production dependencies into the app;
+3. draws the icon;
+4. signs the app with your "Apple Development" certificate, if there is one, otherwise with a local signature.
+
+The app is about 120 MB, almost all of it Node.js.
+
+**Distributing it to others.** An app built this way is not notarized by Apple. On other Macs, on first launch, it has to be opened with a right-click and then **Open**. To distribute it to everyone you need a "Developer ID" certificate and notarization.
+
+## Current limits
+
+- **One person only in the local and folder modes.** To share vaults with other people you need a Safe server.
+- **No phone without a server.** The synced folder works for Macs: the web app on the phone does not read iCloud Drive or Google Drive.
+- **No autofill** of website forms: you copy and paste, as in the web app.
+- **Mac only.** There are no apps for Windows, Linux, iPhone or Android.
+- **No external review.** Like the rest of Safe, the app has not yet had a professional external security review.

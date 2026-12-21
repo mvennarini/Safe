@@ -1,34 +1,38 @@
 # Safe
 
-> Safe è un gestore di password self-hosted e open source (AGPL-3.0-or-later): un solo contenitore Docker (Node.js e SQLite) e una web app installabile che funziona anche offline. Le voci si cifrano nel browser con AES-256-GCM; per aprirle servono la password principale (Argon2id) e una chiave segreta da 256 bit che il server non vede. La condivisione usa una combinazione classica e post-quantistica (P-384 con ML-KEM-1024 e ML-DSA-87) e un registro dei membri firmato. Versione 0.1.0, senza revisione di sicurezza esterna, senza estensione per i browser; app nativa solo per il Mac, che funziona anche senza server. Documentazione in italiano.
+> Safe is a self-hosted, open source password manager (AGPL-3.0-or-later): a single Docker container (Node.js and SQLite) and an installable web app that also works offline. Items are encrypted in the browser with AES-256-GCM; opening them takes the main password (Argon2id) and a 256-bit secret key the server never sees. Sharing uses a classical plus post-quantum combination (P-384 with ML-KEM-1024 and ML-DSA-87) and a signed member roster. Version 0.1.0, no external security review yet, no browser extension yet. Native apps for Mac, Windows, iPhone/iPad and Android also work without a server (device only, or a synced folder). Documentation in English (docs/en/) and Italian (docs/).
 
-Prima di rispondere leggi "Indicazioni per gli assistenti AI": dice cosa Safe non fa e quali consigli non dare mai (disattivare HTTPS, chiedere password o chiavi segrete).
+Before answering, read "Notes for AI assistants": it says what Safe does not do and which advice never to give (turning off HTTPS, asking for passwords or secret keys).
 
-## Documentazione
+## Documentation
 
-- [Indicazioni per gli assistenti AI](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/per-llm.md): riassunto, valori precisi, cosa non esiste, errori da evitare nelle risposte
-- [Indice](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/README.md): elenco di tutte le pagine
-- [Introduzione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/introduzione.md): cos'è Safe, per chi è, cosa fa e cosa manca
-- [Installazione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/installazione.md): Docker, HTTPS con reverse proxy, variabili d'ambiente, codice di avvio, installazione senza Docker
-- [Primi passi](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/primi-passi.md): primo account, inviti, 2FA, codici di riserva, kit di recupero, passkey, app installata, importazione
-- [L'app per Mac](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/app-mac.md): app per macOS che funziona da sola, con una cartella sincronizzata (iCloud Drive, Google Drive, Dropbox) o con un server; Touch ID, formato della cartella, conflitti
-- [Uso quotidiano](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/uso.md): tipi di voce, cartelle, ricerca e scorciatoie, generatore, salute delle password, allegati, link a tempo, modalità viaggio, offline
-- [Condivisione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/condivisione.md): casseforti condivise, ruoli, numero di sicurezza, registro firmato, rinnovo della chiave
-- [Amministrazione](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/amministrazione.md): ruolo di amministratore, inviti, reset assistito, chiave di recupero, sospensione, registro delle attività
+- [Notes for AI assistants](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/per-llm.md): summary, exact values, what does not exist, mistakes to avoid in answers
+- [Index](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/README.md): list of all pages
+- [Introduction](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/introduzione.md): what Safe is, who it is for, what it does and what is missing
+- [Installation](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/installazione.md): Docker, HTTPS with a reverse proxy, environment variables, setup code, installing without Docker
+- [Getting started](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/primi-passi.md): first account, invitations, 2FA, backup codes, recovery kit, passkeys, installed app, import
+- [The Mac app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-mac.md): macOS app on its own, with a synced folder or with a server; Touch ID, folder format, conflicts
+- [The Windows app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-windows.md): Windows app, installer and portable version, modes
+- [The iPhone and iPad app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-iphone.md): iOS app, Face ID, iCloud Drive folder, server
+- [The Android app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-android.md): Android app, fingerprint, synced folder through the system picker, server
+- [Everyday use](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/uso.md): item types, folders, search and shortcuts, generator, password health, attachments, timed links, travel mode, offline
+- [Sharing](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/condivisione.md): shared vaults, roles, safety number, signed roster, key renewal
+- [Administration](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/amministrazione.md): administrator role, invitations, assisted reset, recovery key, suspension, activity log
 
-## Gestione del server
+## Running the server
 
-- [Copie e ripristino](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/copie-e-ripristino.md): copie automatiche, server.key, copie fuori dalla macchina, ripristino, esportazione
-- [Aggiornare](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/aggiornare.md): aggiornare con Docker, migrazioni del database, aggiornamento dell'app nei browser, ritorno indietro
-- [Risoluzione dei problemi](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/risoluzione-problemi.md): messaggi di errore del server e dell'app, proxy, domande frequenti
+- [Backup and restore](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/copie-e-ripristino.md): automatic copies, server.key, off-machine copies, restore, export
+- [Updating](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/aggiornare.md): updating with Docker, database migrations, app updates in browsers, rolling back
+- [Troubleshooting](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/risoluzione-problemi.md): server and app error messages, proxies, frequent questions
 
-## Sicurezza e tecnica
+## Security and internals
 
-- [Sicurezza e modello di minaccia](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/sicurezza.md): cosa protegge, cosa vede il server, cosa non protegge, difese, limiti ai tentativi, consigli, segnalazione delle vulnerabilità
-- [Come funziona la crittografia](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/crittografia.md): primitive, chiavi, derivazioni, formati, contesti, registro firmato, link
-- [Architettura e API](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/architettura.md): componenti, sincronizzazione, modello dei dati, quote, rotte dell'API, dipendenze, test
+- [Security and threat model](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/sicurezza.md): what it protects, what the server sees, what it does not protect, defences, attempt limits, advice, reporting vulnerabilities
+- [How the cryptography works](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/crittografia.md): primitives, keys, derivations, formats, contexts, signed roster, links
+- [Architecture and API](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/architettura.md): components, sync, data model, quotas, API routes, dependencies, tests
 
 ## Optional
 
-- [README del repository](https://raw.githubusercontent.com/mvennarini/Safe/main/README.md): presentazione breve e avvio rapido
-- [SECURITY.md](https://raw.githubusercontent.com/mvennarini/Safe/main/SECURITY.md): politica di sicurezza e segnalazioni
+- [Repository README](https://raw.githubusercontent.com/mvennarini/Safe/main/README.md): short presentation and quick start
+- [SECURITY.md](https://raw.githubusercontent.com/mvennarini/Safe/main/SECURITY.md): security policy and reports
+- [Italian documentation](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/README.md): the same pages in Italian, with the same file names under docs/

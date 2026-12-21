@@ -44,6 +44,7 @@ class Server {
     return new Promise((ok, no) => {
       const s = settings(), log = fs.openSync(path.join(logs(), "server.log"), "a");
       const env = { ELECTRON_RUN_AS_NODE: "1", SAFE_APP: "1", PORT: String(this.port), SAFE_URL: this.origin, SAFE_DATA: dataDir(this.mode), NODE_ENV: "production", SYSTEMROOT: process.env.SYSTEMROOT ?? "", HOME: app.getPath("home"), TEMP: app.getPath("temp") };
+      env.SAFE_LANG = it() ? "it" : "en";
       if (this.mode === "locale" && s.folder) env.SAFE_FOLDER = s.folder;
       if (this.mode === "server" && s.server) env.SAFE_REMOTE = s.server;
       const p = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", path.join(ROOT, "server", "main.ts")], { env, stdio: ["pipe", "pipe", log], windowsHide: true });

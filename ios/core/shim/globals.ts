@@ -14,7 +14,8 @@ g.Buffer = Buffer;
   B.byteLength = function (v: unknown, enc?: unknown) { const [a, b] = fix(v, enc); return len.call(B, a, b); };
   B.isEncoding = (e: string) => e === "base64url" || isEnc(e);
 }
-g.process = { env: {}, platform: "ios", versions: {}, nextTick: (f: () => void) => Promise.resolve().then(f) };
+// SAFE_ENV lo mette l'app prima del nucleo (per ora solo SAFE_LANG); senza, l'ambiente resta vuoto
+g.process = { env: { ...(g.SAFE_ENV ?? {}) }, platform: "ios", versions: {}, nextTick: (f: () => void) => Promise.resolve().then(f) };
 const timers = new Map<number, () => void>(); let next = 1;
 const make = (f: () => void, ms: number, repeat: boolean) => {
   const id = next++; timers.set(id, f); N.timer(id, Math.max(0, Number(ms) || 0), repeat);

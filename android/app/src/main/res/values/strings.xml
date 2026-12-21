@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Testi delle parti native dell'app (inglese, lingua predefinita). L'italiano sta in values-it/strings.xml. -->
+<resources>
+  <string name="bio_not_on">Fingerprint unlock is not turned on for this vault.</string>
+  <string name="bio_changed">Your fingerprint no longer opens this vault, usually because the enrolled fingerprints have changed. Sign in with your password and turn it back on in Settings.</string>
+  <string name="bio_broken">Your fingerprint no longer opens this vault. Sign in with your password and turn it back on in Settings.</string>
+  <string name="bio_subtitle">Unlock the vault</string>
+  <string name="bio_use_password">Use password</string>
+  <string name="bio_unavailable">Fingerprint unlock is not available on this phone.</string>
+  <string name="folder">Folder</string>
+  <string name="core_not_loaded">the core did not load</string>
+  <string name="core_not_started">Safe\'s core cannot start: %1$s</string>
+  <string name="port_busy">Safe\'s port on this phone is being used by another app. Close Safe and open it again.</string>
+  <string name="webview_old">This phone\'s web view is too old. Update \"Android System WebView\" from the Play Store.</string>
+  <string name="server_https">An https address is needed.</string>
+  <string name="server_not_safe">There is no Safe server at that address.</string>
+  <string name="server_no_answer">The server is not responding: %1$s</string>
+  <string name="device_phone">phone</string>
+  <string name="error">Error</string>
+  <string name="file_invalid">Invalid file.</string>
+  <string name="not_saved">Not saved.</string>
+  <string name="local_vault_only">Only for the vault on this phone.</string>
+  <string name="unknown_operation">Unknown operation.</string>
+  <string name="start_failed_title">Safe cannot start</string>
+  <string name="start_failed_message">%1$s\n\nYour data has not been touched.</string>
+  <string name="retry">Try again</string>
+  <string name="change_mode">Change mode</string>
+</resources>

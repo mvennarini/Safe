@@ -28,9 +28,11 @@ final class Engine {
       }
       ctx.setObject(natives(), forKeyedSubscript: "N" as NSString)
       ctx.evaluateScript("globalThis.console = { log: (...a) => N.log(a.map(String).join(' ')), warn: (...a) => N.log('avviso: ' + a.map(String).join(' ')), error: (...a) => N.log('errore: ' + a.map((x) => x && x.stack ? x.stack : String(x)).join(' ')), info: (...a) => N.log(a.map(String).join(' ')) };")
+      // l'ambiente del nucleo (process.env): la lingua dei messaggi del server, come per say()
+      ctx.evaluateScript("globalThis.SAFE_ENV = { SAFE_LANG: \"\(langCode)\" };")
       ctx.evaluateScript(src, withSourceURL: script)
     }
-    if let f = failure { throw NSError(domain: "Safe", code: 2, userInfo: [NSLocalizedDescriptionKey: "Il nucleo non parte: \(f)"]) }
+    if let f = failure { throw NSError(domain: "Safe", code: 2, userInfo: [NSLocalizedDescriptionKey: say("Il nucleo non parte: ", "The core does not start: ") + f]) }
   }
 
   /** Avvia archivio e API. Torna un messaggio d'errore, o nil. */

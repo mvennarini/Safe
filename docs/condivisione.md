@@ -1,5 +1,7 @@
 # Condivisione
 
+*[Read in English](en/condivisione.md)*
+
 In Safe si condivide mettendo le voci in una **cassaforte condivisa**: un contenitore con la sua chiave, che apre solo chi ne fa parte. Per chi non ha Safe ci sono i link a tempo, descritti in [Uso quotidiano](uso.md).
 
 ## Persone

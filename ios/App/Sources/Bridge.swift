@@ -14,16 +14,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
 
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping @MainActor (Any?, String?) -> Void) {
     guard let host = host, m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "127.0.0.1", m.frameInfo.securityOrigin.port == Int(Settings.port(host.mode)),
-          let body = m.body as? [String: Any], let op = body["op"] as? String else { return replyHandler(nil, "Richiesta non valida.") }
+          let body = m.body as? [String: Any], let op = body["op"] as? String else { return replyHandler(nil, say("Richiesta non valida.", "Invalid request.")) }
     let mode = host.mode, user = body["user"] as? String ?? ""
     switch op {
     case "touchid-stato":
       replyHandler(Biometria.available && Biometria.has(mode, user: user), nil)
     case "touchid-salva":
-      guard Biometria.available, let k = body["key"] as? String, let account = Data(base64URL: k), account.count == 32 else { return replyHandler(nil, "\(Biometria.name) non è disponibile su questo dispositivo.") }
+      guard Biometria.available, let k = body["key"] as? String, let account = Data(base64URL: k), account.count == 32 else { return replyHandler(nil, say("\(Biometria.name) non è disponibile su questo dispositivo.", "\(Biometria.name) is not available on this device.")) }
       do { try Biometria.save(mode, user: user, account: account); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
     case "touchid-apri":
-      Biometria.open(mode, user: user, reason: "sbloccare il caveau") { r in
+      Biometria.open(mode, user: user, reason: say("sbloccare il caveau", "unlock the vault")) { r in
         switch r { case .success(let d): replyHandler(d.base64URL, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) }
       }
     case "touchid-togli":
@@ -49,12 +49,12 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
     case "cartella-togli":
       host.setFolder(nil); replyHandler(true, nil)
     case "caveau-elimina":
-      guard mode == .locale else { return replyHandler(nil, "Solo per il caveau su questo dispositivo.") }
+      guard mode == .locale else { return replyHandler(nil, say("Solo per il caveau su questo dispositivo.", "Only for the vault on this device.")) }
       replyHandler(true, nil); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { host.eraseLocal() }
     case "modalita":
       replyHandler(true, nil); DispatchQueue.main.async { host.changeMode() }
     default:
-      replyHandler(nil, "Operazione sconosciuta.")
+      replyHandler(nil, say("Operazione sconosciuta.", "Unknown operation."))
     }
   }
 

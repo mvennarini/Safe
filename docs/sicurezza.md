@@ -1,5 +1,7 @@
 # Sicurezza e modello di minaccia
 
+*[Read in English](en/sicurezza.md)*
+
 Questa pagina dice da cosa ti protegge Safe, da cosa no, e cosa puoi fare tu. È coerente con il file `SECURITY.md` del repository e lo approfondisce. Per i dettagli della cifratura vedi [Crittografia](crittografia.md).
 
 ## In sintesi

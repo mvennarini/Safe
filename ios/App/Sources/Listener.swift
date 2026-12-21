@@ -57,7 +57,7 @@ final class Listener {
     l.stateUpdateHandler = { s in switch s { case .ready: ready.signal(); case .failed(let e): failure = e; ready.signal(); default: break } }
     l.newConnectionHandler = { [weak self] c in self?.accept(c) }
     l.start(queue: queue)
-    if ready.wait(timeout: .now() + 5) == .timedOut { l.cancel(); throw NSError(domain: "Safe", code: 3, userInfo: [NSLocalizedDescriptionKey: "La porta \(port) non risponde."]) }
+    if ready.wait(timeout: .now() + 5) == .timedOut { l.cancel(); throw NSError(domain: "Safe", code: 3, userInfo: [NSLocalizedDescriptionKey: say("La porta \(port) non risponde.", "Port \(port) is not responding.")]) }
     if let e = failure { l.cancel(); throw e }
     listener = l
   }

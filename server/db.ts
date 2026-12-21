@@ -1,4 +1,5 @@
 // Archivio di Safe: un solo file SQLite. Dentro ci sono solo blocchi gia' cifrati dal browser e metadati minimi.
+import { say } from "./lingua.ts";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -72,16 +73,16 @@ export class Store {
     const file = join(dir, "safe.db"), keyFile = join(dir, "server.key");
     if (!existsSync(keyFile)) {
       // senza la sua chiave un database esistente non e' piu' apribile: meglio fermarsi che crearne una nuova in silenzio
-      if (existsSync(file)) throw new Error("Manca data/server.key: ripristinala dal backup insieme a safe.db.");
+      if (existsSync(file)) throw new Error(say("Manca data/server.key: ripristinala dal backup insieme a safe.db.", "data/server.key is missing: restore it from the backup together with safe.db."));
       writeFileSync(keyFile, crypto.randomBytes(32).toString("base64"), { mode: 0o600, flag: "wx" });
     }
     this.key = Buffer.from(readFileSync(keyFile, "utf8").trim(), "base64");
-    if (this.key.length !== 32) throw new Error("data/server.key non e' valida.");
+    if (this.key.length !== 32) throw new Error(say("data/server.key non e' valida.", "data/server.key is not valid."));
     this.db = new DatabaseSync(file);
     chmodSync(file, 0o600);
     this.db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000; PRAGMA secure_delete = ON;");
     const v = Number((this.db.prepare("PRAGMA user_version").get() as Row).user_version);
-    if (v > SCHEMA.length) throw new Error("Il database e' di una versione piu' nuova di Safe.");
+    if (v > SCHEMA.length) throw new Error(say("Il database e' di una versione piu' nuova di Safe.", "The database is from a newer version of Safe."));
     for (let i = v; i < SCHEMA.length; i++) this.tx(() => { this.db.exec(SCHEMA[i]); this.db.exec(`PRAGMA user_version = ${i + 1}`); });
   }
   get(sql: string, ...a: SQLInputValue[]): Row | undefined { return this.db.prepare(sql).get(...a) as Row | undefined; }

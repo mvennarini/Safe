@@ -158,7 +158,7 @@ final class Host: NSObject, ObservableObject {
     if listener?.running != true {
       listener?.stop(); listener = nil
       do { try startListener(Settings.port(mode)) } catch {
-        shutdown(); phase = .failed("La porta di Safe su questo dispositivo è occupata da un'altra app. Chiudi Safe e riaprilo."); return
+        shutdown(); phase = .failed(say("La porta di Safe su questo dispositivo è occupata da un'altra app. Chiudi Safe e riaprilo.", "Safe's port on this device is taken by another app. Close Safe and open it again.")); return
       }
     }
     engine?.wake()
@@ -206,7 +206,7 @@ extension Host: WKNavigationDelegate, WKUIDelegate {
     present(UIAlertController(title: nil, message: m, preferredStyle: .alert).with("OK", .default) { completionHandler() })
   }
   func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping @MainActor (Bool) -> Void) {
-    present(UIAlertController(title: nil, message: m, preferredStyle: .alert).with("Annulla", .cancel) { completionHandler(false) }.with("OK", .default) { completionHandler(true) })
+    present(UIAlertController(title: nil, message: m, preferredStyle: .alert).with(say("Annulla", "Cancel"), .cancel) { completionHandler(false) }.with("OK", .default) { completionHandler(true) })
   }
   func present(_ vc: UIViewController) {
     var top = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController

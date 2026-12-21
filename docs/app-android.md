@@ -1,5 +1,7 @@
 # L'app per Android
 
+*[Read in English](en/app-android.md)*
+
 Safe per Android funziona come l'app per iPhone. Dentro l'app ci sono l'interfaccia di Safe e il suo nucleo, cioè lo stesso codice del server: l'app funziona anche **senza nessun server**.
 
 Il codice sta nella cartella [`android/`](../android) del repository. Serve Android 11 o successivo.

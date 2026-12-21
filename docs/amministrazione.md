@@ -1,5 +1,7 @@
 # Amministrazione
 
+*[Read in English](en/amministrazione.md)*
+
 In Safe ci sono due figure diverse, che spesso coincidono ma non per forza:
 
 - **Chi gestisce il server**: ha accesso alla macchina, al volume dei dati, ai log e al codice. Di questo parlano [Installazione](installazione.md), [Copie e ripristino](copie-e-ripristino.md) e [Aggiornare](aggiornare.md).

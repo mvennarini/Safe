@@ -1,5 +1,7 @@
 # Aggiornare
 
+*[Read in English](en/aggiornare.md)*
+
 Safe si aggiorna ricostruendo l'immagine dal codice nuovo. I dati stanno fuori dal contenitore (volume `safe-data` o cartella `data/`) e non vengono toccati; il database si adatta da solo alla versione nuova.
 
 ## Prima di aggiornare

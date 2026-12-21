@@ -1,5 +1,7 @@
 # L'app per iPhone e iPad
 
+*[Read in English](en/app-iphone.md)*
+
 Safe per iPhone e iPad è un'app nativa con dentro l'interfaccia di Safe e il suo nucleo, cioè lo stesso codice del server. Funziona anche **senza nessun server**. È pensata per l'App Store, dove non è ancora pubblicata.
 
 Il codice sta nella cartella [`ios/`](../ios) del repository. Serve iOS 17 o successivo.

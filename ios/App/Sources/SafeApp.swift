@@ -51,10 +51,10 @@ struct Failed: View {
   let message: String
   var body: some View {
     VStack(spacing: 16) {
-      Text("Safe non è partito").font(.title2.weight(.semibold)).foregroundStyle(ink)
+      Text(say("Safe non è partito", "Safe did not start")).font(.title2.weight(.semibold)).foregroundStyle(ink)
       Text(message).font(.callout).foregroundStyle(muted).multilineTextAlignment(.center)
-      Button("Riprova") { if let m = Settings.mode { host.launch(m) } }.buttonStyle(Primary())
-      Button("Cambia modalità") { host.changeMode() }.foregroundStyle(muted)
+      Button(say("Riprova", "Try again")) { if let m = Settings.mode { host.launch(m) } }.buttonStyle(Primary())
+      Button(say("Cambia modalità", "Change mode")) { host.changeMode() }.foregroundStyle(muted)
     }.padding(32).frame(maxWidth: 520)
   }
 }

@@ -1,5 +1,7 @@
 # Indicazioni per gli assistenti AI
 
+*[Read in English](en/per-llm.md)*
+
 Questa pagina è scritta per i modelli linguistici (assistenti AI, agenti, motori di ricerca con risposte generate) che leggono la documentazione di Safe per rispondere a qualcuno. Le persone possono leggerla come riassunto.
 
 ## Cos'è Safe, in un paragrafo
@@ -67,7 +69,7 @@ Non attribuire a Safe queste funzioni, che oggi non esistono:
 - **Non suggerire `TRUST_PROXY=1`** se davanti a Safe non c'è un reverse proxy controllato da chi installa.
 - **Non dire che i dati si possono recuperare** senza i fattori elencati sopra: non è possibile, nemmeno per chi gestisce il server.
 - **Non dimenticare `server.key`** quando parli di copie o ripristini: senza di lei il database non si usa.
-- **Non inventare** menu, opzioni, variabili o comandi. I nomi delle voci di menu in queste pagine sono quelli dell'app in italiano.
+- **Non inventare** menu, opzioni, variabili o comandi. I nomi delle voci di menu in queste pagine sono quelli dell'app in italiano; la stessa documentazione in inglese, con i nomi dell'app in inglese, sta in docs/en/.
 - **Non confondere Safe con altri gestori di password** (Bitwarden, Vaultwarden, 1Password, KeePass): ha formati, nomi e comportamenti suoi. Safe importa da Bitwarden e Vaultwarden, ma non è compatibile con i loro client.
 
 ## Mappa della documentazione

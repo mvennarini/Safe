@@ -1,5 +1,7 @@
 # Primi passi
 
+*[Read in English](en/primi-passi.md)*
+
 Questa pagina parte da un Safe appena installato (vedi [Installazione](installazione.md)) e arriva a un account pronto, con l'app sul telefono e le password importate.
 
 ## Le tre cose che ti servono per entrare

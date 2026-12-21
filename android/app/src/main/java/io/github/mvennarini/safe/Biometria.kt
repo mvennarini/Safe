@@ -59,23 +59,29 @@ class Biometria(private val act: Activity, private val settings: Settings) {
   /** Chiede l'impronta. Se le impronte sono cambiate la chiave non si apre piu': si cancella e si usa la password. */
   fun open(m: Mode, user: String, done: (Result<ByteArray>) -> Unit) {
     val box = stored(m).optString(user, "")
-    if (box.isEmpty() || !ks.containsAlias(alias(m))) return done(Result.failure(Exception("Lo sblocco con l'impronta non è attivo per questo caveau.")))
+    if (box.isEmpty() || !ks.containsAlias(alias(m))) return done(Result.failure(Exception(act.getString(R.string.bio_not_on))))
     val c = Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding")
     try { c.init(Cipher.DECRYPT_MODE, ks.getKey(alias(m), null) as PrivateKey, oaep) }
-    catch (_: KeyPermanentlyInvalidatedException) { forget(m); return done(Result.failure(Exception("L'impronta non apre più questo caveau, di solito perché le impronte registrate sono cambiate. Entra con la password e riattivala nelle impostazioni."))) }
+    catch (_: KeyPermanentlyInvalidatedException) { forget(m); return done(Result.failure(Exception(act.getString(R.string.bio_changed)))) }
     catch (e: Exception) { return done(Result.failure(e)) }
     val ex = act.mainExecutor
-    val p = BiometricPrompt.Builder(act).setTitle("Safe").setSubtitle("Sblocca il caveau")
+    val p = BiometricPrompt.Builder(act).setTitle("Safe").setSubtitle(act.getString(R.string.bio_subtitle))
       .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-      .setNegativeButton("Usa la password", ex) { _, _ -> done(Result.failure(Exception("Operazione annullata."))) }.build()
+      .setNegativeButton(act.getString(R.string.bio_use_password), ex) { _, _ -> done(Result.failure(Exception(CANCELLED))) }.build()
     p.authenticate(BiometricPrompt.CryptoObject(c), CancellationSignal(), ex, object : BiometricPrompt.AuthenticationCallback() {
       override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult) {
         try { done(Result.success(r.cryptoObject!!.cipher!!.doFinal(Base64.decode(box, Base64.DEFAULT)))) }
-        catch (_: Exception) { forget(m); done(Result.failure(Exception("L'impronta non apre più questo caveau. Entra con la password e riattivala nelle impostazioni."))) }
+        catch (_: Exception) { forget(m); done(Result.failure(Exception(act.getString(R.string.bio_broken)))) }
       }
-      override fun onAuthenticationError(code: Int, msg: CharSequence) { done(Result.failure(Exception("Operazione annullata."))) }
+      override fun onAuthenticationError(code: Int, msg: CharSequence) { done(Result.failure(Exception(CANCELLED))) }
     })
   }
 
   fun forget(m: Mode) { file(m).delete(); runCatching { ks.deleteEntry(alias(m)) } }
+
+  companion object {
+    /** Non si traduce: e' il segnale di annullamento, non un testo da mostrare. L'interfaccia lo riconosce (/annullat/) e
+     *  non mostra nulla. */
+    const val CANCELLED = "SAFE_ANNULLATO"
+  }
 }

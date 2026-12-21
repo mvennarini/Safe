@@ -1,5 +1,7 @@
 # Risoluzione dei problemi
 
+*[Read in English](en/risoluzione-problemi.md)*
+
 I problemi più comuni, con il messaggio che vedi e cosa fare. Per guardare cosa dice il server:
 
 ```bash

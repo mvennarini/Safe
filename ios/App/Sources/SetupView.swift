@@ -14,25 +14,25 @@ struct SetupView: View {
       VStack(alignment: .leading, spacing: 24) {
         Image("Logo").resizable().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         VStack(alignment: .leading, spacing: 6) {
-          Text("Dove vive il tuo caveau?").font(.largeTitle.weight(.semibold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
-          Text("Puoi cambiarlo in seguito dalle impostazioni.").font(.callout).foregroundStyle(muted)
+          Text(say("Dove vive il tuo caveau?", "Where does your vault live?")).font(.largeTitle.weight(.semibold)).foregroundStyle(ink).fixedSize(horizontal: false, vertical: true)
+          Text(say("Puoi cambiarlo in seguito dalle impostazioni.", "You can change this later in the settings.")).font(.callout).foregroundStyle(muted)
         }
         VStack(spacing: 12) {
-          option(0, "Solo su questo iPhone", "Il caveau resta qui, cifrato. Nessun server e nessun account: bastano la password e, se vuoi, \(Biometria.name).", "lock.iphone")
-          option(1, "Con una cartella", "Scegli una cartella di iCloud Drive, Google Drive o Dropbox: porta il caveau sui tuoi altri dispositivi. Dentro ci sono solo dati cifrati.", "folder")
-          option(2, "Con il tuo server Safe", "Per famiglie e gruppi: condivisione e più persone. Il codice che legge le password resta quello dell'app.", "server.rack")
+          option(0, say("Solo su questo iPhone", "Only on this iPhone"), say("Il caveau resta qui, cifrato. Nessun server e nessun account: bastano la password e, se vuoi, \(Biometria.name).", "The vault stays here, encrypted. No server and no account: all you need is your password and, if you like, \(Biometria.name)."), "lock.iphone")
+          option(1, say("Con una cartella", "With a folder"), say("Scegli una cartella di iCloud Drive, Google Drive o Dropbox: porta il caveau sui tuoi altri dispositivi. Dentro ci sono solo dati cifrati.", "Choose a folder in iCloud Drive, Google Drive or Dropbox: it takes the vault to your other devices. It only holds encrypted data."), "folder")
+          option(2, say("Con il tuo server Safe", "With your Safe server"), say("Per famiglie e gruppi: condivisione e più persone. Il codice che legge le password resta quello dell'app.", "For families and teams: sharing and several people. The code that reads your passwords is still the app's own."), "server.rack")
         }
         if pick == 2 {
           VStack(spacing: 10) {
-            TextField("", text: $address, prompt: Text("https://safe.casa.it").foregroundStyle(muted.opacity(0.6)))
+            TextField("", text: $address, prompt: Text(say("https://safe.casa.it", "https://safe.example.com")).foregroundStyle(muted.opacity(0.6)))
               .textContentType(.URL).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go).onSubmit(connect)
               .font(.system(.body, design: .monospaced)).padding(.horizontal, 14).frame(minHeight: 48)
               .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.black.opacity(0.4))).overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(line)).foregroundStyle(ink)
-            Button(action: connect) { Text(busy ? "Controllo…" : "Collega").frame(maxWidth: .infinity) }.buttonStyle(Primary()).disabled(busy || address.isEmpty)
+            Button(action: connect) { Text(busy ? say("Controllo…", "Checking…") : say("Collega", "Connect")).frame(maxWidth: .infinity) }.buttonStyle(Primary()).disabled(busy || address.isEmpty)
           }
         }
         if !error.isEmpty { Text(error).font(.callout).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5)) }
-        Text("Safe è open source (AGPL). Le chiavi nascono e restano sui tuoi dispositivi.").font(.footnote).foregroundStyle(muted.opacity(0.8))
+        Text(say("Safe è open source (AGPL). Le chiavi nascono e restano sui tuoi dispositivi.", "Safe is open source (AGPL). Keys are created on your devices and never leave them.")).font(.footnote).foregroundStyle(muted.opacity(0.8))
       }
       .padding(.horizontal, 24).padding(.vertical, 40).frame(maxWidth: 560).frame(maxWidth: .infinity)
     }
@@ -69,7 +69,7 @@ struct SetupView: View {
   /** Il server deve rispondere come un Safe: niente indirizzi a caso. */
   private func connect() {
     var a = address.trimmingCharacters(in: .whitespacesAndNewlines); if !a.contains("://") { a = "https://" + a }
-    guard let u = URL(string: a), let h = u.host, u.scheme == "https" else { error = "Serve un indirizzo https, come https://safe.casa.it"; return }
+    guard let u = URL(string: a), let h = u.host, u.scheme == "https" else { error = say("Serve un indirizzo https, come https://safe.casa.it", "An https address is needed, such as https://safe.example.com"); return }
     let base = URL(string: "https://\(h)\(u.port.map { ":\($0)" } ?? "")")!
     busy = true; error = ""
     var r = URLRequest(url: base.appendingPathComponent("api/stato")); r.timeoutInterval = 10
@@ -77,7 +77,7 @@ struct SetupView: View {
       let ok = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["version"] != nil
       DispatchQueue.main.async {
         busy = false
-        if ok { host.choose(.server, folder: nil, server: base) } else { error = e.map { "Il server non risponde: \($0.localizedDescription)" } ?? "A quell'indirizzo non c'è un server Safe." }
+        if ok { host.choose(.server, folder: nil, server: base) } else { error = e.map { say("Il server non risponde: ", "The server is not responding: ") + $0.localizedDescription } ?? say("A quell'indirizzo non c'è un server Safe.", "There is no Safe server at that address.") }
       }
     }.resume()
   }

@@ -1,5 +1,7 @@
 # Architettura e API
 
+*[Read in English](en/architettura.md)*
+
 Questa pagina è per chi vuole capire com'è fatto Safe dentro, modificarlo o verificarne il comportamento. La crittografia è descritta in [Crittografia](crittografia.md), il modello di minaccia in [Sicurezza](sicurezza.md).
 
 ## Componenti

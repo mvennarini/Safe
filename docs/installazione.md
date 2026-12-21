@@ -1,5 +1,7 @@
 # Installazione
 
+*[Read in English](en/installazione.md)*
+
 Questa pagina porta da zero a un Safe funzionante con HTTPS. Se vuoi solo provarlo sul tuo computer, basta la sezione "Prova veloce sul tuo computer" qui sotto.
 
 ## Requisiti

@@ -97,12 +97,12 @@ class MainActivity : Activity() {
     @JavascriptInterface fun server(u: String) {
       thread(isDaemon = true) {
         val err = try {
-          val url = URL(u); if (url.protocol != "https") throw Exception("Serve un indirizzo https.")
+          val url = URL(u); if (url.protocol != "https") throw NeedsHttps()
           val c = URL(url, "/api/stato").openConnection() as HttpURLConnection
           c.connectTimeout = 10000; c.readTimeout = 10000; c.instanceFollowRedirects = false
           val ok = c.responseCode == 200 && JSONObject(c.inputStream.bufferedReader().readText()).has("version")
-          if (ok) "" else "A quell'indirizzo non c'è un server Safe."
-        } catch (e: Exception) { e.message?.takeIf { it.startsWith("Serve") } ?: "Il server non risponde: ${e.message ?: e.javaClass.simpleName}" }
+          if (ok) "" else getString(R.string.server_not_safe)
+        } catch (_: NeedsHttps) { getString(R.string.server_https) } catch (e: Exception) { getString(R.string.server_no_answer, e.message ?: e.javaClass.simpleName) }
         main.post {
           if (err.isEmpty()) { settings.mode = Mode.SERVER; settings.server = URL(u).let { "${it.protocol}://${it.authority}" }; launch(Mode.SERVER) }
           else web?.evaluateJavascript("window.__setupDone && __setupDone(${JSONObject.quote(err)})", null)
@@ -110,7 +110,7 @@ class MainActivity : Activity() {
       }
     }
   }
-  private fun deviceName(): String = Global.getString(contentResolver, Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: "telefono"
+  private fun deviceName(): String = Global.getString(contentResolver, Global.DEVICE_NAME)?.takeIf { it.isNotBlank() } ?: Build.MODEL ?: getString(R.string.device_phone)
 
   // ---------- avvio della modalita' ----------
   private fun launch(m: Mode) {
@@ -126,8 +126,8 @@ class MainActivity : Activity() {
     e.onGone = { main.post { if (engine === e) launch(m) } }
     e.start(cfg) { err ->
       if (engine !== e) return@start
-      if (err != null) return@start failed("Il nucleo di Safe non parte: $err")
-      try { startListener(port) } catch (x: Exception) { return@start failed("La porta di Safe su questo telefono è occupata da un'altra app. Chiudi Safe e riaprilo.") }
+      if (err != null) return@start failed(getString(R.string.core_not_started, err))
+      try { startListener(port) } catch (x: Exception) { return@start failed(getString(R.string.port_busy)) }
       openWeb(base)
     }
   }
@@ -201,7 +201,7 @@ class MainActivity : Activity() {
     if (mode == Mode.SERVER) info.put("origin", settings.server)
     cartella?.let { info.put("folderLabel", it.label()) }
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-      return failed("La vista web di questo telefono è troppo vecchia. Aggiorna \"Android System WebView\" dal Play Store.")
+      return failed(getString(R.string.webview_old))
     }
     // solo la pagina di Safe (127.0.0.1, questa porta) vede safeApp e safeNative
     WebViewCompat.addDocumentStartJavaScript(w, """
@@ -258,10 +258,10 @@ class MainActivity : Activity() {
       "touchid-stato" -> ok(bio.available && bio.has(mode, user))
       "touchid-salva" -> {
         val k = runCatching { Base64.decode(m.optString("key"), Base64.URL_SAFE) }.getOrNull()
-        if (!bio.available || k == null || k.size != 32) return no("L'impronta non è disponibile su questo telefono.")
-        try { bio.save(mode, user, k); ok(true) } catch (e: Exception) { no(e.message ?: "Errore") }
+        if (!bio.available || k == null || k.size != 32) return no(getString(R.string.bio_unavailable))
+        try { bio.save(mode, user, k); ok(true) } catch (e: Exception) { no(e.message ?: getString(R.string.error)) }
       }
-      "touchid-apri" -> bio.open(mode, user) { res -> res.fold({ ok(Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)) }, { no(it.message ?: "Errore") }) }
+      "touchid-apri" -> bio.open(mode, user) { res -> res.fold({ ok(Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)) }, { no(it.message ?: getString(R.string.error)) }) }
       "touchid-togli" -> { bio.forget(mode); ok(true) }
       "appunti" -> {
         // un segreto copiato e' segnato come sensibile (la tastiera e l'anteprima di Android non lo mostrano) e si toglie
@@ -278,9 +278,9 @@ class MainActivity : Activity() {
       }
       "appunti-svuota" -> { clearClip(); ok(true) }
       "salva" -> {
-        val bytes = runCatching { Base64.decode(m.optString("data"), Base64.DEFAULT) }.getOrNull() ?: return no("File non valido.")
+        val bytes = runCatching { Base64.decode(m.optString("data"), Base64.DEFAULT) }.getOrNull() ?: return no(getString(R.string.file_invalid))
         pendingSave = { uri ->
-          if (uri == null) ok(false) else try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }; ok(true) } catch (e: Exception) { no(e.message ?: "Non salvato.") }
+          if (uri == null) ok(false) else try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }; ok(true) } catch (e: Exception) { no(e.message ?: getString(R.string.not_saved)) }
         }
         startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(m.optString("type", "application/octet-stream")).putExtra(Intent.EXTRA_TITLE, m.optString("name", "safe")), SAVE)
       }
@@ -291,10 +291,10 @@ class MainActivity : Activity() {
       }
       "modalita" -> { ok(true); main.post { clearClip(); settings.mode = null; showSetup() } }
       "caveau-elimina" -> {
-        if (mode != Mode.LOCALE) return no("Solo per il caveau su questo telefono.")
+        if (mode != Mode.LOCALE) return no(getString(R.string.local_vault_only))
         ok(true); main.postDelayed({ eraseLocal() }, 300)
       }
-      else -> no("Operazione sconosciuta.")
+      else -> no(getString(R.string.unknown_operation))
     }
   }
   /** Il selettore di Android per una cartella: il permesso resta anche dopo il riavvio del telefono. */
@@ -324,9 +324,9 @@ class MainActivity : Activity() {
 
   private fun failed(why: String) {
     shutdown()
-    AlertDialog.Builder(this).setTitle("Safe non riesce a partire").setMessage("$why\n\nI tuoi dati non sono toccati.").setCancelable(false)
-      .setPositiveButton("Riprova") { _, _ -> settings.mode?.let { launch(it) } ?: showSetup() }
-      .setNegativeButton("Cambia modalità") { _, _ -> settings.mode = null; showSetup() }.show()
+    AlertDialog.Builder(this).setTitle(R.string.start_failed_title).setMessage(getString(R.string.start_failed_message, why)).setCancelable(false)
+      .setPositiveButton(R.string.retry) { _, _ -> settings.mode?.let { launch(it) } ?: showSetup() }
+      .setNegativeButton(R.string.change_mode) { _, _ -> settings.mode = null; showSetup() }.show()
   }
 
   private fun shutdown() {
@@ -343,7 +343,7 @@ class MainActivity : Activity() {
     // Android puo' aver chiuso la porta mentre l'app era ferma: si riapre sulla stessa, cosi' la pagina non cambia indirizzo
     if (listener?.running != true) {
       listener?.stop(); listener = null
-      try { startListener(settings.port(mode)) } catch (_: Exception) { return failed("La porta di Safe su questo telefono è occupata da un'altra app. Chiudi Safe e riaprilo.") }
+      try { startListener(settings.port(mode)) } catch (_: Exception) { return failed(getString(R.string.port_busy)) }
     }
     engine?.wake()
     if (System.currentTimeMillis() - away > 60_000) web?.evaluateJavascript("dispatchEvent(new Event('safe-blocca'))", null)
@@ -371,3 +371,6 @@ class MainActivity : Activity() {
 
   companion object { const val SAVE = 1; const val FILES = 2; const val FOLDER = 3 }
 }
+
+/** Indirizzo senza https nella scelta del server: si riconosce dal tipo, non dal testo, che cambia con la lingua. */
+private class NeedsHttps : Exception()

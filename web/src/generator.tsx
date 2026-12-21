@@ -20,30 +20,18 @@ const PRESETS: { k: string; l: string; o: Partial<GenOptions> }[] = [
 ];
 const SEPS = [{ v: "-", l: "-" }, { v: ".", l: "." }, { v: "_", l: "_" }, { v: " ", l: t("spazio", "space") }, { v: "", l: t("niente", "none") }];
 
-export function Generator({ go }: { go: (p: "items") => void }) {
-  const s = useSafe(), [o, setO] = useState<GenOptions>(genPrefs), [r, setR] = useState<Made>({ value: "", bits: 0, at: 0 }), [, bump] = useState(0);
-  const made = history.get(s.me!) ?? [];
-  const up = (p: Partial<GenOptions>) => setO((x) => { const n = { ...x, ...p }; saveGenPrefs(n); return n; });
-  const again = useCallback(() => void generate(o).then((x) => { const m = { ...x, at: Date.now() }; setR(m); const l = history.get(s.me!) ?? []; history.set(s.me!, [m, ...l.filter((y) => y.value !== m.value)].slice(0, 20)); bump((n) => n + 1); }), [o]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(again, [again]);
-  const lv = level(r.bits * 0.301), preset = PRESETS.find((p) => Object.entries(p.o).every(([k, v]) => o[k as keyof GenOptions] === v))?.k;
+type Up = (p: Partial<GenOptions>) => void;
+// i modelli pronti e le opzioni: le stesse nel Generatore e accanto alla password quando si crea o modifica una voce
+export function Presets({ o, up }: { o: GenOptions; up: Up }) {
+  const preset = PRESETS.find((p) => Object.entries(p.o).every(([k, v]) => o[k as keyof GenOptions] === v))?.k;
+  return <div className="gen2__presets" role="group" aria-label={t("Modelli", "Presets")}>{PRESETS.map((p) => <button key={p.k} type="button" className={`chip${preset === p.k ? " is-on" : ""}`} aria-pressed={preset === p.k} onClick={() => up(p.o)}>{p.l}</button>)}</div>;
+}
+
+export function GenControls({ o, up }: { o: GenOptions; up: Up }) {
   const n = o.mode === "words" ? o.words : o.mode === "pin" ? o.pin : o.length, [min, max] = o.mode === "words" ? [3, 12] : o.mode === "pin" ? [4, 12] : [8, 64];
   const setN = (v: number) => up(o.mode === "words" ? { words: v } : o.mode === "pin" ? { pin: v } : { length: v });
   const kinds = [o.lower, o.upper, o.digits, o.symbols].filter(Boolean).length;
-  const save = () => { newWith({ password: r.value, passwordAt: Date.now() }); go("items"); };
-
-  return <View title={t("Generatore", "Generator")} lead={t("Password casuali create qui, sul tuo dispositivo, con il generatore crittografico del browser.", "Random passwords made here, on your device, with the browser's cryptographic generator.")}>
-    <div className="gen2">
-      <section className="card gen2__main">
-        <div className="gen2__presets" role="group" aria-label={t("Modelli", "Presets")}>{PRESETS.map((p) => <button key={p.k} type="button" className={`chip${preset === p.k ? " is-on" : ""}`} aria-pressed={preset === p.k} onClick={() => up(p.o)}>{p.l}</button>)}</div>
-        <Out value={r.value} />
-        <div className={`gen2__meter l${lv}`} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i <= lv ? "on" : ""} />)}</div>
-        <div className="gen2__acts">
-          <p className="gen2__info"><b>{levelName(lv)}</b><span>{Math.round(r.bits)} bit · {t("per indovinarla servirebbero", "it would take")} {crackTime(r.bits)}</span></p>
-          <Btn icon="refresh" onClick={again}>{t("Un'altra", "Another")}</Btn>
-          <CopyBtn value={r.value} secret label={t("Copia", "Copy")} />
-          <Btn icon="plus" onClick={save}>{t("Salva in una voce", "Save as item")}</Btn>
-        </div>
+  return <>
         <Seg label={t("Tipo", "Type")} value={o.mode} set={(mode) => up({ mode })} options={[{ v: "random", l: t("Caratteri", "Characters") }, { v: "words", l: t("Parole", "Words") }, { v: "pin", l: "PIN" }]} />
         <label className="range"><span>{o.mode === "words" ? t("Parole", "Words") : o.mode === "pin" ? t("Cifre", "Digits") : t("Lunghezza", "Length")}<b>{n}</b></span><input type="range" min={min} max={max} value={n} style={css({ "--v": (n - min) / (max - min) })} onChange={(e) => setN(+e.target.value)} /></label>
 
@@ -66,6 +54,31 @@ export function Generator({ go }: { go: (p: "items") => void }) {
           <div className="toggles"><Toggle label={t("Iniziale maiuscola", "Capitalise")} hint="Lampone-Vascello" on={o.caps} set={(caps) => up({ caps })} /><Toggle label={t("Aggiungi un numero", "Add a number")} hint="lampone-vascello7" on={o.wordNum} set={(wordNum) => up({ wordNum })} /></div>
           <p className="muted small">{t("Parole italiane prese a caso da un elenco di migliaia: facili da scrivere a mano e da dettare.", "Italian words picked at random from a list of thousands: easy to type and to read out.")}</p>
         </> : <p className="muted small">{t("Solo cifre, per lucchetti, carte e telefoni. Per un sito usa i caratteri o le parole.", "Digits only, for locks, cards and phones. For a website use characters or words.")}</p>}
+  </>;
+}
+
+export function Generator({ go }: { go: (p: "items") => void }) {
+  const s = useSafe(), [o, setO] = useState<GenOptions>(genPrefs), [r, setR] = useState<Made>({ value: "", bits: 0, at: 0 }), [, bump] = useState(0);
+  const made = history.get(s.me!) ?? [];
+  const up = (p: Partial<GenOptions>) => setO((x) => { const n = { ...x, ...p }; saveGenPrefs(n); return n; });
+  const again = useCallback(() => void generate(o).then((x) => { const m = { ...x, at: Date.now() }; setR(m); const l = history.get(s.me!) ?? []; history.set(s.me!, [m, ...l.filter((y) => y.value !== m.value)].slice(0, 20)); bump((n) => n + 1); }), [o]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(again, [again]);
+  const lv = level(r.bits * 0.301);
+  const save = () => { newWith({ password: r.value, passwordAt: Date.now() }); go("items"); };
+
+  return <View title={t("Generatore", "Generator")} lead={t("Password casuali create qui, sul tuo dispositivo, con il generatore crittografico del browser.", "Random passwords made here, on your device, with the browser's cryptographic generator.")}>
+    <div className="gen2">
+      <section className="card gen2__main">
+        <Presets o={o} up={up} />
+        <Out value={r.value} />
+        <div className={`gen2__meter l${lv}`} aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i <= lv ? "on" : ""} />)}</div>
+        <div className="gen2__acts">
+          <p className="gen2__info"><b>{levelName(lv)}</b><span>{Math.round(r.bits)} bit · {t("per indovinarla servirebbero", "it would take")} {crackTime(r.bits)}</span></p>
+          <Btn icon="refresh" onClick={again}>{t("Un'altra", "Another")}</Btn>
+          <CopyBtn value={r.value} secret label={t("Copia", "Copy")} />
+          <Btn icon="plus" onClick={save}>{t("Salva in una voce", "Save as item")}</Btn>
+        </div>
+        <GenControls o={o} up={up} />
       </section>
 
       <section className="card gen2__hist" aria-labelledby="gh-h">

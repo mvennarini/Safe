@@ -24,7 +24,7 @@ class Cartella(private val ctx: Context, private val tree: Uri) {
   fun label(): String {
     val app = runCatching { ctx.packageManager.resolveContentProvider(tree.authority!!, 0)?.loadLabel(ctx.packageManager)?.toString() }.getOrNull()
     val name = runCatching { cr.query(DocumentsContract.buildDocumentUriUsingTree(tree, rootId), arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
-    return listOfNotNull(app, name).joinToString(" › ").ifEmpty { "Cartella" }
+    return listOfNotNull(app, name).joinToString(" › ").ifEmpty { ctx.getString(R.string.folder) }
   }
   /** Il permesso dato con il selettore c'e' ancora? (si perde se l'app che fornisce la cartella viene tolta) */
   fun usable() = runCatching { list("") ; true }.getOrDefault(false)

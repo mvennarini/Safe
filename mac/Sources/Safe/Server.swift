@@ -25,7 +25,7 @@ final class Server {
     let p = Process()
     p.executableURL = res.appendingPathComponent("node")
     p.arguments = ["--disable-warning=ExperimentalWarning", res.appendingPathComponent("server/main.ts").path]
-    var env: [String: String] = ["SAFE_APP": "1", "PORT": "\(port)", "SAFE_URL": origin.absoluteString, "SAFE_DATA": Settings.data(mode).path, "NODE_ENV": "production", "HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
+    var env: [String: String] = ["SAFE_APP": "1", "PORT": "\(port)", "SAFE_URL": origin.absoluteString, "SAFE_DATA": Settings.data(mode).path, "NODE_ENV": "production", "SAFE_LANG": langCode, "HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
     if mode == .locale, let f = Settings.folder { env["SAFE_FOLDER"] = f }
     if mode == .server, let s = Settings.server { env["SAFE_REMOTE"] = s.absoluteString }
     p.environment = env
@@ -46,9 +46,9 @@ final class Server {
     p.terminationHandler = { [weak self] t in
       output.fileHandleForReading.readabilityHandler = nil
       // il motivo vero nel registro; all'utente l'ultima riga solo se e' un messaggio d'errore del server
-      let how = t.terminationReason == .uncaughtSignal ? "segnale \(t.terminationStatus)" : "codice \(t.terminationStatus)"
+      let how = t.terminationReason == .uncaughtSignal ? say("segnale", "signal") + " \(t.terminationStatus)" : say("codice", "code") + " \(t.terminationStatus)"
       err?.write(Data("\(Date()) server uscito: \(how)\n".utf8))
-      let why = lastLine.isEmpty || lastLine.contains("SAFE_PRONTO") ? "Il server di Safe si è fermato (\(how))." : lastLine
+      let why = lastLine.isEmpty || lastLine.contains("SAFE_PRONTO") ? say("Il server di Safe si è fermato (\(how)).", "The Safe server stopped (\(how)).") : lastLine
       finish(.failure(NSError(domain: "Safe", code: Int(t.terminationStatus), userInfo: [NSLocalizedDescriptionKey: why])))
       DispatchQueue.main.async { if self?.proc === t { self?.proc = nil; self?.onExit?(why) } }
     }
@@ -56,7 +56,7 @@ final class Server {
       try p.run()
       input.fileHandleForWriting.write((token + "\n").data(using: .utf8)!)
       proc = p; stdin = input
-      DispatchQueue.main.asyncAfter(deadline: .now() + 20) { finish(.failure(NSError(domain: "Safe", code: 1, userInfo: [NSLocalizedDescriptionKey: "Il server di Safe non è partito in tempo."]))) }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 20) { finish(.failure(NSError(domain: "Safe", code: 1, userInfo: [NSLocalizedDescriptionKey: say("Il server di Safe non è partito in tempo.", "The Safe server did not start in time.")]))) }
     } catch { finish(.failure(error)) }
   }
 

@@ -1,0 +1,68 @@
+# Introduction
+
+*[Leggi in italiano](../introduzione.md)*
+
+Safe is a password manager that you install on your own server: a computer at home, a NAS with Docker, a small virtual machine. It is meant for one person, a family or a small team that wants to keep its passwords at home instead of handing them to an outside service.
+
+The code is open, under the AGPL-3.0 license. The author is Michele Vennarini.
+
+## The idea in three sentences
+
+- Passwords are encrypted in the browser before they leave it. The server only holds unreadable blocks and never sees passwords, item names, sites or notes.
+- The app installs on your phone and computer like a regular application (PWA). It opens and can be edited without a network too, then syncs on its own.
+- The encryption uses classic algorithms side by side with post-quantum ones (ML-KEM-1024 and ML-DSA-87 together with P-384): to open anything, both have to be broken.
+
+## Who it is for
+
+- People who want a password manager that runs on their own hardware, reachable from home or through a VPN.
+- Families and small groups who want to share some passwords (the Wi-Fi network, household accounts, subscriptions) and keep others private.
+- People who already have a server with Docker and a reverse proxy with HTTPS, or are willing to set one up.
+
+Today it is not meant for large organizations: there are no groups, no central policies, no integration with company directories and no single sign-on (SSO).
+
+## What it does
+
+- **12 item types**: logins, cards, notes, Wi-Fi networks, identities, documents, bank accounts, servers, databases, SSH keys, API credentials, licenses. Details in [Everyday use](uso.md).
+- **2FA codes inside items**: Safe shows the code (6 to 8 digits, usually every 30 seconds), and can read the key from a screenshot of the QR code too. It imports all your Google Authenticator codes from screenshots of its export.
+- **Folders, favorites, tags, quick search** with Cmd+K or Ctrl+K, keyboard shortcuts.
+- **Generator** for random passwords, memorable Italian words and PINs, all on the device.
+- **Health page**: weak passwords, reused ones, ones unchanged for more than two years, ones that appeared in known data breaches (Have I Been Pwned, without ever sending the password), expiry dates of cards and documents, duplicates.
+- **History** of the last 20 passwords of each item, **trash**, encrypted **attachments** up to 25 MB.
+- **Several people**: shared vaults with three roles (owner, can edit, read only), sharing of a single item, time-limited links for people who do not have Safe.
+- **Sign-in** with a master password, a secret key and mandatory two-step verification, or with a passkey (Face ID, fingerprint, security key).
+- **Recovery**: backup codes, recovery kit, reset assisted by an administrator with the person present.
+- **Travel mode**: removes the vaults you choose from your devices, for border checks.
+- **Import** from Bitwarden and Vaultwarden (unencrypted JSON), from CSV (Chrome, Safari, Firefox and others) and from a Safe file; **export** to a file encrypted with a password of your choice.
+- **Automatic backups** of the database every day, keeping the last 7.
+- **Italian and English**.
+
+## What it does not do yet
+
+These things do not exist today. If you need them, Safe is not the right tool yet.
+
+- **No browser extension and no automatic form filling.** To sign in to a site you copy the username and password from Safe (the clipboard clears itself) and paste them.
+- **No native app** for iPhone, Android or Windows. Safe is an installable web app (PWA), with security consequences explained in [Security](sicurezza.md). The Mac is the exception: [the Mac app](app-mac.md) also works without a server, on its own or with a synced folder.
+- **No professional external security review.** The code has automated tests, but no outside party has examined it yet. Keep a copy of your important passwords somewhere else too until you trust it.
+- **No certification** from any body.
+- No user groups, no SSO, no documented public API for outside integrations (the API exists, but it is the app's internal one, described in [Architecture](architettura.md)).
+- No import from encrypted files of other managers: Bitwarden's encrypted export, for example, cannot be read.
+- Passkeys stored in items (for signing in to sites) are not supported: Safe uses passkeys only to sign in to Safe.
+
+## Project status
+
+Version 0.1.0, the first public release. It works and is in use, but it is young: expect changes. The format of the encrypted data is versioned and a published format does not change meaning (see [Encryption](crittografia.md)); the database updates itself at startup (see [Updating](aggiornare.md)).
+
+## How it is built, in short
+
+- **Server**: Node.js 22.18 or later, no web framework, a single SQLite file. In production it uses only one external library, `@simplewebauthn/server`, for passkeys. It serves the app and the API from the same address, on port 7233.
+- **App**: React, built with Vite into static files. All the cryptography happens here, with WebCrypto, `hash-wasm` (Argon2id) and `@noble/post-quantum`.
+- **Data**: a `/data` folder with `safe.db`, the server key `server.key` and the daily backups in `backup/`.
+- **Distribution**: a Docker image built from the repository, with a read-only container, no privileges, and limits on memory and processes.
+
+More details in [Architecture](architettura.md).
+
+## Where to go next
+
+1. [Installation](installazione.md): setting up the server with HTTPS.
+2. [First steps](primi-passi.md): creating the first account, installing the app, importing your passwords.
+3. [Security](sicurezza.md): understanding what it protects you from and what it does not.

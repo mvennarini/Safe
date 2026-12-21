@@ -9,16 +9,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
 
   func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
     guard let app = app, let server = app.server, m.frameInfo.isMainFrame, m.frameInfo.securityOrigin.host == "127.0.0.1", m.frameInfo.securityOrigin.port == server.port,
-          let body = m.body as? [String: Any], let op = body["op"] as? String else { return replyHandler(nil, "Richiesta non valida.") }
+          let body = m.body as? [String: Any], let op = body["op"] as? String else { return replyHandler(nil, say("Richiesta non valida.", "Invalid request.")) }
     let mode = server.mode, user = body["user"] as? String ?? ""
     switch op {
     case "touchid-stato":
       replyHandler(TouchID.available && TouchID.has(mode, user: user), nil)
     case "touchid-salva":
-      guard TouchID.available, let k = body["key"] as? String, let account = Data(base64URL: k), account.count == 32 else { return replyHandler(nil, "Touch ID non è disponibile su questo Mac.") }
+      guard TouchID.available, let k = body["key"] as? String, let account = Data(base64URL: k), account.count == 32 else { return replyHandler(nil, say("Touch ID non è disponibile su questo Mac.", "Touch ID is not available on this Mac.")) }
       do { try TouchID.save(mode, user: user, account: account); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
     case "touchid-apri":
-      TouchID.open(mode, user: user, reason: "sbloccare il caveau") { r in
+      TouchID.open(mode, user: user, reason: say("sbloccare il caveau", "unlock the vault")) { r in
         switch r { case .success(let d): replyHandler(d.base64URL, nil); case .failure(let e): replyHandler(nil, e.localizedDescription) }
       }
     case "touchid-togli":
@@ -41,7 +41,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     case "cartella-togli":
       app.setFolder(nil); replyHandler(true, nil)
     default:
-      replyHandler(nil, "Operazione sconosciuta.")
+      replyHandler(nil, say("Operazione sconosciuta.", "Unknown operation."))
     }
   }
 

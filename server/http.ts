@@ -1,4 +1,5 @@
 // Il poco HTTP che serve, senza framework: meno codice di altri fra la rete e le password.
+import { say } from "./lingua.ts";
 import http from "node:http";
 import crypto from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -39,7 +40,7 @@ const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js
 export function loadStatic(dir: string) {
   const files = new Map<string, { body: Buffer; type: string }>();
   const walk = (d: string) => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else files.set("/" + relative(dir, p).split(sep).join("/"), { body: readFileSync(p), type: MIME[extname(p)] ?? "application/octet-stream" }); } };
-  try { walk(dir); } catch { console.warn("Interfaccia non trovata: esegui npm run build."); }
+  try { walk(dir); } catch { console.warn(say("Interfaccia non trovata: esegui npm run build.", "Interface not found: run npm run build.")); }
   return files;
 }
 
@@ -90,7 +91,7 @@ export function serve(cfg: Config, routes: Route[]) {
       }
       const sfs = req.headers["sec-fetch-site"];
       if (sfs && sfs !== "same-origin" && sfs !== "none") throw new Err(403, "origine");
-      if (!cfg.trustProxy && !warned && req.headers["x-forwarded-for"]) { warned = true; console.warn("Le richieste arrivano da un proxy ma TRUST_PROXY non e' 1: per i limiti ai tentativi tutti i visitatori sembrano lo stesso."); }
+      if (!cfg.trustProxy && !warned && req.headers["x-forwarded-for"]) { warned = true; console.warn(say("Le richieste arrivano da un proxy ma TRUST_PROXY non e' 1: per i limiti ai tentativi tutti i visitatori sembrano lo stesso.", "Requests come through a proxy but TRUST_PROXY is not 1: for the attempt limits every visitor looks like the same one.")); }
       // l'indirizzo dichiarato dal proxy vale solo se la richiesta arriva davvero da un proxy della rete locale o della macchina
       const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""), near = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(peer);
       const fwd = cfg.trustProxy && near ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()!.trim() : "";
@@ -107,7 +108,7 @@ export function serve(cfg: Config, routes: Route[]) {
     } catch (e) {
       if (res.headersSent) { res.end(); return; }
       if (e instanceof Err) return json(e.status, { error: e.code, ...e.extra }, req.complete ? {} : { Connection: "close" }); // il resto di un corpo rifiutato non si legge
-      console.error("Errore interno:", e instanceof Error ? e.stack : e);
+      console.error(say("Errore interno:", "Internal error:"), e instanceof Error ? e.stack : e);
       json(500, { error: "interno" });
     } finally { after?.(); }
   });

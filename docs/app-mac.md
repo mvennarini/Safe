@@ -1,5 +1,7 @@
 # L'app per Mac
 
+*[Read in English](en/app-mac.md)*
+
 Safe per Mac è un'app vera, in `/Applications`, che funziona anche **senza nessun server**. Dentro ha la stessa interfaccia e la stessa crittografia della web app. In più ha:
 
 - il server di Safe, che gira sul Mac e risponde solo all'app;

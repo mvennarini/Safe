@@ -40,17 +40,18 @@ enum TouchID {
   static func open(_ mode: Mode, user: String, reason: String, done: @escaping (Result<Data, Error>) -> Void) {
     DispatchQueue.global(qos: .userInitiated).async {
       do {
-        guard let d = try? Data(contentsOf: file(mode)), let s = try JSONDecoder().decode([String: Stored].self, from: d)[user] else { throw msg("Touch ID non è attivo per questo caveau.") }
-        let ctx = LAContext(); ctx.localizedReason = reason; ctx.localizedCancelTitle = "Usa la password"
+        guard let d = try? Data(contentsOf: file(mode)), let s = try JSONDecoder().decode([String: Stored].self, from: d)[user] else { throw msg(say("Touch ID non è attivo per questo caveau.", "Touch ID is not turned on for this vault.")) }
+        let ctx = LAContext(); ctx.localizedReason = reason; ctx.localizedCancelTitle = say("Usa la password", "Use password")
         let account: Data
         do {
           let chip = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: s.chip, authenticationContext: ctx)
           let shared = try chip.sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(rawRepresentation: s.peer))
           account = try AES.GCM.open(AES.GCM.SealedBox(combined: s.box), using: key(shared, user: user), authenticating: Data("safe/touchid/\(user)".utf8))
         } catch {
-          if cancelled(error) { throw msg("Operazione annullata.") }
+          // un codice, non un testo: la pagina lo riconosce e non mostra niente
+          if cancelled(error) { throw msg("SAFE_ANNULLATO") }
           // la chiave del chip non si apre piu' (impronte cambiate) o la scatola e' rovinata: si torna alla password
-          forget(mode); throw msg("Touch ID non apre più questo caveau, di solito perché le impronte sono cambiate. Entra con la password e riattivalo nelle impostazioni.")
+          forget(mode); throw msg(say("Touch ID non apre più questo caveau, di solito perché le impronte sono cambiate. Entra con la password e riattivalo nelle impostazioni.", "Touch ID no longer opens this vault, usually because the fingerprints have changed. Sign in with your password and turn it on again in the settings."))
         }
         DispatchQueue.main.async { done(.success(account)) }
       } catch {
