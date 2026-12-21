@@ -186,6 +186,10 @@ Quando copi un dato segreto (password, codice 2FA, numero e CVV della carta, cam
 - Bloccando o chiudendo la pagina Safe prova a svuotarli subito.
 - Safe non può cancellare le copie fatte da altri programmi: cronologia degli appunti di Windows, gestori di appunti, appunti condivisi fra dispositivi. Se li usi, tienilo presente.
 
+## Riempimento automatico nelle app
+
+Nelle app per Android, iPhone, iPad e Mac, Safe può riempire le password nelle altre app e nei siti al posto del gestore del sistema: **Impostazioni > Riempimento automatico > Attiva**. Tocchi il campo di accesso, scegli Safe, dai l'impronta o il volto e scegli la voce. Su Android, dopo un accesso nuovo, Safe propone anche di salvare la password. Dettagli nelle guide delle app: [Android](app-android.md#il-riempimento-automatico), [iPhone e iPad](app-iphone.md#il-riempimento-automatico), [Mac](app-mac.md#il-riempimento-automatico). Nel browser c'è [l'estensione](estensione.md).
+
 ## Uso offline e sincronizzazione
 
 Safe tiene su ogni dispositivo una copia degli stessi blocchi cifrati che ha il server. Senza rete puoi:

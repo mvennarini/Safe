@@ -3,6 +3,10 @@
 #   ./mac/build.sh             -> mac/build/Safe.app
 #   ./mac/build.sh --installa  -> e la copia in /Applications
 #   ./mac/build.sh --dmg       -> anche mac/build/Safe.dmg
+# Riempimento automatico delle password (estensione "Riempimento"): entra solo se ci sono i due profili Developer ID,
+# dell'app e dell'estensione, con l'App Group e la capacita' "AutoFill Credential Provider" (vedi docs/app-mac.md):
+#   mac/profili/Safe.provisionprofile e mac/profili/Riempimento.provisionprofile (fuori dal repository), oppure
+#   SAFE_PROFILO_APP=... SAFE_PROFILO_RIEMPIMENTO=... ./mac/build.sh. Senza, Safe e' la stessa ma senza riempimento.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"; OUT="$ROOT/mac/build"; APP="$OUT/Safe.app"; VERSION="$(node -p 'require("./package.json").version')"
@@ -46,6 +50,65 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
+# ---------- riempimento automatico ----------
+PA="${SAFE_PROFILO_APP:-$ROOT/mac/profili/Safe.provisionprofile}"; PE="${SAFE_PROFILO_RIEMPIMENTO:-$ROOT/mac/profili/Riempimento.provisionprofile}"
+X=""; ENT_APP=""; ENT_EXT=""
+if [ -f "$PA" ] && [ -f "$PE" ]; then
+  echo "Riempimento automatico..."
+  TEAM="$(security cms -D -i "$PA" 2>/dev/null | plutil -extract TeamIdentifier.0 raw -)"
+  GROUP="$TEAM.io.github.mvennarini.safe"
+  X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS"
+  (cd mac && swiftc -parse-as-library -module-name Riempimento -target arm64-apple-macos13.0 -O -application-extension \
+    -Xlinker -e -Xlinker _NSExtensionMain Sources/Safe/Riempimento.swift Sources/Safe/Lingua.swift Estensione/*.swift -o "$X/Contents/MacOS/Riempimento")
+  cp "$PA" "$APP/Contents/embedded.provisionprofile"; cp "$PE" "$X/Contents/embedded.provisionprofile"
+  plutil -insert SafeGruppo -string "$GROUP" "$APP/Contents/Info.plist"
+  cat > "$X/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Safe</string>
+  <key>CFBundleDisplayName</key><string>Safe</string>
+  <key>CFBundleIdentifier</key><string>io.github.mvennarini.safe.riempimento</string>
+  <key>CFBundleExecutable</key><string>Riempimento</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
+  <key>NSHumanReadableCopyright</key><string>Safe, AGPL-3.0-or-later</string>
+  <key>SafeGruppo</key><string>$GROUP</string>
+  <key>NSExtension</key><dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.authentication-services-credential-provider-ui</string>
+    <key>NSExtensionPrincipalClass</key><string>Riempimento.Fornitore</string>
+    <key>NSExtensionAttributes</key><dict>
+      <key>ASCredentialProviderExtensionShowsConfigurationUI</key><true/>
+      <key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/></dict>
+    </dict>
+  </dict>
+</dict></plist>
+PLIST
+  ENT_APP="$OUT/safe.entitlements"; ENT_EXT="$OUT/riempimento.entitlements"
+  for f in "$ENT_APP" "$ENT_EXT"; do
+    ID_APP="io.github.mvennarini.safe"; [ "$f" = "$ENT_EXT" ] && ID_APP="io.github.mvennarini.safe.riempimento"
+    SANDBOX=""; [ "$f" = "$ENT_EXT" ] && SANDBOX="<key>com.apple.security.app-sandbox</key><true/>"
+    cat > "$f" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>com.apple.application-identifier</key><string>$TEAM.$ID_APP</string>
+  <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
+  <key>com.apple.security.application-groups</key><array><string>$GROUP</string></array>
+  <key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>
+  $SANDBOX
+</dict></plist>
+PLIST
+  done
+else
+  echo "Riempimento automatico: mancano i profili, l'app si costruisce senza (vedi docs/app-mac.md)."
+fi
+
 echo "Firma..."
 # In ordine: SAFE_FIRMA (nome o impronta di un certificato), poi un "Developer ID Application" (per distribuirla),
 # poi un "Apple Development" (solo per i propri Mac), altrimenti una firma locale.
@@ -56,8 +119,14 @@ if [ -n "$ID" ]; then
   # runtime protetto e marca temporale: li chiede la notarizzazione, e la firma resta valida anche dopo la scadenza del certificato
   OPT=(--force --options runtime --timestamp --sign "$ID")
   codesign "${OPT[@]}" --entitlements mac/node.entitlements "$RES/node"
-  codesign "${OPT[@]}" "$APP"
+  if [ -n "$X" ]; then
+    codesign "${OPT[@]}" --entitlements "$ENT_EXT" "$X"
+    codesign "${OPT[@]}" --entitlements "$ENT_APP" "$APP"
+  else
+    codesign "${OPT[@]}" "$APP"
+  fi
 else
+  [ -z "$X" ] || { echo "Il riempimento automatico vuole una firma vera: tolgo l'estensione."; rm -rf "$APP/Contents/PlugIns" "$APP/Contents/embedded.provisionprofile"; plutil -remove SafeGruppo "$APP/Contents/Info.plist"; }
   codesign --force --sign - "$RES/node"; codesign --force --sign - "$APP"
 fi
 codesign --verify --deep --strict "$APP" && echo "Firmata: $(codesign -dvv "$APP" 2>&1 | grep -m1 '^Authority=' | cut -d= -f2 | sed -E 's/ \(.*//')"

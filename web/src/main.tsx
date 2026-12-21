@@ -13,7 +13,7 @@ import { t } from "./i18n.ts";
 import { scriptUrl } from "./trust.ts";
 import type { Offer } from "./types.ts";
 import { Gate } from "./gate.tsx";
-import { Items } from "./items.tsx";
+import { Items, newWith } from "./items.tsx";
 import { Library } from "./library.tsx";
 import { cipher } from "./cipher.ts";
 import { Admin, ConfirmHost, Settings, Shared } from "./pages.tsx";
@@ -28,6 +28,7 @@ if (matchMedia("(display-mode: standalone)").matches || (navigator as { standalo
 }
 import { Ambient, Btn, Icon, IconBtn, Notice, TipHost, Toasts, useAction, useSafe, Wordmark, type IconName } from "./ui.tsx";
 import { NoticeBanner, wireNotices } from "./notices.tsx";
+import { onOffer, takeOffer, wireAutofill } from "./autofill.ts";
 
 type Page = "home" | "items" | "gen" | "health" | "people" | "settings" | "admin";
 function App() {
@@ -46,6 +47,8 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
   const items: { id: Page; icon: IconName; l: string; s?: string }[] = [{ id: "home", icon: "dial", l: "Home" }, { id: "items", icon: "vault", l: "Password" }, ...(LOCAL ? [] : [{ id: "people" as const, icon: "people" as const, l: t("Condivisi", "Shared") }]), { id: "gen", icon: "gen", l: t("Generatore", "Generator"), s: t("Genera", "Generate") }, { id: "health", icon: "health", l: t("Salute", "Health") }, { id: "settings", icon: "settings", l: t("Impostazioni", "Settings"), s: t("Opzioni", "Settings") }, ...(s.me!.role === "admin" && !LOCAL ? [{ id: "admin" as const, icon: "admin" as const, l: t("Amministrazione", "Administration"), s: "Admin" }] : [])];
   const go = (p: Page) => { if (p === page) return; const set = () => { flushSync(() => setPage(p)); work.current?.scrollTo(0, 0); }; if (document.startViewTransition) document.startViewTransition(set); else set(); };
   useLayoutEffect(() => { const place = () => { const on = nav.current?.querySelector<HTMLElement>('[aria-current="page"]'), b = bar.current; if (!on || !b) return; b.style.transform = `translate3d(${on.offsetLeft}px, ${on.offsetTop}px, 0)`; b.style.width = `${on.offsetWidth}px`; b.style.height = `${on.offsetHeight}px`; b.style.opacity = "1"; }; place(); const o = new ResizeObserver(place); o.observe(nav.current!); return () => o.disconnect(); }, [page, s.me!.role]);
+  // una password da salvare proposta dal sistema (riempimento automatico di Android): voce nuova gia' compilata
+  useEffect(() => { const take = () => { const o = takeOffer(); if (!o) return; newWith({ title: o.app || o.site || "", username: o.username, password: o.password, passwordAt: o.password ? Date.now() : undefined, urls: o.site ? [`https://${o.site}`] : o.pkg ? [`androidapp://${o.pkg}`] : [] }); setFilter({ k: "all" }); go("items"); }; take(); return onOffer(take); }); // eslint-disable-line react-hooks/exhaustive-deps
   // il nome compare in un'etichetta e si decifra (cipher.ts); sul telefono le etichette non ci sono
   const tip = (e: React.SyntheticEvent<HTMLElement>) => { const el = e.currentTarget.querySelector<HTMLElement>(".rail__tip"); if (el && getComputedStyle(el).position === "absolute") cipher(el, { dur: 360 }); };
   const P = { items: Items, people: Shared, settings: Settings, admin: Admin };
@@ -89,7 +92,7 @@ class Guard extends Component<{ children: ReactNode }, { err: boolean }> {
   render() { return this.state.err ? <div className="gate gate--center"><div className="card" role="alert"><h1>{t("Qualcosa non va", "Something went wrong")}</h1><p className="muted">{t("Safe si è bloccata per sicurezza. Una voce potrebbe essere scritta in un formato che non riconosce.", "Safe locked itself for safety. An item may be in a format it does not recognise.")}</p><button type="button" className="btn btn--primary" onClick={() => location.reload()}>{t("Ricarica", "Reload")}</button></div></div> : this.props.children; }
 }
 if (sending) void import("./send.tsx").then(({ SendView }) => createRoot(document.getElementById("root")!).render(<StrictMode><SendView /></StrictMode>));
-else { createRoot(document.getElementById("root")!).render(<StrictMode><Guard><App /></Guard></StrictMode>); wireNotices(); void safe.boot(); }
+else { createRoot(document.getElementById("root")!).render(<StrictMode><Guard><App /></Guard></StrictMode>); wireNotices(); wireAutofill(); void safe.boot(); }
 addEventListener("hashchange", () => { if (/^#(invito|chiave|s)=/.test(location.hash)) location.reload(); });
 if (!sending && "serviceWorker" in navigator && import.meta.env.PROD) {
   const had = !!navigator.serviceWorker.controller; let once = false;

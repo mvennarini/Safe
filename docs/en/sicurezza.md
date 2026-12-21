@@ -102,6 +102,8 @@ Keys in plain text (account, vaults, identity) exist only in memory, and only wh
 
 **The browser extension** keeps the same things in the extension's own storage, which website pages cannot read, plus the server address and the session token (in plain text: whoever takes it can sync the encrypted blocks, not open them). Passwords leave the extension's engine only towards its own window, or towards a website's page for that site's items and after a click. The server accepts the token in the `X-Safe-Sessione` header only from extension origins: an ordinary page cannot use it. Details in [The browser extension](estensione.md#security).
 
+**AutoFill in the apps** (Android, iPhone, iPad, Mac) keeps on the device a list of the login items, passwords included, sealed with a key of the secure chip (Keystore or Secure Enclave) that can only be used after the fingerprint or face enrolled today: the same protection as biometric unlock, which already opens the whole vault. It is kept only while Safe is the chosen autofill service, and is deleted when you sign out of the vault or change mode. Apps that ask for autofill receive nothing until you pick an item. On iPhone, iPad and Mac only sites and usernames go into the system's suggestion store, never passwords.
+
 ## Server defences
 
 **Sign-in and sessions**

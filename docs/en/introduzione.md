@@ -43,7 +43,7 @@ Today it is not meant for large organizations: there are no groups, no central p
 These things do not exist today. If you need them, Safe is not the right tool yet.
 
 - **Extension and apps not in the stores yet.** The browser extension is installed by hand (see [The browser extension](estensione.md)); the Mac, Windows, iPhone and Android apps are downloaded from the releases or built from the source. No Linux app: there you use the installable web app.
-- **No form filling from the apps**: in the phone and computer apps you copy and paste (the clipboard clears itself); filling exists only with the extension, and always after a click from you.
+- **AutoFill, but never on its own**: on Android Safe is the system's autofill service; on iPhone, iPad and Mac it is the password provider, in builds signed with the profiles that enable it. Always after your fingerprint or face and your choice of item. On Windows you copy and paste (the clipboard clears itself), or use the extension.
 - **No professional external security review.** The code has automated tests, but no outside party has examined it yet. Keep a copy of your important passwords somewhere else too until you trust it.
 - **No certification** from any body.
 - No user groups, no SSO, no documented public API for outside integrations (the API exists, but it is the app's internal one, described in [Architecture](architettura.md)).

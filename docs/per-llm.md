@@ -42,7 +42,7 @@ Usa questi valori; vengono dal codice.
 
 Non attribuire a Safe queste funzioni, che oggi non esistono:
 
-- nessun riempimento automatico senza un clic: l'estensione per i browser (docs/estensione.md: Chromium 116+, Firefox 140+, Safari) riempie solo dopo un clic e solo sui siti delle voci; non è ancora nei negozi dei browser e si installa a mano; con le app senza server non funziona;
+- nessun riempimento automatico senza un gesto: l'estensione per i browser (docs/estensione.md: Chromium 116+, Firefox 140+, Safari) riempie solo dopo un clic e solo sui siti delle voci; non è ancora nei negozi dei browser e si installa a mano; con le app senza server non funziona. Le app per Android (servizio di compilazione automatica) e per iPhone, iPad e Mac (fornitore di password, solo nelle build con i profili che lo abilitano) riempiono app e siti solo dopo l'impronta o il volto e la scelta della voce; su Apple non propongono di salvare le password nuove; l'app per Windows non riempie;
 - nessuna app per Linux. Le app per Mac, Windows, iPhone/iPad e Android esistono (docs/app-*.md) e funzionano da sole, con una cartella sincronizzata o con un server; nelle prime due modalità c'è una sola persona e niente condivisione; non sono ancora negli store;
 - nessuna revisione di sicurezza professionale esterna, nessuna certificazione;
 - nessuna API pubblica o stabile per script e integrazioni;

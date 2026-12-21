@@ -47,6 +47,19 @@ Su un nuovo telefono si sceglie la cartella dove c'è già il caveau: Safe chied
 - **I file.** Esportazioni, foglio di recupero e allegati si salvano dove scegli. L'importazione legge i file dal telefono o da Drive.
 - **Niente backup di Google.** Il caveau non va nei backup automatici di Android: resta sul telefono, o sul tuo server.
 
+## Il riempimento automatico
+
+Safe può essere il servizio di compilazione automatica di Android, come quello di Google:
+
+- **Attivarlo.** In Safe, **Impostazioni > Riempimento automatico > Attiva**: Android apre la scelta del servizio; scegli Safe. Oppure dalle impostazioni del telefono: **Password e account** (o **Sistema > Lingue e immissione > Servizio di compilazione automatica**).
+- **Riempire.** Tocca un campo di accesso, in un'app o in un sito: sotto compare **Riempi con Safe**. Dopo l'impronta vedi le voci suggerite per quell'app o quel sito, e puoi cercare fra tutte. Tocchi la voce, e nome utente e password si riempiono. Niente si riempie da solo.
+- **Generare.** Dove c'è un campo password, il pulsante **Genera una password nuova** la scrive al posto tuo: dopo l'accesso Android propone di salvarla in Safe.
+- **Salvare.** Dopo un accesso con una password che Safe non conosce, Android chiede **Salvare in Safe?** Safe si apre su una voce nuova già compilata: controlli e salvi.
+
+**Quali voci vengono suggerite.** Nei browser conosciuti (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, Vivaldi, DuckDuckGo) Safe confronta il sito della pagina con i siti delle voci. Nelle app confronta il nome del pacchetto: una voce salvata da un'app ha il sito `androidapp://<pacchetto>`, che vale con certezza; altrimenti suggerisce le voci il cui sito compare nel nome del pacchetto (`it.esempio.app` per `esempio.it`). Le altre si trovano con la ricerca.
+
+**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti) chiuso con AES-256-GCM; la chiave di quella scatola è chiusa a sua volta con una chiave RSA del Keystore che si usa solo dopo un'impronta e smette di valere se ne aggiungi una. L'elenco si aggiorna da solo a ogni modifica, sta solo nella memoria privata dell'app e si tiene solo se Safe è il servizio scelto. Se cambi servizio, esci dal caveau o cambi modalità, si cancella. Chiedere la compilazione a un'app non le dà niente: il servizio risponde solo con il pulsante, e le password escono solo dopo l'impronta e la tua scelta.
+
 ## Come è fatta
 
 - Il nucleo è `core.js`, lo stesso dell'app per iPhone (`ios/core/`). Gira in una vista web nascosta, che non carica nient'altro.
@@ -56,6 +69,7 @@ Su un nuovo telefono si sceglie la cartella dove c'è già il caveau: Safe chied
   - la crittografia è quella di Java.
 - La pagina si apre su `http://127.0.0.1`. Ogni richiesta deve portare un gettone che cambia a ogni avvio.
 - Le funzioni del telefono (impronta, appunti, salvataggio dei file) sono visibili solo alla pagina di Safe, su quell'indirizzo.
+- Il riempimento automatico è un `AutofillService` (`ServizioRiempimento.kt`): riconosce i campi, offre **Riempi con Safe** e apre `SceltaRiempimento.kt` (impronta, scelta della voce). L'elenco sigillato lo gestisce `Riempimento.kt`.
 - In modalità server le pagine sono quelle dell'app, non quelle del server. Le chiamate all'API passano da un ponte in Kotlin, che tiene il cookie della sessione fuori dalla vista web, come su iPhone e Mac.
 
 ## Costruirla

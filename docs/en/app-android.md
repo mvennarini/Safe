@@ -47,6 +47,19 @@ On a new phone you choose the folder that already holds the vault: Safe asks for
 - **Files.** Exports, the recovery sheet and attachments are saved where you choose. Import reads files from the phone or from Drive.
 - **No Google backup.** The vault is not included in Android's automatic backups: it stays on the phone, or on your server.
 
+## AutoFill
+
+Safe can be Android's autofill service, like Google's:
+
+- **Turning it on.** In Safe, **Settings > AutoFill > Turn on**: Android opens the service picker; choose Safe. Or from the phone's settings: **Passwords & accounts** (or **System > Languages & input > Autofill service**).
+- **Filling.** Tap a sign-in field, in an app or on a website: **Fill with Safe** appears below it. After your fingerprint you see the suggested items for that app or site, and you can search all of them. Tap the item and the username and password are filled in. Nothing is filled on its own.
+- **Generating.** Where there is a password field, the **Generate a new password** button writes one for you: after you sign in, Android offers to save it in Safe.
+- **Saving.** After you sign in with a password Safe does not know, Android asks **Save to Safe?** Safe opens on a new item already filled in: you check it and save.
+
+**Which items are suggested.** In known browsers (Chrome, Firefox, Samsung Internet, Edge, Brave, Opera, Vivaldi, DuckDuckGo) Safe compares the page's site with the items' sites. In apps it compares the package name: an item saved from an app has the site `androidapp://<package>`, which is a sure match; otherwise it suggests the items whose site appears in the package name (`it.example.app` for `example.it`). You find the others with search.
+
+**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites) sealed with AES-256-GCM; the key of that box is sealed in turn with a Keystore RSA key that can only be used after a fingerprint and stops working if you add one. The list updates itself on every change, lives only in the app's private storage and is kept only while Safe is the chosen service. If you change service, sign out of the vault or change mode, it is deleted. Asking an app to autofill gives it nothing: the service only answers with the button, and passwords leave only after your fingerprint and your choice.
+
 ## How it is built
 
 - The core is `core.js`, the same as the iPhone app's (`ios/core/`). It runs in a hidden web view that loads nothing else.
@@ -56,6 +69,7 @@ On a new phone you choose the folder that already holds the vault: Safe asks for
   - the encryption is Java's.
 - The page opens at `http://127.0.0.1`. Every request must carry a token that changes at every launch.
 - The phone's features (fingerprint, clipboard, saving files) are visible only to the Safe page, at that address.
+- AutoFill is an `AutofillService` (`ServizioRiempimento.kt`): it recognises the fields, offers **Fill with Safe** and opens `SceltaRiempimento.kt` (fingerprint, choice of item). The sealed list is handled by `Riempimento.kt`.
 - In server mode the pages are the app's own, not the server's. API calls go through a bridge in Kotlin, which keeps the session cookie out of the web view, as on iPhone and Mac.
 
 ## Building it

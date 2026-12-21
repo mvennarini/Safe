@@ -82,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private func makeWeb(_ s: Server) -> WKWebView {
     let c = WKWebViewConfiguration()
     c.websiteDataStore = .default()
-    let info: [String: Any] = ["mode": s.mode.rawValue, "touchId": TouchID.available, "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", "origin": s.mode == .server ? (Settings.server.map { "\($0.scheme!)://\($0.host!)\($0.port.map { ":\($0)" } ?? "")" } ?? NSNull()) : NSNull()]
+    let info: [String: Any] = ["mode": s.mode.rawValue, "touchId": TouchID.available, "autofill": Riempimento.ready, "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", "origin": s.mode == .server ? (Settings.server.map { "\($0.scheme!)://\($0.host!)\($0.port.map { ":\($0)" } ?? "")" } ?? NSNull()) : NSNull()]
     let json = String(data: try! JSONSerialization.data(withJSONObject: info), encoding: .utf8)!
     c.userContentController.addUserScript(WKUserScript(source: "Object.defineProperty(window, 'safeApp', { value: Object.freeze(\(json)), writable: false, configurable: false });", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     c.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "safe")
@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     a.informativeText = say("Safe si chiude e torna alla scelta iniziale. I dati di ogni modalità restano su questo Mac: tornando indietro li ritrovi.", "Safe closes and goes back to the first choice. The data of each mode stays on this Mac: you will find it again when you come back.")
     a.addButton(withTitle: say("Cambia", "Change")); a.addButton(withTitle: say("Annulla", "Cancel"))
     guard a.runModal() == .alertFirstButtonReturn else { return }
-    bridge.clearClip()
+    bridge.clearClip(); Riempimento.clear()
     let old = server; server = nil; old?.onExit = nil; old?.stop()
     Settings.mode = nil; showSetup()
   }

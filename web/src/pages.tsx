@@ -1,5 +1,6 @@
 // Salute, condivisi, impostazioni, amministrazione.
 import { ActivityCard } from "./notices.tsx";
+import { AUTOFILL, autofillState, openAutofillSettings, refreshAutofill, type AutofillState } from "./autofill.ts";
 import { APP, APP_CARD, BIO, BIO_TITLE, BIO_WITH, DEVICE, LOCAL, native } from "./app.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { idHash } from "../../core/crypto.ts";
@@ -62,6 +63,21 @@ function TouchIdRow() {
   return <div className="set"><div><b><Icon name="finger" size={18} /> {BIO_TITLE}</b><p className="muted small">{error || (on ? t(`Apre Safe ${BIO_WITH[0]}. La password resta il modo per entrare se cambiano i dati registrati.`, `Opens Safe ${BIO_WITH[1]}. Your password still works if the enrolled data changes.`) : t(`Apri Safe ${BIO_WITH[0]} invece di scrivere la password.`, `Open Safe ${BIO_WITH[1]} instead of typing your password.`))}</p></div>
     {on === null ? null : <Btn sm busy={busy} kind={on ? "danger" : undefined} onClick={() => void run(async () => { await safe.setTouchId(!on); setOn(!on); toast(on ? t(`Sblocco con ${BIO} tolto`, `Unlock with ${BIO} removed`) : t(`Sblocco con ${BIO} attivo`, `Unlock with ${BIO} on`)); })}>{on ? t("Togli", "Remove") : t("Attiva", "Turn on")}</Btn>}</div>;
 }
+/** Il riempimento automatico del sistema: Safe propone le password nei campi di accesso delle altre app e dei siti. */
+function AutofillRow() {
+  const [st, setSt] = useState<AutofillState | null>(null), { busy, error, run } = useAction();
+  // tornando dalle impostazioni del sistema si ricontrolla, e se e' stato acceso si manda subito l'elenco
+  useEffect(() => {
+    const get = () => void autofillState().then((n) => { setSt((o) => { if (n.enabled && !o?.enabled) void refreshAutofill().catch(() => {}); return n; }); }).catch(() => setSt({ supported: false, enabled: false }));
+    get(); const v = () => { if (!document.hidden) get(); }; document.addEventListener("visibilitychange", v); addEventListener("focus", v); return () => { document.removeEventListener("visibilitychange", v); removeEventListener("focus", v); };
+  }, []);
+  if (!st) return null;
+  const text = error || (!st.supported ? (st.why ?? t("Non disponibile su questo dispositivo.", "Not available on this device."))
+    : st.enabled ? t(`Safe propone le tue password nei campi di accesso delle app e dei siti, dopo ${BIO === "Face ID" ? "Face ID" : BIO === "Touch ID" ? "Touch ID" : "l'impronta"}.`, `Safe offers your passwords in the sign-in fields of apps and websites, after ${BIO === "Face ID" || BIO === "Touch ID" ? BIO : "your fingerprint"}.`)
+    : t("Fai proporre a Safe le password nelle altre app e nei siti, al posto del gestore del sistema.", "Let Safe offer passwords in other apps and websites, instead of the system's password manager."));
+  return <div className="set"><div><b><Icon name="login" size={18} /> {t("Riempimento automatico", "AutoFill")}</b><p className="muted small">{text}</p></div>
+    {st.supported && !st.enabled ? <Btn sm busy={busy} onClick={() => void run(async () => { await openAutofillSettings(); })}>{t("Attiva", "Turn on")}</Btn> : null}</div>;
+}
 /** La cartella sincronizzata dell'app: iCloud Drive, Google Drive, Dropbox o un disco di rete portano il caveau sugli altri dispositivi. */
 function FolderCard() {
   const [f, setF] = useState<{ path: string; error: string | null; at: number } | null | undefined>(undefined), { busy, error, run } = useAction();
@@ -109,6 +125,7 @@ export function Settings() {
       {LOCAL ? null : <>{me.passkeys.map((p) => <div className="set" key={p.id}><div><b><Icon name="finger" size={18} /> {p.name}</b><p className="muted small">{p.accountBox ? t("Apre Safe da sola, anche offline", "Opens Safe by itself, even offline") : t("Fa accedere, ma poi serve la password", "Signs you in, then needs the password")} · {p.usedAt ? `${t("usata", "used")} ${ago(p.usedAt)}` : `${t("aggiunta", "added")} ${ago(p.createdAt)}`}</p></div><IconBtn icon="trash" label={t("Togli la passkey", "Remove passkey")} onClick={() => void run(async () => { await safe.call("DELETE", `/passkey/${p.id}`); await safe.sync(); })} /></div>)}
       {APP ? null : row("Passkey", t("Entra con Face ID, impronta o chiave fisica. Resiste ai siti falsi.", "Sign in with Face ID, fingerprint or a hardware key. Resists fake sites."), <Btn sm icon="plus" busy={busy} onClick={() => void run(async () => { const full = await safe.addPasskey(); toast(full ? t("Passkey aggiunta: ora apre Safe", "Passkey added: it now opens Safe") : t("Passkey aggiunta. Su questo dispositivo servirà anche la password.", "Passkey added. This device will also need your password.")); })}>{t("Aggiungi", "Add")}</Btn>)}</>}
       {APP?.touchId ? <TouchIdRow /> : null}
+      {AUTOFILL ? <AutofillRow /> : null}
       {row(t("Password principale", "Master password"), me.resetAt ? t(`Reimpostata da ${me.resetBy} il ${date(me.resetAt)}`, `Reset by ${me.resetBy} on ${date(me.resetAt)}`) : t("Solo tu la conosci.", "Only you know it."), <Btn sm onClick={() => setDlg("password")}>{t("Cambia", "Change")}</Btn>)}
       {LOCAL ? null : row(t("Verifica in due passaggi", "Two-step verification"), t("Attiva. Puoi passare a un'altra app o a un altro telefono.", "On. You can move to another app or phone."), <Btn sm onClick={() => setDlg("2fa")}>{t("Cambia app", "Change app")}</Btn>)}
       {LOCAL ? null : row(t("Codici di riserva", "Backup codes"), t(`Ne restano ${me.codes} su 10.`, `${me.codes} of 10 left.`), <Btn sm onClick={() => setDlg("codes")}>{t("Creane di nuovi", "Create new ones")}</Btn>)}

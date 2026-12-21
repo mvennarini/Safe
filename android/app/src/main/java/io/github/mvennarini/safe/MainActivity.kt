@@ -60,6 +60,9 @@ class MainActivity : Activity() {
   private var pendingFolder: ((Boolean) -> Unit)? = null
   private var cartella: Cartella? = null
   private var pendingFiles: ValueCallback<Array<Uri>>? = null
+  /** Una password da salvare proposta da Android dopo un accesso (ServizioRiempimento): si consegna alla pagina appena c'e'. */
+  private var pendingOffer: String? = null
+  private var pageReady = false
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
@@ -74,6 +77,7 @@ class MainActivity : Activity() {
     }
     setContentView(root)
     WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+    pendingOffer = intent?.getStringExtra(OFFERTA)
     val m = settings.mode
     if (m != null) launch(m) else showSetup()
   }
@@ -196,7 +200,7 @@ class MainActivity : Activity() {
   private fun openWeb(base: String) {
     val origin = base
     val w = newWeb()
-    val info = JSONObject().put("mode", mode.key).put("touchId", bio.available).put("version", version()).put("platform", "android").put("device", deviceName()).put("folders", true)
+    val info = JSONObject().put("autofill", true).put("mode", mode.key).put("touchId", bio.available).put("version", version()).put("platform", "android").put("device", deviceName()).put("folders", true)
     if (bio.available) info.put("bio", "android")
     if (mode == Mode.SERVER) info.put("origin", settings.server)
     cartella?.let { info.put("folderLabel", it.label()) }
@@ -223,7 +227,9 @@ class MainActivity : Activity() {
         external(u); return true
       }
       override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { if (v === web) main.post { launch(mode) }; return true }
+      override fun onPageFinished(v: WebView, url: String) { if (v === web && Uri.parse(url).host == "127.0.0.1") { pageReady = true; deliverOffer() } }
     }
+    pageReady = false
     w.webChromeClient = object : WebChromeClient() {
       override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
         pendingFiles?.onReceiveValue(null); pendingFiles = cb
@@ -259,6 +265,25 @@ class MainActivity : Activity() {
     nm.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), android.app.Notification.Builder(this, "avvisi").setSmallIcon(R.drawable.ic_notifica).setContentTitle(title.take(120)).setContentText(text.take(300)).setStyle(android.app.Notification.BigTextStyle().bigText(text.take(300))).setContentIntent(open).setAutoCancel(true).build())
   }
 
+  override fun onNewIntent(i: Intent) {
+    super.onNewIntent(i); setIntent(i)
+    i.getStringExtra(OFFERTA)?.let { pendingOffer = it; deliverOffer() }
+  }
+  private fun deliverOffer() {
+    val o = pendingOffer ?: return; val w = web ?: return
+    if (!pageReady) return
+    pendingOffer = null
+    w.evaluateJavascript("dispatchEvent(new CustomEvent('safe-salva-password', { detail: $o }))", null)
+  }
+
+  // ---------- riempimento automatico (Riempimento, ServizioRiempimento, SceltaRiempimento) ----------
+  private fun autofillOn(): Boolean = runCatching { getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)
+  private fun autofillState(): JSONObject {
+    val o = JSONObject().put("supported", bio.available).put("enabled", bio.available && autofillOn())
+    if (!bio.available) o.put("why", getString(R.string.af_no_bio))
+    return o
+  }
+
   private fun bridge(m: JSONObject, r: JavaScriptReplyProxy) {
     val id = m.optInt("id")
     var answered = false
@@ -275,6 +300,20 @@ class MainActivity : Activity() {
       }
       "touchid-apri" -> bio.open(mode, user) { res -> res.fold({ ok(Base64.encodeToString(it, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)) }, { no(it.message ?: getString(R.string.error)) }) }
       "touchid-togli" -> { bio.forget(mode); ok(true) }
+      "riempimento" -> {
+        // si tiene solo se Safe e' il servizio scelto e c'e' un'impronta: altrimenti niente elenco sul telefono
+        val list = m.optJSONArray("list") ?: return no(getString(R.string.error))
+        val store = Riempimento(this)
+        if (!bio.available || !autofillOn()) { store.clear(); return ok(false) }
+        thread(isDaemon = true) { val e = runCatching { store.write(list) }.exceptionOrNull(); main.post { if (e == null) ok(true) else no(e.message ?: getString(R.string.error)) } }
+      }
+      "riempimento-togli" -> { Riempimento(this).clear(); ok(true) }
+      "riempimento-stato" -> ok(autofillState())
+      "riempimento-attiva" -> {
+        runCatching { startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(Uri.parse("package:$packageName"))) }
+          .onFailure { runCatching { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) } }
+        ok(true)
+      }
       "appunti" -> {
         // un segreto copiato e' segnato come sensibile (la tastiera e l'anteprima di Android non lo mostrano) e si toglie
         // dopo il tempo scelto, ma solo se nel frattempo non hai copiato altro
@@ -301,7 +340,7 @@ class MainActivity : Activity() {
         settings.folder?.let { u -> runCatching { contentResolver.releasePersistableUriPermission(Uri.parse(u), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
         settings.folder = null; ok(true); main.postDelayed({ launch(Mode.LOCALE) }, 100)
       }
-      "modalita" -> { ok(true); main.post { clearClip(); settings.mode = null; showSetup() } }
+      "modalita" -> { ok(true); main.post { clearClip(); Riempimento(this).clear(); settings.mode = null; showSetup() } }
       "caveau-elimina" -> {
         if (mode != Mode.LOCALE) return no(getString(R.string.local_vault_only))
         ok(true); main.postDelayed({ eraseLocal() }, 300)
@@ -327,6 +366,7 @@ class MainActivity : Activity() {
   private fun eraseLocal() {
     shutdown()
     bio.forget(Mode.LOCALE)
+    Riempimento(this).clear()
     settings.data(Mode.LOCALE).deleteRecursively()
     WebStorage.getInstance().deleteOrigin("http://127.0.0.1:${settings.port(Mode.LOCALE)}")
     WebStorage.getInstance().deleteAllData()
@@ -381,7 +421,7 @@ class MainActivity : Activity() {
     }
   }
 
-  companion object { const val SAVE = 1; const val FILES = 2; const val FOLDER = 3 }
+  companion object { const val SAVE = 1; const val FILES = 2; const val FOLDER = 3; const val OFFERTA = "offerta" }
 }
 
 /** Indirizzo senza https nella scelta del server: si riconosce dal tipo, non dal testo, che cambia con la lingua. */

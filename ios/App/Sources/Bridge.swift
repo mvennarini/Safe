@@ -1,4 +1,5 @@
 // Quello che la pagina puo' chiedere all'app. Risponde solo alla pagina di Safe (127.0.0.1, la porta dell'app).
+import AuthenticationServices
 import UIKit
 import UserNotifications
 import UniformTypeIdentifiers
@@ -29,6 +30,28 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
       }
     case "touchid-togli":
       Biometria.forget(mode); replyHandler(true, nil)
+    case "riempimento":
+      // si tiene solo se Safe e' scelta come fornitore di password (e c'e' Face ID o Touch ID): altrimenti niente elenco
+      guard Riempimento.ready, Biometria.available, let raw = body["list"], let d = try? JSONSerialization.data(withJSONObject: raw),
+            let list = try? JSONDecoder().decode([Credenziale].self, from: d) else { Riempimento.clear(); return replyHandler(false, nil) }
+      Riempimento.enabled { on in
+        guard on else { Riempimento.clear(); return replyHandler(false, nil) }
+        do { try Riempimento.write(list); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
+      }
+    case "riempimento-togli":
+      Riempimento.clear(); replyHandler(true, nil)
+    case "riempimento-stato":
+      let ok = Riempimento.ready && Biometria.available
+      Riempimento.enabled { on in
+        replyHandler(["supported": ok, "enabled": ok && on, "why": ok ? NSNull() : say("Per il riempimento con Safe serve \(Biometria.name).", "AutoFill with Safe needs \(Biometria.name).") as Any], nil)
+      }
+    case "riempimento-attiva":
+      // iOS 18: il sistema chiede direttamente se usare Safe; iOS 17: apre le impostazioni giuste
+      if #available(iOS 18.0, *) {
+        Task { @MainActor in _ = try? await ASSettingsHelper.requestToTurnOnCredentialProviderExtension(); replyHandler(true, nil) }
+      } else {
+        ASSettingsHelper.openCredentialProviderAppSettings { _ in DispatchQueue.main.async { replyHandler(true, nil) } }
+      }
     case "avviso":
       // un avviso sull'account: notifica di iOS (si vede se l'app e' in secondo piano); il permesso si chiede la prima volta
       let title = body["title"] as? String ?? "Safe", text = body["body"] as? String ?? ""

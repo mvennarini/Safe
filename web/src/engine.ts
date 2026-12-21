@@ -440,7 +440,8 @@ export async function logout(force = false) {
 /** Prima si tolgono le chiavi, poi si cancella: una sincronizzazione a meta', qui o in un'altra scheda, non riscrive niente. */
 async function erase() {
   left(); tabs.postMessage("esci"); await db.wipe();
-  if (APP) await native("touchid-togli").catch(() => {});
+  // anche l'elenco per il riempimento automatico del sistema (vedi autofill.ts)
+  if (APP) { await native("touchid-togli").catch(() => {}); await native("riempimento-togli").catch(() => {}); }
   // anche cio' che dice qualcosa delle voci: recenti e cartelle aperte
   for (const k of ["recenti", "cartelle-aperte", "etichette-ok"]) try { localStorage.removeItem(k); } catch { /* niente */ }
   void navigator.locks.request("safe-sync", async () => { if (!keys && !(await db.get("device"))) await db.wipe(); });

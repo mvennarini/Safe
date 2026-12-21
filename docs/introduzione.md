@@ -43,7 +43,7 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 Queste cose oggi non ci sono. Se ti servono, Safe non è ancora lo strumento giusto.
 
 - **Estensione e app non ancora nei negozi.** L'estensione per i browser si installa a mano (vedi [L'estensione per i browser](estensione.md)); le app per Mac, Windows, iPhone e Android si scaricano dalle release o si costruiscono dal codice. Nessuna app per Linux: lì c'è la web app installabile.
-- **Nessuna compilazione automatica dei moduli dalle app**: nelle app per telefono e computer si copia e incolla (gli appunti si svuotano da soli); il riempimento c'è solo con l'estensione, e sempre dopo un tuo clic.
+- **Riempimento automatico, ma mai da solo**: su Android Safe è il servizio di compilazione automatica del sistema; su iPhone, iPad e Mac il fornitore di password, nelle build firmate con i profili che lo abilitano. Sempre dopo l'impronta o il volto e la tua scelta della voce. Su Windows si copia e incolla (gli appunti si svuotano da soli), o si usa l'estensione.
 - **Nessuna revisione di sicurezza professionale esterna.** Il codice ha test automatici, ma nessuno esterno lo ha ancora esaminato. Tieni una copia delle password importanti anche altrove finché non ti fidi.
 - **Nessuna certificazione** di alcun ente.
 - Nessun gruppo di utenti, nessun SSO, nessuna API pubblica documentata per integrazioni esterne (l'API esiste ma è quella interna dell'app, descritta in [Architettura](architettura.md)).

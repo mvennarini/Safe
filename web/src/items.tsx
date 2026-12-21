@@ -18,8 +18,9 @@ let wanted: string | null = null;
 let opener: ((id: string) => void) | null = null;
 export const openItem = (id: string) => { if (opener) opener(id); else wanted = id; };
 /** Una voce nuova da aprire nell'editor appena si arriva su Password (dal generatore). */
-let draft: Partial<Item> | null = null;
-export const newWith = (p: Partial<Item>) => { draft = p; };
+let draft: Partial<Item> | null = null, drafted: (() => void) | null = null;
+/** Apre l'editor di una voce nuova gia' compilata; se l'elenco e' gia' aperto, subito. */
+export const newWith = (p: Partial<Item>) => { draft = p; drafted?.(); };
 /** Il pulsante + della home: aprendo le voci si sceglie subito che cosa salvare. */
 let pickFirst = false;
 export const newPick = () => { pickFirst = true; };
@@ -62,7 +63,7 @@ export function Items() {
   const cur = sel ? s.items.get(sel) : undefined, live = all.filter((e) => !e.data.trashedAt), head = heading(f, s);
   const here = f.k === "vault" || f.k === "folder" ? safe.writable().find((v) => v.id === f.vault) : undefined, vault = here ?? safe.writable()[0];
   useEffect(() => { if (pickFirst) { pickFirst = false; if (vault) setKind(true); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (draft && vault) { const d = draft; draft = null; setEdit({ id: null, data: { ...emptyItem("login"), ...d }, vault: vault.id }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const take = () => { if (draft && vault) { const d = draft; draft = null; setSel(null); setEdit({ id: null, data: { ...emptyItem("login"), ...d }, vault: vault.id }); } }; take(); drafted = take; return () => { drafted = null; }; }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const create = (k: Kind) => { if (!vault) return; setPicked(new Set()); morph(() => { setSel(null); setEdit({ id: null, data: { ...emptyItem(k), folder: f.k === "folder" && here ? f.path : undefined }, vault: vault.id }); }); };
   const open = (e: Entry, ev?: React.MouseEvent) => {
     if (ev && (ev.metaKey || ev.ctrlKey || ev.shiftKey)) {

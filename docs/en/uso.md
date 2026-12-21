@@ -186,6 +186,10 @@ When you copy a secret (password, 2FA code, card number and CVV, secret fields, 
 - When you lock or close the page, Safe tries to clear it right away.
 - Safe cannot delete copies made by other programs: Windows clipboard history, clipboard managers, clipboards shared between devices. Keep this in mind if you use them.
 
+## AutoFill in the apps
+
+In the Android, iPhone, iPad and Mac apps, Safe can fill passwords in other apps and websites instead of the system's password manager: **Settings > AutoFill > Turn on**. Tap the sign-in field, choose Safe, give your fingerprint or face and pick the item. On Android, after a new sign-in, Safe also offers to save the password. Details in the app guides: [Android](app-android.md#autofill), [iPhone and iPad](app-iphone.md#autofill), [Mac](app-mac.md#autofill). In the browser there is [the extension](estensione.md).
+
 ## Offline use and sync
 
 On every device Safe keeps a copy of the same encrypted blocks that the server holds. Without a network you can:

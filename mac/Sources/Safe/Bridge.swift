@@ -1,5 +1,6 @@
 // Quello che la pagina puo' chiedere all'app. Risponde solo alla pagina di Safe (127.0.0.1, la porta del server dell'app).
 import AppKit
+import AuthenticationServices
 import UserNotifications
 import WebKit
 
@@ -24,6 +25,30 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       }
     case "touchid-togli":
       TouchID.forget(mode); replyHandler(true, nil)
+    case "riempimento":
+      // si tiene solo se Safe e' il fornitore di password scelto nelle impostazioni (e c'e' Touch ID): altrimenti niente elenco
+      guard Riempimento.ready, TouchID.available, let raw = body["list"], let d = try? JSONSerialization.data(withJSONObject: raw),
+            let list = try? JSONDecoder().decode([Credenziale].self, from: d) else { Riempimento.clear(); return replyHandler(false, nil) }
+      Riempimento.enabled { on in
+        guard on else { Riempimento.clear(); return replyHandler(false, nil) }
+        do { try Riempimento.write(list); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
+      }
+    case "riempimento-togli":
+      Riempimento.clear(); replyHandler(true, nil)
+    case "riempimento-stato":
+      let ok = Riempimento.ready && TouchID.available
+      Riempimento.enabled { on in
+        replyHandler(["supported": ok, "enabled": ok && on, "why": ok ? NSNull() : say("Per il riempimento con Safe serve Touch ID.", "AutoFill with Safe needs Touch ID.") as Any], nil)
+      }
+    case "riempimento-attiva":
+      // macOS 15: il sistema chiede direttamente se usare Safe; macOS 14: apre le impostazioni giuste
+      if #available(macOS 15.0, *) {
+        Task { @MainActor in _ = try? await ASSettingsHelper.requestToTurnOnCredentialProviderExtension(); replyHandler(true, nil) }
+      } else if #available(macOS 14.0, *) {
+        ASSettingsHelper.openCredentialProviderAppSettings { _ in DispatchQueue.main.async { replyHandler(true, nil) } }
+      } else {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Passwords-Settings.extension")!); replyHandler(true, nil)
+      }
     case "avviso":
       // un avviso sull'account (nuovo accesso, tentativo fallito): notifica di macOS; il permesso si chiede la prima volta
       let title = body["title"] as? String ?? "Safe", text = body["body"] as? String ?? ""

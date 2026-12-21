@@ -12,7 +12,7 @@ A password manager you host at home. Passwords are encrypted in the browser: the
 - Several people, shared vaults with permissions, sharing a single item
 - Sign in with a main password and mandatory 2FA, or with a passkey (Face ID, fingerprint, security key)
 - Installable app (PWA) that opens, reads and edits without a network, then syncs
-- Apps for Mac, Windows, iPhone and Android that also work without a server: on the device only, with a synced folder (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) or connected to your server; with Touch ID, Face ID or fingerprint
+- Apps for Mac, Windows, iPhone and Android that also work without a server: on the device only, with a synced folder (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) or connected to your server; with Touch ID, Face ID or fingerprint; on Android, iPhone and Mac they fill passwords in other apps and sites, after your fingerprint
 - Browser extension for Chrome and other Chromium browsers, Firefox and Safari: fills sign-in forms on the right site after a click, offers to save new passwords
 - Account notices on every device: new sign-ins, failed attempts, password and 2FA changes, devices signed out
 - Generator and a check for weak and reused passwords, all on the device

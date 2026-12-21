@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo nelle build di prova: una schermata di accesso finta per provare il riempimento automatico. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <activity android:name=".ProvaAccesso" android:exported="true" android:label="Prova accesso" android:theme="@android:style/Theme.Material.Light" android:taskAffinity="io.github.mvennarini.safe.prova" />
+  </application>
+</manifest>

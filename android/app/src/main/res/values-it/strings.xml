@@ -26,4 +26,18 @@
   <string name="retry">Riprova</string>
   <string name="change_mode">Cambia modalità</string>
   <string name="notices_channel">Attività dell\'account</string>
+  <string name="af_fill">Riempi con Safe</string>
+  <string name="af_prompt">Riempire %1$s</string>
+  <string name="af_for">Accesso a %1$s</string>
+  <string name="af_search">Cerca fra tutte le voci</string>
+  <string name="af_here">Suggerite</string>
+  <string name="af_results">Risultati</string>
+  <string name="af_no_results">Nessuna voce trovata.</string>
+  <string name="af_none_here">Nessuna voce per quest\'app o questo sito. Cercala qui sopra, oppure salva la password dopo l\'accesso.</string>
+  <string name="af_empty">L\'elenco è vuoto. Apri Safe e sbloccala una volta per aggiornarlo.</string>
+  <string name="af_generate">Genera una password nuova</string>
+  <string name="af_cancel">Annulla</string>
+  <string name="af_missing">Apri Safe e sbloccala una volta: poi il riempimento è pronto.</string>
+  <string name="af_changed">Le impronte sono cambiate. Apri Safe e sbloccala per riattivare il riempimento.</string>
+  <string name="af_no_bio">Per il riempimento con Safe serve un\'impronta registrata sul telefono.</string>
 </resources>

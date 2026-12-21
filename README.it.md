@@ -12,7 +12,7 @@ Password manager da ospitare in casa propria. Le password si cifrano nel browser
 - Più persone, casseforti condivise con permessi, condivisione di una singola voce
 - Accesso con password principale e 2FA obbligatoria, oppure passkey (Face ID, impronta, chiave fisica)
 - App installabile (PWA) che si apre, legge e modifica senza rete, poi si sincronizza
-- App per Mac, Windows, iPhone e Android che funzionano anche senza server: solo sul dispositivo, con una cartella sincronizzata (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) o collegate al tuo server; con Touch ID, Face ID o l'impronta
+- App per Mac, Windows, iPhone e Android che funzionano anche senza server: solo sul dispositivo, con una cartella sincronizzata (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) o collegate al tuo server; con Touch ID, Face ID o l'impronta; su Android, iPhone e Mac riempiono le password nelle altre app e nei siti, dopo l'impronta
 - Estensione per Chrome e gli altri Chromium, Firefox e Safari: riempie i moduli di accesso sul sito giusto dopo un clic, propone di salvare le password nuove
 - Avvisi sull'account su ogni dispositivo: nuovi accessi, tentativi falliti, password e 2FA cambiati, dispositivi scollegati
 - Generatore, controllo di password deboli e ripetute, tutto sul dispositivo

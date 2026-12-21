@@ -126,6 +126,18 @@ Copying the file to another Mac is of no use.
 
 **Leaving the vault** from the settings also deletes Touch ID.
 
+## AutoFill
+
+Safe can be the system's password provider, like Apple's Passwords:
+
+- **Turning it on.** In Safe, **Settings > AutoFill > Turn on**: from macOS 15 the system asks right away whether to use Safe; before that it opens **System Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **Filling.** In a sign-in field, in the browser or in an app, choose Safe from the menu that appears under the field. After Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Touch ID.
+- **Saving.** The system does not offer other providers the save prompt: you save a new password in Safe, where the generator already is.
+
+**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites) sealed like biometric unlock: AES-256-GCM with a key born from an ECDH exchange with a Secure Enclave key that can only be used with the fingerprints enrolled today. The list lives in the container shared by the app and its "Riempimento" extension, updates on every change and is kept only while Safe is the chosen provider. Only sites and usernames go into the system's suggestion store, never passwords. Signing out of the vault or changing mode deletes everything.
+
+**Builds with AutoFill.** The extension needs a capability Apple grants only with a developer account profile (App Group and "AutoFill Credential Provider"). In builds without it the row does not appear in the settings and the rest of the app is the same. See below for how to build it.
+
 ## The app's other safeguards
 
 - **The internal server answers only the app.** It listens only on `127.0.0.1`. Every request, pages included, must carry a random 256-bit token that the app generates at every launch and puts in its cookie. The token reaches the server through standard input, not the environment, which other processes can read. Without the token the server answers `403` and nothing else.
@@ -174,10 +186,11 @@ The app is about 120 MB, almost all of it Node.js.
 
 **Distributing it to others.** An app built this way is not notarized by Apple. On other Macs, on first launch, it has to be opened with a right-click and then **Open**. To distribute it to everyone you need a "Developer ID" certificate and notarization.
 
+**AutoFill.** The `Riempimento.appex` extension goes into the app only with two Developer ID profiles (for the app `io.github.mvennarini.safe` and the extension `io.github.mvennarini.safe.riempimento`) that have the App Group `<team>.io.github.mvennarini.safe` and the "AutoFill Credential Provider" capability. Put them in `mac/profili/Safe.provisionprofile` and `mac/profili/Riempimento.provisionprofile` (outside the repository), or point to them with `SAFE_PROFILO_APP` and `SAFE_PROFILO_RIEMPIMENTO`. Without them, `build.sh` builds the app without AutoFill.
+
 ## Current limits
 
 - **One person only in the local and folder modes.** To share vaults with other people you need a Safe server.
 - **No phone without a server.** The synced folder works for Macs: the web app on the phone does not read iCloud Drive or Google Drive.
-- **No autofill** of website forms: you copy and paste, as in the web app.
-- **Mac only.** There are no apps for Windows, Linux, iPhone or Android.
+- **AutoFill only in builds with the profiles** (see above); in the others you copy and paste, or use the browser extension with a server.
 - **No external review.** Like the rest of Safe, the app has not yet had a professional external security review.

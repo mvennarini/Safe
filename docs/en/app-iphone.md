@@ -26,6 +26,18 @@ The folder is the same one used by the Mac and Windows apps: a vault can be on e
 - **Files.** Exports and the recovery sheet are saved through the share sheet.
 - **Deletion.** The local vault is erased from **Settings > App**. In server mode, **Settings > Account > Delete account** erases the account from the server, as the App Store requires.
 
+## AutoFill
+
+Safe can be the system's password provider, like Apple's Passwords:
+
+- **Turning it on.** In Safe, **Settings > AutoFill > Turn on**: from iOS 18 the system asks right away whether to use Safe; on iOS 17 it opens **Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **Filling.** In a sign-in field, tap **Passwords** above the keyboard (or the suggestion with the username) and choose Safe. After Face ID or Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Face ID or Touch ID.
+- **Saving.** The system does not offer other providers the save prompt: you save a new password in Safe, where the generator already is.
+
+**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites) sealed like biometric unlock: AES-256-GCM with a key born from an ECDH exchange with a Secure Enclave key that can only be used with the faces or fingerprints enrolled today. The list lives in the container shared by the app and its "Riempimento" extension, updates on every change and is kept only while Safe is the chosen provider. Only sites and usernames go into the system's suggestion store, never passwords. Signing out of the vault or changing mode deletes everything.
+
+**Builds with AutoFill.** The extension needs a capability Apple grants only with a developer account profile (App Group and "AutoFill Credential Provider"). In builds without it the row does not appear in the settings and the rest of the app is the same. See below for how to build it.
+
 ## How it is built
 
 - The core is `core.js`: the code in `server/`, bundled by `ios/core/` and run by JavaScriptCore. The database, the server's encryption and files are provided by Swift (iOS SQLite, CryptoKit, FileManager).
@@ -44,3 +56,5 @@ SAFE_STORE_TEAM=<team> ./ios/build.sh --ipa     # archive for the App Store
 ```
 
 The App Store build uses the identifier `io.github.mvennarini.safe.ios`, the "Apple Distribution" certificate and a profile named "Safe App Store".
+
+**AutoFill** lives in `ios/riempimento.yml`, which adds the `Riempimento` extension to the project (code in `mac/Sources/Safe/Riempimento.swift` and `mac/Estensione/`, the same as the Mac's). `build.sh` always uses it in the simulator, for the App Store when it finds the "Safe Riempimento App Store" profile, and on the phone with `SAFE_RIEMPIMENTO=1`. The team needs the group `group.io.github.mvennarini.safe` and the "AutoFill Credential Provider" capability on `io.github.mvennarini.safe.ios` and `io.github.mvennarini.safe.ios.riempimento`, with their profiles.

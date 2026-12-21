@@ -1,0 +1,60 @@
+# Safe per iPhone e iPad con il riempimento automatico delle password: l'estensione "Riempimento" (AutoFill Credential
+# Provider) e il gruppo di app condiviso con l'app. Si usa al posto di project.yml (build.sh lo sceglie da solo quando
+# trova il profilo "Safe Riempimento App Store", o con SAFE_RIEMPIMENTO=1). Servono, sul team dell'account sviluppatore:
+# l'App Group, la capacita' "AutoFill Credential Provider" sui due App ID (app ed estensione) e i loro profili.
+include: [project.yml]
+settings:
+  base:
+    SAFE_GRUPPO: group.io.github.mvennarini.safe
+targets:
+  Safe:
+    dependencies:
+      - target: Riempimento
+    info:
+      properties:
+        SafeGruppo: $(SAFE_GRUPPO)
+    entitlements:
+      path: App/Safe.entitlements
+      properties:
+        com.apple.security.application-groups: [$(SAFE_GRUPPO)]
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+  Riempimento:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ../mac/Sources/Safe/Riempimento.swift
+      - path: ../mac/Estensione
+      - path: App/Sources/Lingua.swift
+      - path: Riempimento/Lingue
+        buildPhase: resources
+    info:
+      path: Riempimento/Info.plist
+      properties:
+        CFBundleDisplayName: Safe
+        CFBundleDevelopmentRegion: en
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SafeGruppo: $(SAFE_GRUPPO)
+        NSFaceIDUsageDescription: "Safe uses Face ID to fill in your passwords."
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.authentication-services-credential-provider-ui
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Fornitore
+          NSExtensionAttributes:
+            ASCredentialProviderExtensionShowsConfigurationUI: true
+            ASCredentialProviderExtensionCapabilities: { ProvidesPasswords: true }
+    entitlements:
+      path: Riempimento/Riempimento.entitlements
+      properties:
+        com.apple.security.application-groups: [$(SAFE_GRUPPO)]
+        com.apple.developer.authentication-services.autofill-credential-provider: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.riempimento
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+      configs:
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.ios.riempimento
+          PROVISIONING_PROFILE_SPECIFIER: Safe Riempimento App Store
+          CODE_SIGN_IDENTITY: Apple Distribution
+          "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Distribution

@@ -50,7 +50,10 @@ browser (app React, PWA)                       server (Node.js)                 
 | `web/src/tools.ts` | Chiavi SSH, esportazioni di Google Authenticator, QR dalle immagini, icone |
 | `web/src/util.ts` | Tipi di voce e loro campi, TOTP, ricerca, importazione |
 | `web/src/*.tsx` | Interfaccia: accesso (`gate`), home, voci (`items`, `library`), generatore, salute, impostazioni e amministrazione (`pages`), ricerca rapida (`palette`), pagina dei link (`send`) |
-| `web/src/app.ts` | Ponte con l'app per Mac: modalità, Touch ID, appunti, scelta della cartella |
+| `web/src/app.ts` | Ponte con le app (Mac, Windows, iPhone, Android): modalità, Touch ID, appunti, scelta della cartella |
+| `web/src/autofill.ts` | Riempimento automatico nelle app: manda all'app le voci di accesso da sigillare (`riempimento`), ne legge lo stato, riceve le password da salvare proposte dal sistema |
+| `mac/Sources/Safe/Riempimento.swift`, `mac/Estensione/` | Riempimento su Mac, iPhone e iPad: elenco sigillato dal Secure Enclave nel gruppo di app, estensione "Riempimento" |
+| `android/.../Riempimento.kt`, `ServizioRiempimento.kt`, `SceltaRiempimento.kt` | Riempimento su Android: elenco sigillato dal Keystore, servizio di compilazione, scelta con l'impronta |
 | `mac/` | L'app per Mac in Swift: finestra, avvio del server interno, Touch ID, menu. Vedi [L'app per Mac](app-mac.md) |
 | `web/src/i18n.ts` | Italiano e inglese |
 | `web/sw.js` | Service worker: solo i file dell'app |

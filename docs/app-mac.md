@@ -126,6 +126,18 @@ Copiare il file su un altro Mac non serve a niente.
 
 **Uscire dal caveau** dalle impostazioni cancella anche Touch ID.
 
+## Il riempimento automatico
+
+Safe può essere il fornitore di password del sistema, come Password di Apple:
+
+- **Attivarlo.** In Safe, **Impostazioni > Riempimento automatico > Attiva**: da macOS 15 il sistema chiede subito se usare Safe; prima apre **Impostazioni di Sistema > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Riempire.** In un campo di accesso, nel browser o in un'app, scegli Safe dal menu che compare sotto il campo. Dopo Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Touch ID.
+- **Salvare.** Il sistema non offre ai fornitori di altri la proposta di salvataggio: una password nuova la salvi in Safe, dove c'è anche il generatore.
+
+**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti) chiuso come lo sblocco biometrico: AES-256-GCM con una chiave nata da uno scambio ECDH con una chiave del Secure Enclave che si usa solo con le impronte registrate oggi. L'elenco sta nel contenitore condiviso fra l'app e la sua estensione "Riempimento", si aggiorna a ogni modifica e si tiene solo se Safe è il fornitore scelto. Nel registro dei suggerimenti del sistema vanno solo siti e nomi utente, mai le password. Uscire dal caveau o cambiare modalità cancella tutto.
+
+**Le build con il riempimento.** L'estensione ha bisogno di una capacità che Apple concede solo con un profilo dell'account sviluppatore (App Group e "AutoFill Credential Provider"). Nelle build senza, la riga non compare nelle impostazioni e il resto dell'app è uguale. Vedi più sotto come si costruisce.
+
 ## Gli altri accorgimenti dell'app
 
 - **Il server interno risponde solo all'app.** Ascolta solo su `127.0.0.1`. Ogni richiesta, pagine comprese, deve portare un gettone casuale da 256 bit che l'app genera a ogni avvio e mette nel suo cookie. Il gettone passa al server sullo standard input, non nell'ambiente, che altri processi possono leggere. Senza gettone il server risponde `403` e basta.
@@ -174,10 +186,11 @@ L'app pesa circa 120 MB, quasi tutti di Node.js.
 
 **Distribuirla ad altri.** L'app costruita così non è notarizzata da Apple. Sugli altri Mac, al primo avvio, va aperta con clic destro e poi **Apri**. Per distribuirla a tutti servono un certificato "Developer ID" e la notarizzazione.
 
+**Il riempimento automatico.** L'estensione `Riempimento.appex` entra nell'app solo con due profili Developer ID (dell'app `io.github.mvennarini.safe` e dell'estensione `io.github.mvennarini.safe.riempimento`), che abbiano l'App Group `<team>.io.github.mvennarini.safe` e la capacità "AutoFill Credential Provider". Si mettono in `mac/profili/Safe.provisionprofile` e `mac/profili/Riempimento.provisionprofile` (fuori dal repository), o si indicano con `SAFE_PROFILO_APP` e `SAFE_PROFILO_RIEMPIMENTO`. Senza, `build.sh` costruisce l'app senza riempimento.
+
 ## Limiti di oggi
 
 - **Una persona sola nelle modalità locale e cartella.** Per condividere casseforti con altre persone serve un server Safe.
 - **Niente telefono senza server.** La cartella sincronizzata vale per i Mac: l'app web sul telefono non legge iCloud Drive o Google Drive.
-- **Niente riempimento automatico** dei moduli nei siti: si copia e incolla, come nella web app.
-- **Solo Mac.** Non ci sono app per Windows, Linux, iPhone o Android.
+- **Il riempimento automatico solo nelle build con i profili** (vedi sopra); nelle altre si copia e incolla, o si usa l'estensione per i browser con un server.
 - **Nessuna revisione esterna.** Come il resto di Safe, l'app non ha ancora ricevuto una revisione di sicurezza professionale esterna.

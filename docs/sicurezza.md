@@ -102,6 +102,8 @@ Le chiavi in chiaro (account, casseforti, identità) stanno solo in memoria, sol
 
 **L'estensione per i browser** tiene le stesse cose nella memoria propria dell'estensione, che le pagine dei siti non possono leggere, più l'indirizzo del server e il gettone di sessione (in chiaro: chi lo prende può sincronizzare i blocchi cifrati, non aprirli). Le password escono dal motore dell'estensione solo verso la sua finestra, o verso la pagina di un sito per le voci di quel sito e dopo un clic. Il server accetta il gettone nell'intestazione `X-Safe-Sessione` solo dalle origini delle estensioni: una pagina qualunque non può usarlo. Dettagli in [L'estensione per i browser](estensione.md#sicurezza).
 
+**Il riempimento automatico nelle app** (Android, iPhone, iPad, Mac) tiene sul dispositivo un elenco delle voci di accesso, password comprese, chiuso con una chiave del chip sicuro (Keystore o Secure Enclave) che si usa solo dopo l'impronta o il volto registrati oggi: è la stessa protezione dello sblocco biometrico, che apre già tutto il caveau. Si tiene solo se Safe è il servizio di riempimento scelto, e si cancella uscendo dal caveau o cambiando modalità. Le app che chiedono la compilazione non ricevono niente finché tu non scegli una voce. Su iPhone, iPad e Mac nel registro dei suggerimenti del sistema vanno siti e nomi utente, mai le password.
+
 ## Difese del server
 
 **Accesso e sessioni**

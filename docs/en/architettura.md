@@ -52,7 +52,10 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `web/src/tools.ts` | SSH keys, Google Authenticator exports, QR codes from images, icons |
 | `web/src/util.ts` | Item types and their fields, TOTP, search, import |
 | `web/src/*.tsx` | Interface: sign-in (`gate`), home, items (`items`, `library`), generator, health, settings and administration (`pages`), quick search (`palette`), link page (`send`) |
-| `web/src/app.ts` | Bridge to the Mac app: mode, Touch ID, clipboard, folder selection |
+| `web/src/app.ts` | Bridge to the apps (Mac, Windows, iPhone, Android): mode, Touch ID, clipboard, folder selection |
+| `web/src/autofill.ts` | AutoFill in the apps: sends the login items to the app to be sealed (`riempimento`), reads its state, receives the passwords to save offered by the system |
+| `mac/Sources/Safe/Riempimento.swift`, `mac/Estensione/` | AutoFill on Mac, iPhone and iPad: list sealed by the Secure Enclave in the app group, "Riempimento" extension |
+| `android/.../Riempimento.kt`, `ServizioRiempimento.kt`, `SceltaRiempimento.kt` | AutoFill on Android: list sealed by the Keystore, autofill service, choice with the fingerprint |
 | `mac/` | The Mac app in Swift: window, starting the internal server, Touch ID, menus. See [The Mac app](app-mac.md) |
 | `web/src/i18n.ts` | Italian and English |
 | `web/sw.js` | Service worker: app files only |

@@ -41,7 +41,7 @@ final class Host: NSObject, ObservableObject {
     if let f = folder { Settings.folder = try? f.bookmarkData() }
     launch(m)
   }
-  func changeMode() { shutdown(); Settings.mode = nil; phase = .setup }
+  func changeMode() { shutdown(); Riempimento.clear(); Settings.mode = nil; phase = .setup }
 
   func launch(_ m: Mode) {
     shutdown(); mode = m; phase = .starting
@@ -115,7 +115,7 @@ final class Host: NSObject, ObservableObject {
       phase = .ready; return
     }
     let cfg = WKWebViewConfiguration()
-    let info: [String: Any] = ["mode": mode.rawValue, "touchId": Biometria.available, "bio": Biometria.name, "device": UIDevice.current.model, "version": Host.version, "platform": "ios"].merging(mode == .server ? ["origin": Settings.server!.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))] : [:]) { $1 }
+    let info: [String: Any] = ["mode": mode.rawValue, "touchId": Biometria.available, "autofill": Riempimento.ready, "bio": Biometria.name, "device": UIDevice.current.model, "version": Host.version, "platform": "ios"].merging(mode == .server ? ["origin": Settings.server!.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))] : [:]) { $1 }
     let json = String(data: try! JSONSerialization.data(withJSONObject: info), encoding: .utf8)!
     cfg.userContentController.addUserScript(WKUserScript(source: "Object.defineProperty(window, 'safeApp', { value: Object.freeze(\(json)), writable: false, configurable: false });", injectionTime: .atDocumentStart, forMainFrameOnly: true))
     cfg.userContentController.addScriptMessageHandler(bridge, contentWorld: .page, name: "safe")
@@ -172,7 +172,7 @@ final class Host: NSObject, ObservableObject {
     let m = mode; shutdown()
     try? FileManager.default.removeItem(at: Settings.data(m))
     WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
-    Biometria.forget(m)
+    Biometria.forget(m); Riempimento.clear()
     Settings.mode = nil; Settings.folder = nil; phase = .setup
   }
 }

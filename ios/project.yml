@@ -6,7 +6,7 @@ options:
   developmentLanguage: en
 settings:
   base:
-    MARKETING_VERSION: "0.1.1"
+    MARKETING_VERSION: "0.1.2"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
   # Debug: prove sul simulatore e sul proprio iPhone (team personale, firma automatica).
@@ -25,6 +25,8 @@ targets:
     platform: iOS
     sources:
       - path: App/Sources
+      # il riempimento automatico, condiviso con l'app per Mac (si attiva solo con l'estensione: vedi riempimento.yml)
+      - path: ../mac/Sources/Safe/Riempimento.swift
       - path: App/Assets.xcassets
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources
@@ -41,6 +43,9 @@ targets:
       properties:
         CFBundleDisplayName: Safe
         CFBundleDevelopmentRegion: en
+        # dalla versione del progetto (altrimenti XcodeGen scrive 1.0 e 1, e App Store Connect rifiuta il numero ripetuto)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
         UILaunchScreen: { UIColorName: Fondo }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

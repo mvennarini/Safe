@@ -26,6 +26,18 @@ La cartella è la stessa dell'app per Mac e per Windows: un caveau può stare su
 - **I file.** Esportazioni e foglio di recupero si salvano con il foglio di condivisione.
 - **Eliminazione.** Il caveau locale si cancella da **Impostazioni > App**. In modalità server, **Impostazioni > Account > Elimina l'account** cancella l'account dal server, come chiede l'App Store.
 
+## Il riempimento automatico
+
+Safe può essere il fornitore di password del sistema, come Password di Apple:
+
+- **Attivarlo.** In Safe, **Impostazioni > Riempimento automatico > Attiva**: da iOS 18 il sistema chiede subito se usare Safe; su iOS 17 apre **Impostazioni > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Riempire.** In un campo di accesso, tocca **Password** sopra la tastiera (o il suggerimento con il nome utente) e scegli Safe. Dopo Face ID o Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Face ID o Touch ID.
+- **Salvare.** Il sistema non offre ai fornitori di altri la proposta di salvataggio: una password nuova la salvi in Safe, dove c'è anche il generatore.
+
+**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti) chiuso come lo sblocco biometrico: AES-256-GCM con una chiave nata da uno scambio ECDH con una chiave del Secure Enclave che si usa solo con i volti o le impronte registrati oggi. L'elenco sta nel contenitore condiviso fra l'app e la sua estensione "Riempimento", si aggiorna a ogni modifica e si tiene solo se Safe è il fornitore scelto. Nel registro dei suggerimenti del sistema vanno solo siti e nomi utente, mai le password. Uscire dal caveau o cambiare modalità cancella tutto.
+
+**Le build con il riempimento.** L'estensione ha bisogno di una capacità che Apple concede solo con un profilo dell'account sviluppatore (App Group e "AutoFill Credential Provider"). Nelle build senza, la riga non compare nelle impostazioni e il resto dell'app è uguale. Vedi più sotto come si costruisce.
+
 ## Come è fatta
 
 - Il nucleo è `core.js`: il codice di `server/` impacchettato da `ios/core/` e eseguito da JavaScriptCore. Database, crittografia del server e file li fornisce Swift (SQLite di iOS, CryptoKit, FileManager).
@@ -44,3 +56,5 @@ SAFE_STORE_TEAM=<team> ./ios/build.sh --ipa     # archivio per l'App Store
 ```
 
 La build per l'App Store usa l'identificativo `io.github.mvennarini.safe.ios`, il certificato "Apple Distribution" e un profilo chiamato "Safe App Store".
+
+**Il riempimento automatico** sta in `ios/riempimento.yml`, che aggiunge al progetto l'estensione `Riempimento` (codice in `mac/Sources/Safe/Riempimento.swift` e `mac/Estensione/`, lo stesso del Mac). `build.sh` la usa sempre nel simulatore, per l'App Store quando trova il profilo "Safe Riempimento App Store" e sul telefono con `SAFE_RIEMPIMENTO=1`. Sul team servono il gruppo `group.io.github.mvennarini.safe` e la capacità "AutoFill Credential Provider" su `io.github.mvennarini.safe.ios` e `io.github.mvennarini.safe.ios.riempimento`, con i loro profili.

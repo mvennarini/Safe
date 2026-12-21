@@ -26,4 +26,18 @@
   <string name="retry">Try again</string>
   <string name="change_mode">Change mode</string>
   <string name="notices_channel">Account activity</string>
+  <string name="af_fill">Fill with Safe</string>
+  <string name="af_prompt">Fill in %1$s</string>
+  <string name="af_for">Sign in to %1$s</string>
+  <string name="af_search">Search all items</string>
+  <string name="af_here">Suggested</string>
+  <string name="af_results">Results</string>
+  <string name="af_no_results">No items found.</string>
+  <string name="af_none_here">No items for this app or site. Search above, or save the password after signing in.</string>
+  <string name="af_empty">The list is empty. Open Safe and unlock it once to update it.</string>
+  <string name="af_generate">Generate a new password</string>
+  <string name="af_cancel">Cancel</string>
+  <string name="af_missing">Open Safe and unlock it once: then AutoFill is ready.</string>
+  <string name="af_changed">Your fingerprints have changed. Open Safe and unlock it to turn AutoFill back on.</string>
+  <string name="af_no_bio">AutoFill with Safe needs a fingerprint enrolled on this phone.</string>
 </resources>

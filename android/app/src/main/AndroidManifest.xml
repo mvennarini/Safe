@@ -26,5 +26,21 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!-- il riempimento automatico: si sceglie in Impostazioni, Password e account (o dalle impostazioni di Safe) -->
+    <service
+      android:name=".ServizioRiempimento"
+      android:label="Safe"
+      android:exported="true"
+      android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+      <intent-filter><action android:name="android.service.autofill.AutofillService" /></intent-filter>
+      <meta-data android:name="android.autofill" android:resource="@xml/riempimento" />
+    </service>
+    <activity
+      android:name=".SceltaRiempimento"
+      android:exported="false"
+      android:theme="@style/Safe"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:windowSoftInputMode="adjustResize" />
   </application>
 </manifest>
