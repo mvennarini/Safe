@@ -10,7 +10,16 @@ import { copy, guesses, level, levelName } from "./util.ts";
 import type { Entry, Vault } from "./types.ts";
 
 export const useSafe = () => useSyncExternalStore(engine.subscribe, engine.getState);
-export const COLORS = ["#c9cdd1", "#7fa7e0", "#d98a6a", "#e0c27f", "#8fc79a", "#e08fa8", "#a7b8e8", "#c7a98a"];
+// i primi otto restano in quest'ordine: cartelle e casseforti salvano l'indice. Dal 21/12/2026 (Michele) molti di piu',
+// in file da tono a tono, e in piu' un colore scritto a mano come codice HEX, salvato come stringa "#rrggbb".
+export const COLORS = ["#c9cdd1", "#7fa7e0", "#d98a6a", "#e0c27f", "#8fc79a", "#e08fa8", "#a7b8e8", "#c7a98a",
+  "#e06c6c", "#e8a05c", "#f0d264", "#b5d36a", "#5fbf8a", "#4fc1b8", "#5ab3e0", "#6f8fe8", "#9a7fe0", "#c97fd8", "#e07fc0", "#ee8f8f",
+  "#a84848", "#b8743a", "#b89a3e", "#6e9a48", "#3e8a6a", "#2f8a86", "#3a7fb0", "#4a5fb8", "#6e52b0", "#9a4fa8", "#b04f86", "#8a8f96"];
+const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+/** Il colore da disegnare: un indice della tavolozza o un codice HEX. */
+export const paint = (c?: number | string): string | undefined => c === undefined || c === null ? undefined : typeof c === "string" ? (HEX.test(c) ? c : undefined) : COLORS[c];
+/** "#abc", "abc", "AABBCC" diventano "#aabbcc"; altrimenti null. */
+export const toHex = (v: string): string | null => { const m = HEX.exec(v.trim()); if (!m) return null; const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1]; return `#${h.toLowerCase()}`; };
 export const css = (v: Record<string, string | number>) => v as CSSProperties;
 
 const I = {
@@ -183,7 +192,7 @@ export function useAction() {
   const run = async (f: () => Promise<unknown>): Promise<boolean> => { setBusy(true); setError(""); try { await f(); return true; } catch (e) { if (alive.current) setError(engine.message(e)); return false; } finally { if (alive.current) setBusy(false); } };
   return { busy, error, setError, run };
 }
-const tint = (s: string) => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+const tint = (s: string) => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 8];
 /** Solo immagini raster in data URL: niente svg, niente indirizzi esterni (la CSP li bloccherebbe comunque). */
 export const iconImage = (v?: string) => (v && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 40000 ? v : null);
 export const iconName = (v?: string): IconName | null => (v?.startsWith("i:") && v.slice(2) in I ? (v.slice(2) as IconName) : null);

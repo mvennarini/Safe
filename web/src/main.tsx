@@ -57,7 +57,7 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
         {s.update ? <button type="button" className="rail__update" onClick={() => { void navigator.serviceWorker.getRegistration().then((r) => r?.waiting?.postMessage("aggiorna")); }}><Icon name="refresh" size={16} /><span>{t("Nuova versione: aggiorna", "New version: update")}</span></button> : null}
         <div className="rail__me"><Link /><span className="rail__email">{s.me!.name}</span><IconBtn icon="lock" label={t("Blocca", "Lock")} className="rail__out" onClick={safe.lock} /></div></aside>
       <main className={`work${page === "items" ? " work--fixed" : page === "home" ? " work--home" : ""}`} ref={work}>
-        <TopSearch />
+        <TopSearch go={go} page={page} />
         {s.link === "login" ? <div className="notice notice--info"><Icon name="warn" size={18} /><div>{t("La sessione è finita: puoi leggere e modificare, ma per sincronizzare devi accedere di nuovo.", "Your session has ended: you can read and edit, but you need to sign in again to sync.")}</div><Btn sm onClick={safe.signInAgain}>{t("Accedi", "Sign in")}</Btn></div> : null}
         {s.alerts.map((a) => <Notice key={a}>{a}</Notice>)}
         {s.offers.map((o) => <OfferCard key={o.id} o={o} />)}

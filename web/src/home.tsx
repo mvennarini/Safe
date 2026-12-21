@@ -8,7 +8,7 @@ import { anchorOf, Peek, type Anchor } from "./peek.tsx";
 import { t } from "./i18n.ts";
 import { openItem } from "./items.tsx";
 import { dueSoon, lookOf, recent, setFilter, type Filter } from "./library.tsx";
-import { COLORS, CopyBtn, css, Icon, Tile, Title, useSafe } from "./ui.tsx";
+import { paint, CopyBtn, css, Icon, Tile, Title, useSafe } from "./ui.tsx";
 import { guesses, host, level } from "./util.ts";
 import type { Entry } from "./types.ts";
 
@@ -33,7 +33,7 @@ export function Home({ go }: { go: Go }) {
     for (const e of live) by.set(key(e), [...(by.get(key(e)) ?? []), e]);
     const groups = [...by.entries()].sort((a, b) => b[1].length - a[1].length).map(([k, list], i) => {
       const [vault, top] = k.split("\u0000"), v = s.vaults.find((x) => x.id === vault), st = top ? lookOf(vault, top) : {};
-      const color = st.color !== undefined ? COLORS[st.color] : top ? PALETTE[i % PALETTE.length] : "#c9cdd1";
+      const color = paint(st.color) ?? top ? PALETTE[i % PALETTE.length] : "#c9cdd1";
       return { k, vault, top, name: top || (s.vaults.length > 1 ? v?.name ?? "" : t("Senza cartella", "No folder")), color, list };
     });
     const points: CavPoint[] = groups.flatMap((g, gi) => g.list.map((e) => ({ id: e.id, group: gi, color: hex(g.color), state: 0 as const })));

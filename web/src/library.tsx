@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { createPortal } from "react-dom";
 import * as safe from "./engine.ts";
 import { t } from "./i18n.ts";
-import { Btn, COLORS, css, Dialog, Field, Glyph, Icon, IconBtn, Notice, toast, useAction, useSafe, VaultDot, type IconName } from "./ui.tsx";
+import { Btn, COLORS, css, paint, toHex, Dialog, Field, Glyph, Icon, IconBtn, Notice, toast, useAction, useSafe, VaultDot, type IconName } from "./ui.tsx";
 import { cleanPath, expiryOf, KIND_ORDER, rotateDue, TYPES } from "./util.ts";
 import type { Entry, Item, Kind, Vault } from "./types.ts";
 
@@ -50,15 +50,15 @@ const leaf = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const parent = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 const styleOf = (vault: string, path: string) => safe.getState().profile?.folderStyle?.[vault]?.[path] ?? {};
 
-async function saveFolders(vault: string, f: (list: string[], style: Record<string, { color?: number; icon?: string }>) => void) {
+async function saveFolders(vault: string, f: (list: string[], style: Record<string, { color?: number | string; icon?: string }>) => void) {
   const p = safe.getState().profile!, list = [...(p.folders?.[vault] ?? [])], style = { ...(p.folderStyle?.[vault] ?? {}) };
   f(list, style);
   await safe.saveProfile({ folders: { ...p.folders, [vault]: [...new Set(list)] }, folderStyle: { ...p.folderStyle, [vault]: style } });
 }
-export async function createFolder(vault: string, path: string, look: { color?: number; icon?: string } = {}) {
+export async function createFolder(vault: string, path: string, look: { color?: number | string; icon?: string } = {}) {
   await saveFolders(vault, (l, st) => { l.push(path); if (look.color !== undefined || look.icon) st[path] = look; });
 }
-export async function renameFolder(vault: string, from: string, to: string, look?: { color?: number; icon?: string }) {
+export async function renameFolder(vault: string, from: string, to: string, look?: { color?: number | string; icon?: string }) {
   const s = safe.getState(), move = (p: string) => (p === from ? to : `${to}${p.slice(from.length)}`);
   if (from !== to) await safe.saveMany([...s.items.values()].filter((e) => e.vault === vault && inPath(e.data.folder, from)).map((e) => ({ e, data: { ...e.data, folder: move(e.data.folder!) } })));
   await saveFolders(vault, (l, st) => {
@@ -94,13 +94,40 @@ export const CHOICES: IconName[] = ["folder", "work", "home", "globe", "mail", "
 const DRAG = "application/x-safe-voci";
 export const dragStart = (ids: string[]) => (ev: React.DragEvent) => { ev.dataTransfer.setData(DRAG, ids.join(",")); ev.dataTransfer.effectAllowed = "move"; const g = document.createElement("div"); g.className = "dragghost"; g.textContent = ids.length > 1 ? t(`${ids.length} voci`, `${ids.length} items`) : (safe.getState().items.get(ids[0])?.data.title ?? ""); document.body.append(g); ev.dataTransfer.setDragImage(g, 16, 16); setTimeout(() => g.remove()); };
 export const dragEnd = () => {};
-function useDrop(onDrop: (ids: string[]) => void | Promise<void>, ok: () => boolean = () => true) {
+// le cartelle si trascinano nella barra (21/12/2026, Michele): dentro un'altra cartella o in cima a una cassaforte
+const FOLDER = "application/x-safe-cartella";
+type Src = { vault: string; path: string };
+let dragging: Src | null = null;
+const folderStart = (src: Src) => (ev: React.DragEvent) => { dragging = src; ev.dataTransfer.setData(FOLDER, JSON.stringify(src)); ev.dataTransfer.effectAllowed = "move"; const g = document.createElement("div"); g.className = "dragghost"; g.textContent = leaf(src.path); document.body.append(g); ev.dataTransfer.setDragImage(g, -12, -8); setTimeout(() => g.remove()); };
+const folderEnd = () => { dragging = null; };
+/** Una cartella puo' andare in `vault`/`into` se non e' gia' li' e non finisce dentro se stessa. */
+const canPlace = (src: Src | null, vault: string, into: string) => !!src && !(src.vault === vault && (parent(src.path) === into || inPath(into, src.path)));
+function useDrop(onDrop: (ids: string[]) => void | Promise<void>, ok: () => boolean = () => true, place?: { vault: string; into: string }) {
   const [over, setOver] = useState(false);
+  const folderOk = (ev: React.DragEvent) => !!place && ev.dataTransfer.types.includes(FOLDER) && ok() && canPlace(dragging, place.vault, place.into);
   return { over, props: {
-    onDragOver: (ev: React.DragEvent) => { if (!ev.dataTransfer.types.includes(DRAG) || !ok()) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; if (!over) setOver(true); },
+    onDragOver: (ev: React.DragEvent) => { if (!(ev.dataTransfer.types.includes(DRAG) && ok()) && !folderOk(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; if (!over) setOver(true); },
     onDragLeave: () => setOver(false),
-    onDrop: (ev: React.DragEvent) => { ev.preventDefault(); setOver(false); const ids = ev.dataTransfer.getData(DRAG).split(",").filter(Boolean); if (ids.length) void Promise.resolve(onDrop(ids)).catch((e) => toast(safe.message(e), "err")); },
+    onDrop: (ev: React.DragEvent) => {
+      ev.preventDefault(); setOver(false);
+      const f = ev.dataTransfer.getData(FOLDER);
+      if (f && place) { let src: Src; try { src = JSON.parse(f); } catch { return; } if (canPlace(src, place.vault, place.into)) void placeFolder(src, place.vault, place.into).catch((e) => toast(safe.message(e), "err")); return; }
+      const ids = ev.dataTransfer.getData(DRAG).split(",").filter(Boolean); if (ids.length) void Promise.resolve(onDrop(ids)).catch((e) => toast(safe.message(e), "err"));
+    },
   } };
+}
+/** Sposta una cartella, con le sottocartelle, i colori e le voci. In un'altra cassaforte le voci si cifrano con l'altra chiave. */
+export async function placeFolder(src: Src, vault: string, into: string) {
+  const s = safe.getState(), name = leaf(src.path), to = cleanPath(into ? `${into}/${name}` : name);
+  if (folders(vault, s.items.values(), s.profile?.folders?.[vault]).includes(to)) throw new Error(t(`In quel punto c'è già una cartella "${name}".`, `There is already a folder "${name}" there.`));
+  if (src.vault === vault) { await renameFolder(vault, src.path, to); toast(t(`"${name}" spostata`, `"${name}" moved`)); return; }
+  const move = (p: string) => (p === src.path ? to : `${to}${p.slice(src.path.length)}`);
+  const subs = folders(src.vault, s.items.values(), s.profile?.folders?.[src.vault]).filter((p) => inPath(p, src.path)), style = s.profile?.folderStyle?.[src.vault] ?? {};
+  for (const e of [...s.items.values()].filter((x) => x.vault === src.vault && !x.data.trashedAt && inPath(x.data.folder, src.path))) await moveTo([e.id], vault, move(e.data.folder!));
+  await saveFolders(vault, (l, st) => { for (const p of subs) { l.push(move(p)); if (style[p]) st[move(p)] = style[p]; } });
+  await saveFolders(src.vault, (l, st) => { const keep = l.filter((x) => !inPath(x, src.path)); l.length = 0; l.push(...keep); for (const k of Object.keys(st)) if (inPath(k, src.path)) delete st[k]; });
+  setFilter({ k: "folder", vault, path: to });
+  toast(t(`"${name}" spostata in un'altra cassaforte`, `"${name}" moved to another vault`));
 }
 
 // ---------- barra ----------
@@ -138,8 +165,10 @@ function Section({ k, title, open, toggle, children }: { k: string; title: strin
   const shut = open.has(`-${k}`);
   return <div className={`lib__sec${shut ? " is-shut" : ""}`}><button type="button" className="lib__head" aria-expanded={!shut} onClick={() => toggle(`-${k}`)}>{title}<Icon name="chev" size={14} /></button><div className="lib__body"><div>{children}</div></div></div>;
 }
-function Node({ icon, glyph, label, n, on, go, depth = 0, color, caret, more, drop, hot }: { icon?: IconName; glyph?: ReactNode; label: string; n?: number; on: boolean; go: () => void; depth?: number; color?: string; caret?: { open: boolean; toggle: () => void } | null; more?: ReactNode; drop?: ReturnType<typeof useDrop>; hot?: boolean }) {
-  return <div className={`lib__node${on ? " is-on" : ""}${drop?.over ? " is-over" : ""}`} style={css({ "--d": depth, ...(color ? { "--c": color } : {}) })} {...drop?.props}>
+function Node({ icon, glyph, label, n, on, go, depth = 0, color, caret, more, drop, hot, drag, menu }: { icon?: IconName; glyph?: ReactNode; label: string; n?: number; on: boolean; go: () => void; depth?: number; color?: string; caret?: { open: boolean; toggle: () => void } | null; more?: ReactNode; drop?: ReturnType<typeof useDrop>; hot?: boolean; drag?: Src; menu?: (at: { x: number; y: number }) => void }) {
+  return <div className={`lib__node${on ? " is-on" : ""}${drop?.over ? " is-over" : ""}`} style={css({ "--d": depth, ...(color ? { "--c": color } : {}) })} {...drop?.props}
+    draggable={drag ? true : undefined} onDragStart={drag ? folderStart(drag) : undefined} onDragEnd={drag ? folderEnd : undefined}
+    onContextMenu={menu ? (ev) => { ev.preventDefault(); menu({ x: ev.clientX, y: ev.clientY }); } : undefined}>
     {caret !== undefined ? <button type="button" className={`lib__caret${caret?.open ? " is-open" : ""}`} aria-label={caret?.open ? t("Chiudi", "Collapse") : t("Apri", "Expand")} tabIndex={caret ? 0 : -1} style={caret ? undefined : { visibility: "hidden" }} onClick={caret?.toggle}><Icon name="chev" size={13} /></button> : null}
     <button type="button" className="lib__go" title={label} aria-current={on || undefined} onClick={go}><span className={`lib__ico${color ? " is-tinted" : ""}`}>{glyph ?? <Icon name={icon!} size={17} />}</span><span className="lib__l">{label}</span>{n ? <span className={`lib__n${hot ? " is-hot" : ""}`}>{n}</span> : null}</button>{more}
   </div>;
@@ -154,47 +183,77 @@ function TrashNode({ on, n, go }: { on: boolean; n: number; go: () => void }) {
 }
 function VaultTree({ v, live, f, open, toggle, go, add, edit, del }: { v: Vault; live: Entry[]; f: Filter; open: Set<string>; toggle: (k: string) => void; go: (f: Filter) => void; add: (parent: string) => void; edit: (p: string) => void; del: (p: string) => void }) {
   const s = useSafe(), list = useMemo(() => folders(v.id, live, s.profile?.folders?.[v.id]), [v.id, live, s.profile]), rw = v.role !== "reader", key = `v:${v.id}`, isOpen = !open.has(`-${key}`);
-  const drop = useDrop(async (ids) => { await moveTo(ids, v.id, ""); }, () => rw);
+  const drop = useDrop(async (ids) => { await moveTo(ids, v.id, ""); }, () => rw, { vault: v.id, into: "" }), [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
   const kids = (p: string) => list.filter((x) => parent(x) === p);
   const count = (p: string) => live.filter((e) => e.vault === v.id && inPath(e.data.folder, p)).length;
   const tree = (p: string, depth: number): ReactNode => kids(p).map((x) => <FolderNode key={x} v={v} path={x} depth={depth} n={count(x)} on={f.k === "folder" && f.vault === v.id && f.path === x} hasKids={kids(x).length > 0} open={open.has(`${key}/${x}`)} toggle={() => toggle(`${key}/${x}`)} go={() => go({ k: "folder", vault: v.id, path: x })} rw={rw} add={() => add(x)} edit={() => edit(x)} del={() => del(x)}>{open.has(`${key}/${x}`) ? tree(x, depth + 1) : null}</FolderNode>);
   return <>
     <Node glyph={<VaultDot v={v} />} label={v.name} n={live.filter((e) => e.vault === v.id).length} on={f.k === "vault" && f.vault === v.id} go={() => go({ k: "vault", vault: v.id })} caret={list.length ? { open: isOpen, toggle: () => toggle(`-${key}`) } : null} drop={drop}
-      more={rw ? <IconBtn icon="folderplus" className="lib__more" label={t("Nuova cartella", "New folder")} onClick={() => add("")} /> : null} />
+      more={rw ? <IconBtn icon="folderplus" className="lib__more" label={t("Nuova cartella", "New folder")} onClick={() => add("")} /> : null}
+      menu={setCtx} />
+    {ctx ? <Menu at={ctx} close={() => setCtx(null)} items={[{ icon: "vault", l: t("Apri", "Open"), f: () => go({ k: "vault", vault: v.id }) }, ...(rw ? [{ icon: "folderplus" as const, l: t("Nuova cartella", "New folder"), f: () => add("") }] : [])]} /> : null}
     {isOpen ? tree("", 1) : null}
   </>;
 }
 function FolderNode({ v, path, depth, n, on, hasKids, open, toggle, go, rw, add, edit, del, children }: { v: Vault; path: string; depth: number; n: number; on: boolean; hasKids: boolean; open: boolean; toggle: () => void; go: () => void; rw: boolean; add: () => void; edit: () => void; del: () => void; children: ReactNode }) {
-  const st = styleOf(v.id, path), drop = useDrop(async (ids) => { await moveTo(ids, v.id, path); }, () => rw), [menu, setMenu] = useState(false);
+  const st = styleOf(v.id, path), drop = useDrop(async (ids) => { await moveTo(ids, v.id, path); }, () => rw, { vault: v.id, into: path }), [menu, setMenu] = useState(false), [ctx, setCtx] = useState<{ x: number; y: number } | null>(null);
+  const acts = [{ icon: "folderplus" as const, l: t("Nuova sottocartella", "New subfolder"), f: add }, { icon: "edit" as const, l: t("Nome, colore e icona", "Name, colour and icon"), f: edit }, ...(depth > 1 ? [{ icon: "up" as const, l: t("Porta al primo livello", "Move to top level"), f: () => void placeFolder({ vault: v.id, path }, v.id, "").catch((e) => toast(safe.message(e), "err")) }] : []), { icon: "trash" as const, l: t("Elimina cartella", "Delete folder"), f: del, bad: true }];
   return <>
-    <Node glyph={<Glyph icon={st.icon} size={17} fallback={<Icon name="folder" size={17} />} />} color={st.color !== undefined ? COLORS[st.color] : undefined} label={leaf(path)} n={n} on={on} go={go} depth={depth} caret={hasKids ? { open, toggle } : null} drop={drop}
-      more={rw ? <span className="lib__menu"><IconBtn icon="more" className="lib__more" label={t("Azioni sulla cartella", "Folder actions")} aria-expanded={menu} onClick={() => setMenu(!menu)} />{menu ? <Menu close={() => setMenu(false)} items={[{ icon: "folderplus", l: t("Nuova sottocartella", "New subfolder"), f: add }, { icon: "edit", l: t("Nome, colore e icona", "Name, colour and icon"), f: edit }, { icon: "trash", l: t("Elimina cartella", "Delete folder"), f: del, bad: true }]} /> : null}</span> : null} />
+    <Node glyph={<Glyph icon={st.icon} size={17} fallback={<Icon name="folder" size={17} />} />} color={paint(st.color) ?? undefined} label={leaf(path)} n={n} on={on} go={go} depth={depth} caret={hasKids ? { open, toggle } : null} drop={drop}
+      drag={rw ? { vault: v.id, path } : undefined} menu={rw ? setCtx : undefined}
+      more={rw ? <span className="lib__menu"><IconBtn icon="more" className="lib__more" label={t("Azioni sulla cartella", "Folder actions")} aria-expanded={menu} onClick={() => setMenu(!menu)} />{menu ? <Menu close={() => setMenu(false)} items={acts} /> : null}</span> : null} />
+    {ctx ? <Menu at={ctx} close={() => setCtx(null)} items={[{ icon: "folder", l: t("Apri", "Open"), f: go }, ...acts]} /> : null}
     {children}
   </>;
 }
 /** Menu a comparsa: vive sopra tutto (portale nel body), allineato al pulsante che lo apre; se sotto non c'e' posto si apre in su. */
-export function Menu({ items, close }: { items: { icon: IconName; l: string; f: () => void; bad?: boolean }[]; close: () => void }) {
+export function Menu({ items, close, at: point }: { items: { icon: IconName; l: string; f: () => void; bad?: boolean }[]; close: () => void; at?: { x: number; y: number } }) {
   const ref = useRef<HTMLDivElement>(null), mark = useRef<HTMLSpanElement>(null), [at, setAt] = useState<{ top: number; left: number; up: boolean } | null>(null);
-  useLayoutEffect(() => { const k = mark.current, a = (k?.previousElementSibling ?? k?.parentElement)?.getBoundingClientRect(), m = ref.current; if (!a || !m) return; const h = m.offsetHeight, w = m.offsetWidth, up = a.bottom + h + 12 > innerHeight && a.top > h + 12, x = a.left + a.width / 2 < innerWidth / 2 ? a.left : a.right - w; setAt({ top: up ? a.top - h - 6 : a.bottom + 6, left: Math.max(8, Math.min(innerWidth - w - 8, x)), up }); }, []);
+  useLayoutEffect(() => { if (point && ref.current) { const h = ref.current.offsetHeight, w = ref.current.offsetWidth, up = point.y + h + 8 > innerHeight; setAt({ top: Math.max(8, up ? point.y - h : point.y), left: Math.max(8, Math.min(innerWidth - w - 8, point.x)), up }); return; } const k = mark.current, a = (k?.previousElementSibling ?? k?.parentElement)?.getBoundingClientRect(), m = ref.current; if (!a || !m) return; const h = m.offsetHeight, w = m.offsetWidth, up = a.bottom + h + 12 > innerHeight && a.top > h + 12, x = a.left + a.width / 2 < innerWidth / 2 ? a.left : a.right - w; setAt({ top: up ? a.top - h - 6 : a.bottom + 6, left: Math.max(8, Math.min(innerWidth - w - 8, x)), up }); }, []);
   useEffect(() => { const out = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) close(); }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); close(); } }; const h = setTimeout(() => addEventListener("pointerdown", out)); addEventListener("keydown", esc, true); addEventListener("resize", close); ref.current?.querySelector("button")?.focus(); return () => { clearTimeout(h); removeEventListener("pointerdown", out); removeEventListener("keydown", esc, true); removeEventListener("resize", close); }; }, [close]);
   return <><span ref={mark} hidden />{createPortal(<div className={`menu${at?.up ? " is-up" : ""}`} role="menu" ref={ref} style={at ? { top: at.top, left: at.left } : { visibility: "hidden", top: 0, left: 0 }}>{items.map((i) => <button key={i.l} type="button" role="menuitem" className={i.bad ? "is-bad" : ""} onClick={() => { close(); i.f(); }}><Icon name={i.icon} size={17} />{i.l}</button>)}</div>, document.body)}</>;
 }
 
 // ---------- finestre ----------
-export function LookPick({ color, icon, set }: { color?: number; icon?: string; set: (p: { color?: number; icon?: string }) => void }) {
+/** Un colore qualsiasi, scritto come codice HEX: si applica appena il codice e' valido. */
+function HexField({ color, set }: { color?: number | string; set: (c: string) => void }) {
+  const [v, setV] = useState(typeof color === "string" ? color : ""), ok = toHex(v), shown = ok ?? (typeof color === "string" ? color : undefined);
+  return <label className={`hexfield${typeof color === "string" ? " is-on" : ""}`}>
+    <i style={css({ "--c": shown ?? "transparent" })} aria-hidden="true" />
+    <span>{t("Codice HEX", "HEX code")}</span>
+    <input value={v} placeholder="#3a7fb0" maxLength={7} spellCheck={false} autoComplete="off" aria-invalid={v !== "" && !ok} onChange={(e) => { setV(e.target.value); const h = toHex(e.target.value); if (h) set(h); }} />
+  </label>;
+}
+export function LookPick({ color, icon, set }: { color?: number | string; icon?: string; set: (p: { color?: number | string; icon?: string }) => void }) {
   return <>
-    <div className="field"><span className="field__l">{t("Colore", "Colour")}</span><div className="swatches" role="radiogroup" aria-label={t("Colore", "Colour")}><button type="button" role="radio" aria-checked={color === undefined} aria-label={t("Nessuno", "None")} className="swatch--none" style={css({ "--c": "var(--surface-3)" })} onClick={() => set({ color: undefined, icon })} />{COLORS.map((c, i) => <button key={c} type="button" role="radio" aria-checked={color === i} aria-label={`${t("Colore", "Colour")} ${i + 1}`} style={css({ "--c": c })} onClick={() => set({ color: i, icon })} />)}</div></div>
-    <div className="field"><span className="field__l">{t("Icona", "Icon")}</span><div className="icons" role="radiogroup" aria-label={t("Icona", "Icon")}>{CHOICES.map((n) => <button key={n} type="button" role="radio" aria-checked={icon === `i:${n}` || (!icon && n === "folder")} aria-label={n} style={css({ "--c": color !== undefined ? COLORS[color] : "var(--ink-2)" })} onClick={() => set({ color, icon: n === "folder" ? undefined : `i:${n}` })}><Icon name={n} size={18} /></button>)}</div></div>
+    <div className="field"><span className="field__l">{t("Colore", "Colour")}</span><div className="swatches" role="radiogroup" aria-label={t("Colore", "Colour")}><button type="button" role="radio" aria-checked={color === undefined} aria-label={t("Nessuno", "None")} className="swatch--none" style={css({ "--c": "var(--surface-3)" })} onClick={() => set({ color: undefined, icon })} />{COLORS.map((c, i) => <button key={c} type="button" role="radio" aria-checked={color === i} aria-label={c} style={css({ "--c": c })} onClick={() => set({ color: i, icon })} />)}</div>
+      <HexField color={color} set={(c) => set({ color: c, icon })} /></div>
+    <div className="field"><span className="field__l">{t("Icona", "Icon")}</span><div className="icons" role="radiogroup" aria-label={t("Icona", "Icon")}>{CHOICES.map((n) => <button key={n} type="button" role="radio" aria-checked={icon === `i:${n}` || (!icon && n === "folder")} aria-label={n} style={css({ "--c": paint(color) ?? "var(--ink-2)" })} onClick={() => set({ color, icon: n === "folder" ? undefined : `i:${n}` })}><Icon name={n} size={18} /></button>)}</div></div>
   </>;
 }
-function FolderDialog({ vault, path, parent: up, close }: { vault: string; path: string | null; parent: string; close: () => void }) {
-  const st = path ? styleOf(vault, path) : {}, [name, setName] = useState(path ? leaf(path) : ""), [look, setLook] = useState<{ color?: number; icon?: string }>(st), { busy, error, setError, run } = useAction();
+/** Nuova cartella da qualunque punto (il + della home): si sceglie anche dove, cassaforte e cartella che la contiene. */
+export function NewFolder({ close }: { close: () => void }) {
+  const s = useSafe(), vaults = safe.writable(), [vault, setVault] = useState(vaults[0]?.id ?? ""), [up, setUp] = useState("");
+  const list = useMemo(() => (vault ? folders(vault, s.items.values(), s.profile?.folders?.[vault]) : []), [vault, s.items, s.profile]);
+  const where = <>
+    {vaults.length > 1 ? <div className="chips">{vaults.map((v) => <button type="button" key={v.id} className="chip" aria-pressed={vault === v.id} style={css({ "--c": COLORS[v.color] ?? COLORS[0] })} onClick={() => { setVault(v.id); setUp(""); }}><VaultDot v={v} />{v.name}</button>)}</div> : null}
+    {list.length ? <div className="field"><span className="field__l">{t("Dove", "Where")}</span><div className="fpick" role="radiogroup" aria-label={t("Dove", "Where")}>
+      <button type="button" role="radio" aria-checked={up === ""} onClick={() => setUp("")}><Icon name="vault" size={17} />{t("Al primo livello", "At the top level")}</button>
+      {list.map((p) => { const st = styleOf(vault, p); return <button key={p} type="button" role="radio" aria-checked={up === p} style={css({ "--d": p.split("/").length - 1, ...(paint(st.color) ? { "--c": paint(st.color) } : {}) })} onClick={() => setUp(p)}><span className={`lib__ico${st.color !== undefined ? " is-tinted" : ""}`}><Glyph icon={st.icon} size={17} fallback={<Icon name="folder" size={17} />} /></span>{leaf(p)}</button>; })}
+    </div></div> : null}
+  </>;
+  if (!vault) return null;
+  return <FolderDialog key={vault} vault={vault} path={null} parent={up} close={close} where={where} />;
+}
+function FolderDialog({ vault, path, parent: up, close, where }: { vault: string; path: string | null; parent: string; close: () => void; where?: ReactNode }) {
+  const st = path ? styleOf(vault, path) : {}, [name, setName] = useState(path ? leaf(path) : ""), [look, setLook] = useState<{ color?: number | string; icon?: string }>(st), { busy, error, setError, run } = useAction();
   const s = useSafe(), v = s.vaults.find((x) => x.id === vault);
   const go = () => { const n = name.replace(/\//g, "-").trim(); if (!n) return setError(t("Dai un nome alla cartella.", "Give the folder a name.")); const to = cleanPath(up ? `${up}/${n}` : n); if (to !== path && folders(vault, s.items.values(), s.profile?.folders?.[vault]).includes(to)) return setError(t("C'è già una cartella con questo nome.", "A folder with this name already exists.")); void run(async () => { if (path) await renameFolder(vault, path, to, look); else { await createFolder(vault, to, look); setFilter({ k: "folder", vault, path: to }); } close(); }); };
   return <Dialog title={path ? t("Modifica cartella", "Edit folder") : up ? t(`Nuova cartella in "${leaf(up)}"`, `New folder in "${leaf(up)}"`) : t(`Nuova cartella in ${v?.name}`, `New folder in ${v?.name}`)} close={close}>
     <form className="stack" onSubmit={(e) => { e.preventDefault(); go(); }}>
-      <div className="folderprev" style={css({ "--c": look.color !== undefined ? COLORS[look.color] : "var(--ink-2)" })}><span className="lib__ico is-tinted"><Glyph icon={look.icon} size={22} fallback={<Icon name="folder" size={22} />} /></span><b>{name || t("Nuova cartella", "New folder")}</b></div>
+      <div className="folderprev" style={css({ "--c": paint(look.color) ?? "var(--ink-2)" })}><span className="lib__ico is-tinted"><Glyph icon={look.icon} size={22} fallback={<Icon name="folder" size={22} />} /></span><b>{name || t("Nuova cartella", "New folder")}</b></div>
       <Field label={t("Nome", "Name")} value={name} onChange={(e) => setName(e.target.value)} autoFocus maxLength={60} autoComplete="off" />
+      {where}
       <LookPick {...look} set={setLook} />
       {error ? <Notice>{error}</Notice> : null}
       <div className="dlg__acts"><Btn onClick={close}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" type="submit" busy={busy}>{path ? t("Salva", "Save") : t("Crea", "Create")}</Btn></div>
@@ -217,7 +276,7 @@ export function FolderPick({ title, vault: start, path: startPath, close, done }
     {vaults.length > 1 ? <div className="chips">{vaults.map((v) => <button type="button" key={v.id} className="chip" aria-pressed={vault === v.id} style={css({ "--c": COLORS[v.color] ?? COLORS[0] })} onClick={() => { setVault(v.id); setPath(""); }}><VaultDot v={v} />{v.name}</button>)}</div> : null}
     <div className="fpick" role="radiogroup" aria-label={t("Cartella", "Folder")}>
       <button type="button" role="radio" aria-checked={path === ""} onClick={() => setPath("")}><Icon name="vault" size={17} />{t("Nessuna cartella", "No folder")}</button>
-      {list.map((p) => { const st = vault ? styleOf(vault, p) : {}; return <button key={p} type="button" role="radio" aria-checked={path === p} style={css({ "--d": p.split("/").length - 1, ...(st.color !== undefined ? { "--c": COLORS[st.color] } : {}) })} onClick={() => setPath(p)}><span className={`lib__ico${st.color !== undefined ? " is-tinted" : ""}`}><Glyph icon={st.icon} size={17} fallback={<Icon name="folder" size={17} />} /></span>{leaf(p)}</button>; })}
+      {list.map((p) => { const st = vault ? styleOf(vault, p) : {}; return <button key={p} type="button" role="radio" aria-checked={path === p} style={css({ "--d": p.split("/").length - 1, ...(paint(st.color) ? { "--c": paint(st.color) } : {}) })} onClick={() => setPath(p)}><span className={`lib__ico${st.color !== undefined ? " is-tinted" : ""}`}><Glyph icon={st.icon} size={17} fallback={<Icon name="folder" size={17} />} /></span>{leaf(p)}</button>; })}
     </div>
     <Field label={path ? t(`Nuova cartella dentro "${leaf(path)}" (facoltativa)`, `New folder inside "${leaf(path)}" (optional)`) : t("Nuova cartella (facoltativa)", "New folder (optional)")} value={fresh} onChange={(e) => setFresh(e.target.value)} maxLength={60} autoComplete="off" />
     {error ? <Notice>{error}</Notice> : null}

@@ -4,9 +4,10 @@
 // Cmd+C copia la password della voce scelta, Maiusc+Cmd+C il nome utente, Esc chiude.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "./i18n.ts";
-import { openItem } from "./items.tsx";
-import { recent, touchRecent } from "./library.tsx";
-import { css, Icon, Tile, toast, useSafe } from "./ui.tsx";
+import { newPick, newWith, openItem } from "./items.tsx";
+import { Menu, NewFolder, recent, touchRecent } from "./library.tsx";
+import { css, Icon, IconBtn, Tile, toast, useSafe } from "./ui.tsx";
+import * as safe from "./engine.ts";
 import { copy, host, matches, otpCode, parseOtp } from "./util.ts";
 import type { Entry } from "./types.ts";
 
@@ -85,10 +86,20 @@ function Grab({ g, id }: { g: ReturnType<typeof grabs>[number]; id: string }) {
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 /** Il campo cerca in alto a destra di ogni pagina: sopra la scorciatoia, scrivendo o cliccando si apre la ricerca rapida. */
-export function TopSearch() {
+/** Accanto, il + (21/12/2026, Michele): crea da qui password, altre voci e cartelle, senza passare dalle voci. */
+export function TopSearch({ go, page }: { go: (p: "items") => void; page: string }) {
   const open = (q: string) => dispatchEvent(new CustomEvent("safe:search", { detail: q }));
+  const [menu, setMenu] = useState(false), [folder, setFolder] = useState(false), rw = safe.writable().length > 0;
   return <div className="topsearch">
     <span className="topsearch__key" aria-hidden="true">{t("Ricerca rapida", "Quick search")}<kbd>{MAC ? "⌘ K" : "Ctrl K"}</kbd></span>
+    <div className="topsearch__row">
+    {rw && page !== "items" ? <span className="topsearch__new"><IconBtn icon="plus" className="topsearch__plus" label={t("Nuovo", "New")} aria-expanded={menu} onClick={() => setMenu(!menu)} />{menu ? <Menu close={() => setMenu(false)} items={[
+      { icon: "login", l: t("Nuova password", "New password"), f: () => { newWith({}); go("items"); } },
+      { icon: "note", l: t("Altro: carta, nota, chiave...", "Other: card, note, key..."), f: () => { newPick(); go("items"); } },
+      { icon: "folderplus", l: t("Nuova cartella", "New folder"), f: () => setFolder(true) },
+    ]} /> : null}</span> : null}
     <label className="topsearch__box" onClick={(e) => { e.preventDefault(); open(""); }} aria-label={t("Cerca in Safe", "Search Safe")}><Icon name="search" size={17} /><input type="search" placeholder={t("Cerca in Safe", "Search Safe")} aria-label={t("Cerca in Safe", "Search Safe")} aria-keyshortcuts={MAC ? "Meta+K" : "Control+K"} value="" onChange={(e) => open(e.target.value)} onFocus={(e) => { e.currentTarget.blur(); open(""); }} /></label>
+    </div>
+    {folder ? <NewFolder close={() => setFolder(false)} /> : null}
   </div>;
 }

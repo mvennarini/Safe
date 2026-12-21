@@ -418,13 +418,17 @@ mark { background: none; color: #fff; text-shadow: 0 0 12px rgba(190,215,255,.75
 .topsearch { justify-self: end; align-self: end; display: grid; justify-items: end; gap: .3rem; width: min(100%, 20rem); margin-left: auto; position: relative; z-index: 5; animation: fade-up .7s var(--ease) both; }
 .work:not(.work--fixed) > .topsearch { position: absolute; top: clamp(1.25rem, 2.6vw, 2.5rem); right: clamp(1rem, 2.6vw, 2.75rem); }
 .view__head, .home__head { padding-right: min(22rem, 40%); }
+.topsearch__row { display: flex; align-items: center; gap: .5rem; width: 100%; }
+.topsearch__new { flex: none; }
+.topsearch .topsearch__plus { width: 2.6rem; height: 2.6rem; border-radius: 12px; border: 1px solid var(--line-2); background: color-mix(in oklab, var(--surface) 72%, transparent); backdrop-filter: blur(14px); color: var(--ink); }
+.topsearch .topsearch__plus:hover { border-color: color-mix(in oklab, var(--accent) 40%, var(--line-2)); background: color-mix(in oklab, var(--surface-2) 80%, transparent); }
 .topsearch__key { display: inline-flex; align-items: center; gap: .45rem; font-size: .72rem; color: var(--muted); } .topsearch__key kbd { position: static; display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; border-radius: 6px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--muted); font: 500 .66rem var(--mono); }
 .topsearch__box { width: 100%; display: flex; align-items: center; gap: .6rem; min-height: 2.6rem; padding: 0 .9rem; border-radius: 12px; border: 1px solid var(--line-2); background: color-mix(in oklab, var(--surface) 72%, transparent); backdrop-filter: blur(14px); color: var(--muted); cursor: text; transition: border-color .25s, background-color .25s; }
 .topsearch__box:hover { border-color: color-mix(in oklab, var(--accent) 40%, var(--line-2)); background: color-mix(in oklab, var(--surface-2) 80%, transparent); }
 .topsearch .topsearch__box input { all: unset; flex: 1; min-width: 0; color: var(--ink); font-size: .92rem; cursor: text; }
 .topsearch .topsearch__box input::placeholder { color: var(--muted); }
 .work--fixed > .topsearch { margin-bottom: -.4rem; }
-@media (max-width: 860px) { .work > .topsearch, .work:not(.work--fixed) > .topsearch, .work.work--fixed > .topsearch { position: absolute; top: calc(max(.5rem, env(safe-area-inset-top)) + 1rem); right: 1rem; width: auto; margin: 0; z-index: 6; } .topsearch__key { display: none; } .topsearch__box { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-2); } .topsearch .topsearch__box input { display: none; } .view__head, .home__head, .vault__top { padding-right: 3.3rem; } }
+@media (max-width: 860px) { .work > .topsearch, .work:not(.work--fixed) > .topsearch, .work.work--fixed > .topsearch { position: absolute; top: calc(max(.5rem, env(safe-area-inset-top)) + 1rem); right: 1rem; width: auto; margin: 0; z-index: 6; } .topsearch__key { display: none; } .topsearch__box { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-2); } .topsearch .topsearch__box input { display: none; } .topsearch .topsearch__plus { width: 2.75rem; height: 2.75rem; border-radius: 50%; } .view__head, .home__head, .vault__top { padding-right: 3.3rem; } }
 
 /* telefono: nessun campo sotto i 16 px, se no iOS ingrandisce la pagina al tocco (regola di Michele) */
 @media (pointer: coarse) { input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: max(16px, 1em) !important; } }
@@ -658,3 +662,11 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
 .view--health { animation: rise-in .35s var(--ease) both; }
 .view--health .card, .view--health .hgroup, .view--health .hrow, .view--health .rise__w > span, .view--health .view__lead, .view--health .score circle { animation: none !important; }
 .view--health .card { -webkit-backdrop-filter: none; backdrop-filter: none; background: color-mix(in oklab, var(--surface) 90%, var(--bg)); }
+/* colore scritto a mano (21/12/2026) */
+.swatches { gap: .5rem; } .swatches button { width: 1.75rem; height: 1.75rem; }
+.hexfield { display: flex; align-items: center; gap: .65rem; margin-top: .7rem; padding: .35rem .5rem .35rem .45rem; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); width: fit-content; transition: border-color .25s, box-shadow .25s; }
+.hexfield.is-on { border-color: color-mix(in oklab, var(--accent) 45%, var(--line-2)); }
+.hexfield i { width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px var(--line-2); flex: none; }
+.hexfield span { font-size: .82rem; color: var(--muted); white-space: nowrap; }
+.field .hexfield input, .hexfield input { all: unset; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; width: 8ch; font: 500 .92rem var(--mono); color: var(--ink); text-transform: lowercase; }
+.field .hexfield input[aria-invalid="true"] { color: var(--bad, #e06c6c); }

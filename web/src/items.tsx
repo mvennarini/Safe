@@ -6,7 +6,7 @@ import { ago, date, t } from "./i18n.ts";
 import { cipher } from "./cipher.ts";
 import { applyFilter, CHOICES, dragEnd, dragStart, FolderPick, Library, lookOf, Menu, moveTo, setFilter, TagsToFolders, touchRecent, useFilter, type Filter } from "./library.tsx";
 import { changePasswordUrl, decodeQr, resizeIcon, sshFingerprint, sshKeygen } from "./tools.ts";
-import { Btn, COLORS, CopyBtn, css, Dialog, Field, Glyph, Icon, IconBtn, Notice, Qr, Seg, Strength, Tile, toast, useAction, useSafe, VaultDot } from "./ui.tsx";
+import { Btn, COLORS, CopyBtn, css, paint, Dialog, Field, Glyph, Icon, IconBtn, Notice, Qr, Seg, Strength, Tile, toast, useAction, useSafe, VaultDot } from "./ui.tsx";
 import { LOCAL } from "./app.ts";
 import { cleanPath, copy, emptyItem, expiryOf, generate, genPrefs, host, KIND_ORDER, matches, otpCode, parseOtp, rotateDue, safeLink, saveBlob, sshCommand, subtitle, TYPES, wifiQr } from "./util.ts";
 import { DotRead } from "./dotfield.tsx";
@@ -19,6 +19,9 @@ export const openItem = (id: string) => { if (opener) opener(id); else wanted = 
 /** Una voce nuova da aprire nell'editor appena si arriva su Password (dal generatore). */
 let draft: Partial<Item> | null = null;
 export const newWith = (p: Partial<Item>) => { draft = p; };
+/** Il pulsante + della home: aprendo le voci si sceglie subito che cosa salvare. */
+let pickFirst = false;
+export const newPick = () => { pickFirst = true; };
 type Sort = "name" | "edited" | "created";
 const SORTS: { v: Sort; l: string }[] = [{ v: "name", l: t("Nome", "Name") }, { v: "edited", l: t("Ultime modificate", "Recently edited") }, { v: "created", l: t("Ultime create", "Recently created") }];
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -57,6 +60,7 @@ export function Items() {
   const abc = sort === "name" && f.k !== "recent" && !dq.trim();
   const cur = sel ? s.items.get(sel) : undefined, live = all.filter((e) => !e.data.trashedAt), head = heading(f, s);
   const here = f.k === "vault" || f.k === "folder" ? safe.writable().find((v) => v.id === f.vault) : undefined, vault = here ?? safe.writable()[0];
+  useEffect(() => { if (pickFirst) { pickFirst = false; if (vault) setKind(true); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (draft && vault) { const d = draft; draft = null; setEdit({ id: null, data: { ...emptyItem("login"), ...d }, vault: vault.id }); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const create = (k: Kind) => { if (!vault) return; setPicked(new Set()); morph(() => { setSel(null); setEdit({ id: null, data: { ...emptyItem(k), folder: f.k === "folder" && here ? f.path : undefined }, vault: vault.id }); }); };
   const open = (e: Entry, ev?: React.MouseEvent) => {
@@ -203,7 +207,7 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
   return (
     <article className="card detail">
       <header className="detail__head"><IconBtn icon="back" label={t("Torna all'elenco", "Back to list")} className="detail__back" onClick={close} /><Tile e={e} big /><div className="detail__title"><h2>{d.title || t("Senza nome", "Untitled")}</h2>
-        <p className="small muted crumbs"><button type="button" className="textbtn" onClick={() => setFilter({ k: "vault", vault: e.vault })}><VaultDot v={v} /> {v?.name}</button>{d.folder ? d.folder.split("/").map((p, i, a) => <button type="button" key={i} className="textbtn" style={i === a.length - 1 && look.color !== undefined ? css({ color: COLORS[look.color] }) : undefined} onClick={() => setFilter({ k: "folder", vault: e.vault, path: a.slice(0, i + 1).join("/") })}><Icon name="chev" size={12} />{p}</button>) : null}{v && v.members.length > 1 ? <span> · {t(`${v.members.length} persone`, `${v.members.length} people`)}</span> : null}</p></div>
+        <p className="small muted crumbs"><button type="button" className="textbtn" onClick={() => setFilter({ k: "vault", vault: e.vault })}><VaultDot v={v} /> {v?.name}</button>{d.folder ? d.folder.split("/").map((p, i, a) => <button type="button" key={i} className="textbtn" style={i === a.length - 1 && paint(look.color) ? css({ color: paint(look.color)! }) : undefined} onClick={() => setFilter({ k: "folder", vault: e.vault, path: a.slice(0, i + 1).join("/") })}><Icon name="chev" size={12} />{p}</button>) : null}{v && v.members.length > 1 ? <span> · {t(`${v.members.length} persone`, `${v.members.length} people`)}</span> : null}</p></div>
         <div className="detail__acts">{d.trashedAt ? null : <IconBtn icon="star" className={d.fav ? "is-on" : ""} aria-pressed={!!d.fav} label={t("Preferita", "Favourite")} disabled={!rw} onClick={() => void safe.save(e.vault, e.id, { ...d, fav: !d.fav })} />}{rw && !d.trashedAt ? <><IconBtn icon="move" label={t("Sposta", "Move")} onClick={() => setMv(true)} />{LOCAL ? null : <IconBtn icon="share" label={t("Condividi", "Share")} onClick={() => setShare(true)} />}<IconBtn icon="edit" label={t("Modifica", "Edit")} onClick={edit} /><IconBtn icon="trash" label={t("Sposta nel cestino", "Move to trash")} onClick={() => setBin(true)} /></> : null}</div></header>
       {d.trashedAt ? <div className="notice notice--info"><Icon name="trash" size={18} /><div>{t("Nel cestino da", "In trash since")} {date(d.trashedAt)}{rw ? <div className="row"><Btn sm onClick={() => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined })}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setKill(true)}>{t("Elimina per sempre", "Delete forever")}</Btn></div> : null}</div></div> : null}
       {due && due < Date.now() + 7 * 864e5 ? <div className="notice notice--info"><Icon name="clock" size={18} /><div>{due < Date.now() ? t("È ora di cambiare questa password.", "Time to change this password.") : t("Fra pochi giorni è ora di cambiare questa password.", "This password is due for a change soon.")}{change ? <div className="row"><a className="btn btn--sm" href={change} target="_blank" rel="noopener noreferrer"><Icon name="open" size={16} />{t("Apri la pagina per cambiarla", "Open the change page")}</a></div> : null}</div></div> : null}
@@ -333,7 +337,7 @@ function Editor({ start, close }: { start: { id: string | null; data: Item; vaul
     <form className="card editor" onSubmit={(e) => { e.preventDefault(); save(); }} onKeyDown={(e) => { if (e.key === "s" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } if (e.key === "Escape") quit(); }}>
       <header className="editor__head"><IconBtn icon="back" label={t("Annulla", "Cancel")} className="detail__back" onClick={quit} /><span className="tile"><Glyph icon={d.icon} size={19} fallback={<Icon name={d.type} size={19} />} /></span><h2>{start.id ? t("Modifica", "Edit") : t(`Nuova voce: ${def.one.toLowerCase()}`, `New ${def.one.toLowerCase()}`)}</h2></header>
       <Field label={t("Nome", "Name")} value={d.title} onChange={(e) => up({ title: e.target.value })} autoFocus autoCapitalize="sentences" autoComplete="off" maxLength={200} />
-      <div className="field"><span className="field__l">{t("Dove", "Where")}</span><button type="button" className="wherebtn" onClick={() => setWhere(true)} style={look.color !== undefined ? css({ "--c": COLORS[look.color] }) : undefined}><VaultDot v={v} />{v?.name}{d.folder ? d.folder.split("/").map((p, i) => <span key={i}><Icon name="chev" size={12} />{p}</span>) : null}<Icon name="move" size={16} /></button></div>
+      <div className="field"><span className="field__l">{t("Dove", "Where")}</span><button type="button" className="wherebtn" onClick={() => setWhere(true)} style={paint(look.color) ? css({ "--c": paint(look.color)! }) : undefined}><VaultDot v={v} />{v?.name}{d.folder ? d.folder.split("/").map((p, i) => <span key={i}><Icon name="chev" size={12} />{p}</span>) : null}<Icon name="move" size={16} /></button></div>
       {def.fields.filter((f) => ["kind", "engine", "bank", "product", "host", "port", "db", "endpoint"].includes(f.k)).length ? <div className="grid2">{def.fields.filter((f) => ["kind", "engine", "bank", "product", "host", "port", "db", "endpoint"].includes(f.k)).map(field)}</div> : null}
       {def.user ? <Field label={d.type === "login" ? t("Nome utente o email", "Username or email") : t("Utente", "User")} value={d.username ?? ""} onChange={(e) => up({ username: e.target.value })} autoComplete="off" /> : null}
       {d.type === "wifi" ? <><Field label={t("Nome della rete", "Network name")} value={d.wifi!.ssid} onChange={(e) => up({ wifi: { ...d.wifi!, ssid: e.target.value } })} autoComplete="off" /><Seg label={t("Sicurezza", "Security")} value={d.wifi!.security} set={(x) => up({ wifi: { ...d.wifi!, security: x } })} options={[{ v: "WPA", l: "WPA" }, { v: "WEP", l: "WEP" }, { v: "nopass", l: t("Aperta", "Open") }]} /></> : null}
