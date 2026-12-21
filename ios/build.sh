@@ -8,7 +8,7 @@
 #        Connect con la password per le app salvata nel Portachiavi alla voce indicata da SAFE_ALTOOL (default safe-altool);
 #        il numero di build sale di uno a ogni caricamento.
 # Riempimento automatico delle password (estensione "Riempimento", vedi riempimento.yml): sempre nel simulatore; per --ipa e
-# --store quando c'e' il profilo "Safe Riempimento App Store"; sull'iPhone con SAFE_RIEMPIMENTO=1. SAFE_RIEMPIMENTO=0 lo toglie.
+# --store quando c'e' il profilo "Safe AutoFill App Store"; sull'iPhone con SAFE_RIEMPIMENTO=1. SAFE_RIEMPIMENTO=0 lo toglie.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "Interfaccia..."; npm run build >/dev/null
@@ -21,7 +21,7 @@ case "${SAFE_RIEMPIMENTO:-}" in
   1) SPEC=riempimento.yml ;;
   0) ;;
   *) if [[ " $* " != *" --iphone "* ]]; then
-       if [[ " $* " == *" --store "* || " $* " == *" --ipa "* ]]; then profilo "Safe Riempimento App Store" && SPEC=riempimento.yml || echo "Senza riempimento automatico: manca il profilo \"Safe Riempimento App Store\"."
+       if [[ " $* " == *" --store "* || " $* " == *" --ipa "* ]]; then profilo "Safe AutoFill App Store" && SPEC=riempimento.yml || echo "Senza riempimento automatico: manca il profilo \"Safe AutoFill App Store\"."
        else SPEC=riempimento.yml; fi
      fi ;;
 esac
@@ -35,7 +35,7 @@ if [[ " $* " == *" --store "* || " $* " == *" --ipa "* ]]; then
   rm -rf build/store && mkdir -p build/store; AR=build/store/Safe.xcarchive
   xcodebuild -project Safe.xcodeproj -scheme Safe -configuration Release -destination 'generic/platform=iOS' -archivePath "$AR" archive -quiet
   cp ExportOptions.plist build/store/opzioni.plist; /usr/libexec/PlistBuddy -c "Set :teamID $SAFE_STORE_TEAM" build/store/opzioni.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :teamID string $SAFE_STORE_TEAM" build/store/opzioni.plist
-  [ "$SPEC" = riempimento.yml ] && /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:io.github.mvennarini.safe.ios.riempimento string 'Safe Riempimento App Store'" build/store/opzioni.plist
+  [ "$SPEC" = riempimento.yml ] && /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:io.github.mvennarini.safe.ios.autofill string 'Safe AutoFill App Store'" build/store/opzioni.plist
   xcodebuild -exportArchive -archivePath "$AR" -exportOptionsPlist build/store/opzioni.plist -exportPath build/store -quiet
   IPA=$(ls build/store/*.ipa | head -1); echo "Pronto: ios/$IPA"
   if [[ " $* " == *" --store "* ]]; then

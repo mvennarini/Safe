@@ -1,6 +1,6 @@
 # Safe per iPhone e iPad con il riempimento automatico delle password: l'estensione "Riempimento" (AutoFill Credential
 # Provider) e il gruppo di app condiviso con l'app. Si usa al posto di project.yml (build.sh lo sceglie da solo quando
-# trova il profilo "Safe Riempimento App Store", o con SAFE_RIEMPIMENTO=1). Servono, sul team dell'account sviluppatore:
+# trova il profilo "Safe AutoFill App Store", o con SAFE_RIEMPIMENTO=1). Servono, sul team dell'account sviluppatore:
 # l'App Group, la capacita' "AutoFill Credential Provider" sui due App ID (app ed estensione) e i loro profili.
 include: [project.yml]
 settings:
@@ -49,12 +49,12 @@ targets:
         com.apple.developer.authentication-services.autofill-credential-provider: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.riempimento
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.autofill
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
       configs:
         Release:
-          PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.ios.riempimento
-          PROVISIONING_PROFILE_SPECIFIER: Safe Riempimento App Store
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.ios.autofill
+          PROVISIONING_PROFILE_SPECIFIER: Safe AutoFill App Store
           CODE_SIGN_IDENTITY: Apple Distribution
           "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Distribution

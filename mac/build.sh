@@ -4,7 +4,8 @@
 #   ./mac/build.sh --installa  -> e la copia in /Applications
 #   ./mac/build.sh --dmg       -> anche mac/build/Safe.dmg
 # Riempimento automatico delle password (estensione "Riempimento"): entra solo se ci sono i due profili Developer ID,
-# dell'app e dell'estensione, con l'App Group e la capacita' "AutoFill Credential Provider" (vedi docs/app-mac.md):
+# dell'app (io.github.mvennarini.safe.mac) e dell'estensione (io.github.mvennarini.safe.mac.autofill), con l'App Group
+# <team>.io.github.mvennarini.safe e la capacita' "AutoFill Credential Provider" (vedi docs/app-mac.md):
 #   mac/profili/Safe.provisionprofile e mac/profili/Riempimento.provisionprofile (fuori dal repository), oppure
 #   SAFE_PROFILO_APP=... SAFE_PROFILO_RIEMPIMENTO=... ./mac/build.sh. Senza, Safe e' la stessa ma senza riempimento.
 set -euo pipefail
@@ -57,6 +58,10 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
   echo "Riempimento automatico..."
   TEAM="$(security cms -D -i "$PA" 2>/dev/null | plutil -extract TeamIdentifier.0 raw -)"
   GROUP="$TEAM.io.github.mvennarini.safe"
+  # l'identificativo e' quello del profilo (io.github.mvennarini.safe.mac: quello senza .mac non e' del team che firma)
+  APPID="$(security cms -D -i "$PA" 2>/dev/null | plutil -extract 'Entitlements.com\.apple\.application-identifier' raw - | sed "s/^$TEAM\.//")"
+  EXTID="$APPID.autofill"
+  plutil -replace CFBundleIdentifier -string "$APPID" "$APP/Contents/Info.plist"
   X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS"
   (cd mac && swiftc -parse-as-library -module-name Riempimento -target arm64-apple-macos13.0 -O -application-extension \
     -Xlinker -e -Xlinker _NSExtensionMain Sources/Safe/Riempimento.swift Sources/Safe/Lingua.swift Estensione/*.swift -o "$X/Contents/MacOS/Riempimento")
@@ -68,7 +73,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
 <plist version="1.0"><dict>
   <key>CFBundleName</key><string>Safe</string>
   <key>CFBundleDisplayName</key><string>Safe</string>
-  <key>CFBundleIdentifier</key><string>io.github.mvennarini.safe.riempimento</string>
+  <key>CFBundleIdentifier</key><string>$EXTID</string>
   <key>CFBundleExecutable</key><string>Riempimento</string>
   <key>CFBundlePackageType</key><string>XPC!</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -91,7 +96,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
 PLIST
   ENT_APP="$OUT/safe.entitlements"; ENT_EXT="$OUT/riempimento.entitlements"
   for f in "$ENT_APP" "$ENT_EXT"; do
-    ID_APP="io.github.mvennarini.safe"; [ "$f" = "$ENT_EXT" ] && ID_APP="io.github.mvennarini.safe.riempimento"
+    ID_APP="$APPID"; [ "$f" = "$ENT_EXT" ] && ID_APP="$EXTID"
     SANDBOX=""; [ "$f" = "$ENT_EXT" ] && SANDBOX="<key>com.apple.security.app-sandbox</key><true/>"
     cat > "$f" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

@@ -4,7 +4,14 @@ import Foundation
 enum Mode: String { case locale, server }
 
 enum Settings {
-  private static let d = UserDefaults.standard
+  private static let d: UserDefaults = {
+    // la build con il riempimento automatico ha un altro identificativo (io.github.mvennarini.safe.mac): riprende le scelte di prima
+    let s = UserDefaults.standard, old = "io.github.mvennarini.safe"
+    if Bundle.main.bundleIdentifier != old, s.string(forKey: "modo") == nil, let o = UserDefaults(suiteName: old) {
+      for k in ["modo", "cartella", "server"] { if let v = o.string(forKey: k) { s.set(v, forKey: k) } }
+    }
+    return s
+  }()
   static var mode: Mode? {
     get { d.string(forKey: "modo").flatMap(Mode.init(rawValue:)) }
     set { d.set(newValue?.rawValue, forKey: "modo") }

@@ -186,7 +186,7 @@ L'app pesa circa 120 MB, quasi tutti di Node.js.
 
 **Distribuirla ad altri.** L'app costruita così non è notarizzata da Apple. Sugli altri Mac, al primo avvio, va aperta con clic destro e poi **Apri**. Per distribuirla a tutti servono un certificato "Developer ID" e la notarizzazione.
 
-**Il riempimento automatico.** L'estensione `Riempimento.appex` entra nell'app solo con due profili Developer ID (dell'app `io.github.mvennarini.safe` e dell'estensione `io.github.mvennarini.safe.riempimento`), che abbiano l'App Group `<team>.io.github.mvennarini.safe` e la capacità "AutoFill Credential Provider". Si mettono in `mac/profili/Safe.provisionprofile` e `mac/profili/Riempimento.provisionprofile` (fuori dal repository), o si indicano con `SAFE_PROFILO_APP` e `SAFE_PROFILO_RIEMPIMENTO`. Senza, `build.sh` costruisce l'app senza riempimento.
+**Il riempimento automatico.** L'estensione `Riempimento.appex` entra nell'app solo con due profili Developer ID (dell'app `io.github.mvennarini.safe.mac` e dell'estensione `io.github.mvennarini.safe.mac.autofill`), che abbiano l'App Group `<team>.io.github.mvennarini.safe` e la capacità "AutoFill Credential Provider". Si mettono in `mac/profili/Safe.provisionprofile` e `mac/profili/Riempimento.provisionprofile` (fuori dal repository), o si indicano con `SAFE_PROFILO_APP` e `SAFE_PROFILO_RIEMPIMENTO`. Con i profili l'app prende l'identificativo `io.github.mvennarini.safe.mac` e riprende da sola le scelte della versione senza (modalità, cartella, server); il caveau sta comunque in Application Support. Senza, `build.sh` costruisce l'app senza riempimento.
 
 ## Limiti di oggi
 

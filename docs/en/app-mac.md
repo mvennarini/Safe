@@ -186,7 +186,7 @@ The app is about 120 MB, almost all of it Node.js.
 
 **Distributing it to others.** An app built this way is not notarized by Apple. On other Macs, on first launch, it has to be opened with a right-click and then **Open**. To distribute it to everyone you need a "Developer ID" certificate and notarization.
 
-**AutoFill.** The `Riempimento.appex` extension goes into the app only with two Developer ID profiles (for the app `io.github.mvennarini.safe` and the extension `io.github.mvennarini.safe.riempimento`) that have the App Group `<team>.io.github.mvennarini.safe` and the "AutoFill Credential Provider" capability. Put them in `mac/profili/Safe.provisionprofile` and `mac/profili/Riempimento.provisionprofile` (outside the repository), or point to them with `SAFE_PROFILO_APP` and `SAFE_PROFILO_RIEMPIMENTO`. Without them, `build.sh` builds the app without AutoFill.
+**AutoFill.** The `Riempimento.appex` extension goes into the app only with two Developer ID profiles (for the app `io.github.mvennarini.safe.mac` and the extension `io.github.mvennarini.safe.mac.autofill`) that have the App Group `<team>.io.github.mvennarini.safe` and the "AutoFill Credential Provider" capability. Put them in `mac/profili/Safe.provisionprofile` and `mac/profili/Riempimento.provisionprofile` (outside the repository), or point to them with `SAFE_PROFILO_APP` and `SAFE_PROFILO_RIEMPIMENTO`. With the profiles the app takes the identifier `io.github.mvennarini.safe.mac` and picks up the choices of the version without them (mode, folder, server) by itself; the vault lives in Application Support anyway. Without them, `build.sh` builds the app without AutoFill.
 
 ## Current limits
 
