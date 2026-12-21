@@ -12,7 +12,7 @@ L'estensione non è ancora sui negozi dei browser (Chrome Web Store, componenti 
 
 ### Chrome, Edge, Brave e gli altri Chromium
 
-1. Scarica `Safe-chrome-<versione>.zip` ed estrailo in una cartella che non cancellerai: il browser legge l'estensione da lì.
+1. Scarica `Safe-chrome.zip` ed estrailo in una cartella che non cancellerai: il browser legge l'estensione da lì.
 2. Apri `chrome://extensions` (in Edge `edge://extensions`) e accendi **Modalità sviluppatore**.
 3. Premi **Carica estensione non pacchettizzata** e scegli la cartella estratta.
 4. Fissa l'icona di Safe nella barra con la puntina nel menu delle estensioni.
@@ -23,12 +23,12 @@ Per aggiornarla sostituisci il contenuto della cartella con la versione nuova e 
 
 Firefox installa per sempre solo le estensioni firmate da Mozilla, e quella di Safe non lo è ancora. Nel frattempo hai due strade:
 
-- **Per provarla**: apri `about:debugging#/runtime/this-firefox`, premi **Carica componente aggiuntivo temporaneo** e scegli `Safe-firefox-<versione>.zip`. Resta finché non chiudi Firefox.
-- **Per tenerla**: con Firefox Developer Edition o Nightly, metti `xpinstall.signatures.required` a `false` in `about:config`, poi apri `about:addons`, menu a ingranaggio, **Installa componente aggiuntivo da file** e scegli lo zip.
+- **Per provarla**: apri `about:debugging#/runtime/this-firefox`, premi **Carica componente aggiuntivo temporaneo** e scegli `Safe-firefox.xpi`. Resta finché non chiudi Firefox.
+- **Per tenerla**: con Firefox Developer Edition o Nightly, metti `xpinstall.signatures.required` a `false` in `about:config`, poi apri `about:addons`, menu a ingranaggio, **Installa componente aggiuntivo da file** e scegli il file.
 
 ### Safari
 
-Safari vuole le estensioni dentro un'app per Mac. Lo script `./extension/safari.sh` la costruisce (servono Xcode e Node) e la firma con lo stesso certificato dell'app per Mac. Il risultato è `extension/dist/Safe for Safari.app`, anche compresso in `Safe-safari-<versione>.zip`.
+Safari vuole le estensioni dentro un'app per Mac: `Safe-safari.zip` nella pagina delle release contiene `Safe for Safari.app`. Dal codice la costruisce lo script `./extension/safari.sh` (servono Xcode e Node), che la firma con lo stesso certificato dell'app per Mac e la mette in `extension/dist/`.
 
 1. Sposta `Safe for Safari.app` in Applicazioni e aprila una volta: dice se l'estensione è accesa e porta alle impostazioni di Safari.
 2. In Safari apri **Impostazioni**, **Estensioni**, e accendi **Safe**. Alla prima richiesta permetti l'accesso ai siti: senza permesso Safe non può riempire i moduli.

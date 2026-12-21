@@ -12,7 +12,7 @@ The extension is not in the browser stores yet (Chrome Web Store, Firefox Add-on
 
 ### Chrome, Edge, Brave and other Chromium browsers
 
-1. Download `Safe-chrome-<version>.zip` and extract it into a folder you will keep: the browser loads the extension from there.
+1. Download `Safe-chrome.zip` and extract it into a folder you will keep: the browser loads the extension from there.
 2. Open `chrome://extensions` (in Edge `edge://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the extracted folder.
 4. Pin the Safe icon to the toolbar with the pin in the extensions menu.
@@ -23,12 +23,12 @@ To update it, replace the folder's contents with the new version and click the r
 
 Firefox only installs extensions signed by Mozilla for good, and Safe's is not signed yet. Until it is, you have two options:
 
-- **To try it**: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `Safe-firefox-<version>.zip`. It stays until you quit Firefox.
-- **To keep it**: with Firefox Developer Edition or Nightly, set `xpinstall.signatures.required` to `false` in `about:config`, then open `about:addons`, the gear menu, **Install Add-on From File**, and pick the zip.
+- **To try it**: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `Safe-firefox.xpi`. It stays until you quit Firefox.
+- **To keep it**: with Firefox Developer Edition or Nightly, set `xpinstall.signatures.required` to `false` in `about:config`, then open `about:addons`, the gear menu, **Install Add-on From File**, and pick the file.
 
 ### Safari
 
-Safari wants extensions inside a Mac app. The script `./extension/safari.sh` builds it (it needs Xcode and Node) and signs it with the same certificate as the Mac app. The result is `extension/dist/Safe for Safari.app`, also zipped as `Safe-safari-<version>.zip`.
+Safari wants extensions inside a Mac app: `Safe-safari.zip` on the releases page contains `Safe for Safari.app`. From the source, the script `./extension/safari.sh` builds it (it needs Xcode and Node), signs it with the same certificate as the Mac app and puts it in `extension/dist/`.
 
 1. Move `Safe for Safari.app` to Applications and open it once: it tells you whether the extension is on and takes you to Safari's settings.
 2. In Safari open **Settings**, **Extensions**, and turn on **Safe**. When asked, allow access to websites: without it Safe cannot fill forms.
