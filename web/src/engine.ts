@@ -89,7 +89,7 @@ const deviceName = () => {
 // ---------- contesti: ogni blocco vale in un posto solo ----------
 const X = {
   account: (u: string, how: "password" | "passkey" | "kit") => `conto|${u}|${how}`, secret: (u: string) => `segreta|${u}`, private: (u: string) => `privato|${u}`, profile: (u: string) => `profilo|${u}`,
-  recover: (u: string) => `recupero|${u}`, share: (u: string) => `quota|${u}`, item: (v: string, i: string) => `voce|${v}|${i}`, meta: (v: string) => `cassaforte-meta|${v}`, out: (i: string) => `uscita|${i}`,
+  recover: (u: string) => `recupero|${u}`, share: (u: string) => `quota|${u}`, item: (v: string, i: string) => `voce|${v}|${i}`, meta: (v: string) => `cassaforte-meta|${v}`, out: (i: string, v: string) => `uscita|${v}|${i}`, outOld: (i: string) => `uscita|${i}`,
   file: (f: string) => `allegato|${f}`, link: (l: string) => `link|${l}`, linkLabel: (u: string, l: string) => `link-etichetta|${u}|${l}`,
 };
 const uuid = () => crypto.randomUUID();
@@ -309,12 +309,17 @@ async function load() {
   if (broken) alerts.push(t(`${broken} voci non si possono leggere: dati alterati o cassaforte in aggiornamento.`, `${broken} items cannot be read: altered data or vault being updated.`));
   // in viaggio una modifica rimasta in coda per una cassaforte nascosta (fatta su un altro dispositivo, offline) non si mostra
   const away = (o: Outgoing) => !!me.travel && !vaults.some((v) => v.id === o.vault);
-  for (const o of out) if (away(o)) continue; else if (o.box === null) items.delete(o.id); else items.set(o.id, { id: o.id, vault: o.vault, rev: o.baseRev, pending: true, data: await c.openJson<Item>(k.account, X.out(o.id), o.box) });
+  for (const o of out) if (away(o)) continue; else if (o.box === null) items.delete(o.id); else items.set(o.id, { id: o.id, vault: o.vault, rev: o.baseRev, pending: true, data: await openOut(k.account, o) });
   if (keys !== k) return; // bloccata nel frattempo
   profile = { ...profile, pins }; pubs = new Map(all.map((p) => [p.id, p.publicId]));
   patch({ me, people: everyone.filter((p) => p.active), vaults, offers, items, profile, alerts: [...new Set(alerts)], pending: out.filter((o) => !away(o)).length });
 }
 let pubs = new Map<string, c.PublicId>();
+/** Una modifica in coda e' legata anche alla sua cassaforte: spostarla di nascosto in un'altra la rende illeggibile.
+ *  Quelle scritte prima di questa regola (senza cassaforte nel contesto) si leggono ancora, poi si riscrivono. */
+async function openOut(account: Bytes, o: { id: string; vault: string; box: string | null }): Promise<Item> {
+  try { return await c.openJson<Item>(account, X.out(o.id, o.vault), o.box!); } catch { return await c.openJson<Item>(account, X.outOld(o.id), o.box!); }
+}
 /** Una voce decifrata e' scritta da chi ha la chiave, non necessariamente da Safe: si mette in forma prima di mostrarla. */
 const KINDS = new Set(["login","card","note","wifi","identity","document","bank","server","database","ssh","api","license"]), str = (x: unknown) => (typeof x === "string" ? x : undefined), strs = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : undefined);
 function fit(d: any): Item {
@@ -415,7 +420,7 @@ export async function save(vault: string, id: string | null, data: Item, base?: 
   if (!same && cur?.pending) return save(vault, null, conflicting(data));
   const now = Date.now(), old = from?.data, next: Item = { ...data, updatedAt: now, n: (old?.n ?? 0) + 1 };
   if (next.password !== old?.password) { next.passwordAt = now; if (old?.password) next.history = [{ password: old.password, at: old.passwordAt ?? old.updatedAt }, ...(old.history ?? [])].slice(0, 20); }
-  const box = await c.sealJson(k.account, X.out(iid), next), stamp = uuid(); let baseRev = from?.rev ?? 0;
+  const box = await c.sealJson(k.account, X.out(iid, vault), next), stamp = uuid(); let baseRev = from?.rev ?? 0;
   // se nel frattempo la stessa versione e' arrivata al server, si parte dalla revisione che ha preso li'
   if (keys !== k) throw fail(t("Safe si è bloccata prima di salvare.", "Safe locked before saving."));
   await db.write(async (s) => { const prev = await db.done<Outgoing | undefined>(s("outbox").get(iid)); const there = await db.done<RawItem | undefined>(s("items").get(iid)); if (prev && same) baseRev = prev.baseRev; else if (there && from && there.n === from.data.n && there.u === from.data.updatedAt) baseRev = there.rev; s("outbox").put({ id: iid, vault, baseRev, stamp, box } satisfies Outgoing); });
@@ -446,7 +451,7 @@ export async function move(id: string, vault: string) {
 }
 export async function importItems(vault: string, list: Item[]) {
   const k = keys!, items = new Map(state.items), outs: Outgoing[] = [];
-  for (const d of list) { const id = uuid(), data = { ...d, n: 1 }; outs.push({ id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id), data) }); items.set(id, { id, vault, rev: 0, data, pending: true }); }
+  for (const d of list) { const id = uuid(), data = { ...d, n: 1 }; outs.push({ id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, vault), data) }); items.set(id, { id, vault, rev: 0, data, pending: true }); }
   if (keys !== k) return;
   await db.write((s) => { for (const o of outs) s("outbox").put(o); });
   const pending = (await db.all("outbox")).length; if (keys !== k) return;
@@ -506,7 +511,7 @@ async function pull() {
   const here = new Map((await db.all<RawItem>("items")).map((i) => [i.id, i])), waiting = new Map((await db.all<Outgoing>("outbox")).map((o) => [o.id, o])), seen = new Set<string>();
   const writes = (v: string) => readRoster(profile.vaults[v]).members.find((m) => m.id === me.id)!.role !== "reader";
   /** Quello che il server ha perso o riportato indietro riparte da qui. */
-  const again = async (id: string, vault: string, baseRev: number): Promise<Outgoing | null> => { const d = state.items.get(id)?.data; return d && !waiting.has(id) && writes(vault) ? { id, vault, baseRev, stamp: uuid(), box: await c.sealJson(k.account, X.out(id), d) } : null; };
+  const again = async (id: string, vault: string, baseRev: number): Promise<Outgoing | null> => { const d = state.items.get(id)?.data; return d && !waiting.has(id) && writes(vault) ? { id, vault, baseRev, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, vault), d) } : null; };
   /** Sotto questo contatore una voce non si accetta: e' gia' stata eliminata o vista piu' avanti. Riparte solo con un ripristino, che si vede. */
   const floor: Record<string, number> = rewound ? {} : ((await db.get<Record<string, number>>("floor")) ?? {});
   /** In coda, ma mai sopra qualcosa che l'utente ha salvato in questo momento. */
@@ -526,7 +531,7 @@ async function pull() {
       const entry = state.items.get(i.id), ours = mine && entry && !entry.pending && entry.data.n === mine.n ? entry.data : null;
       // dopo un ripristino la voce e' stata modificata di nuovo: vale quella, e la nostra resta accanto come copia
       if (rewound && inc && ours && inc.updatedAt > ours.updatedAt) {
-        if (SAME(inc) !== SAME(ours)) { const vault = writes(i.vault) ? i.vault : personalId, id = await copyId("copia", i.id, ours.updatedAt); if (vault) outs.push({ id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id), conflicting(ours)) }); }
+        if (SAME(inc) !== SAME(ours)) { const vault = writes(i.vault) ? i.vault : personalId, id = await copyId("copia", i.id, ours.updatedAt); if (vault) outs.push({ id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, vault), conflicting(ours)) }); }
       } else if (mine && n < (mine.n ?? 0)) { const o = await again(i.id, i.vault, i.rev); if (o) outs.push(o); return; }
       put.push({ ...i, n, u: inc?.updatedAt });
     }));
@@ -547,7 +552,7 @@ async function pull() {
     else if (!keep.has(i.vault)) {
       const d = state.items.get(i.id)?.data, was = old.find((v) => v.id === i.vault); drop.push(i.id); floor[i.id] = i.n ?? 0;
       // in viaggio le casseforti mancanti sono nascoste, non perse: copiarle nella Personale vorrebbe dire portarle in viaggio
-      if (rewound && !me.travel && d && personalId && was && state.vaults.find((v) => v.id === was.id)?.role === "owner") { const id = await copyId("ritrovata", me.id, i.id); outs.push({ id, vault: personalId, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id), { ...d, n: 1 }) }); }
+      if (rewound && !me.travel && d && personalId && was && state.vaults.find((v) => v.id === was.id)?.role === "owner") { const id = await copyId("ritrovata", me.id, i.id); outs.push({ id, vault: personalId, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, personalId), { ...d, n: 1 }) }); }
     }
   }
   // le chiavi e gli avvisi di casseforti che non arrivano piu' (tolte, o nascoste per il viaggio) non restano in memoria
@@ -569,7 +574,7 @@ async function push(): Promise<boolean> {
   for (const o of out) {
     const k = keys; if (!k) return false;
     const local = await db.one<RawItem>("items", o.id);
-    const vk = k.vaults.get(o.vault), data = o.box === null ? null : await c.openJson<Item>(k.account, X.out(o.id), o.box);
+    const vk = k.vaults.get(o.vault), data = o.box === null ? null : await openOut(k.account, o);
     const settle = async (next: Outgoing | null, rev?: number, blob?: string | null) => { if (keys !== k) throw new ApiError(0, { error: "rete" }); await db.write(async (s) => {
       const now = await db.done<Outgoing | undefined>(s("outbox").get(o.id));
       if (rev && blob) s("items").put({ id: o.id, vault: o.vault, blob, keyVersion: vk!.version, rev, deleted: false, at: Date.now(), n: data!.n ?? 0, u: data!.updatedAt } satisfies RawItem);
@@ -577,7 +582,7 @@ async function push(): Promise<boolean> {
       // modificata di nuovo mentre partiva: resta in coda, ma parte dalla versione appena salvata
       if (now?.stamp === o.stamp) { s("outbox").delete(o.id); if (next) s("outbox").put(next); } else if (now && rev) s("outbox").put({ ...now, baseRev: rev });
     }); };
-    const copy = async (vault: string, why: string): Promise<Outgoing> => { const id = uuid(), d = { ...data!, title: `${data!.title} (${why})`, n: 1 }; return { id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id), d) }; };
+    const copy = async (vault: string, why: string): Promise<Outgoing> => { const id = uuid(), d = { ...data!, title: `${data!.title} (${why})`, n: 1 }; return { id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, vault), d) }; };
     const personal = state.vaults.find((v) => v.kind === "personal")?.id, vault = state.vaults.find((v) => v.id === o.vault), role = vault?.role;
     if (vault?.frozen && data) { care.set("invio", t(`"${vault.name}" è ferma perché il server ne manda una versione non valida: le modifiche restano su questo dispositivo. Sposta le voci in un'altra cassaforte.`, `"${vault.name}" is on hold because the server sends an invalid version of it: changes stay on this device. Move its items to another vault.`)); continue; }
     // l'accesso alla cassaforte e' finito mentre si era offline: quello che e' stato scritto va nella Personale
