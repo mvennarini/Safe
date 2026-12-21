@@ -17,6 +17,8 @@ tell application "Finder"
     set toolbar visible of container window to false
     set statusbar visible of container window to false
     set the bounds of container window to {200, 120, 860, 548}
+    delay 0.5
+    set the bounds of container window to {200, 120, 860, 548}
     set o to the icon view options of container window
     set arrangement of o to not arranged
     set icon size of o to 112
