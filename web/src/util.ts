@@ -1,4 +1,4 @@
-import { t } from "./i18n.ts";
+import { lang, t } from "./i18n.ts";
 import { getState } from "./engine.ts";
 import { APP, native } from "./app.ts";
 import type { Item, Kind } from "./types.ts";
@@ -42,6 +42,8 @@ const SETS = { lower: "abcdefghijklmnopqrstuvwxyz", upper: "ABCDEFGHIJKLMNOPQRST
 let words: string[] | null = null;
 async function wordList() {
   if (words) return words;
+  // le parole nella lingua dell'app: in inglese la lista dell'EFF, fatta apposta; in italiano le parole comuni del dizionario di zxcvbn
+  if (lang === "en") return (words = (await import("./parole-en.ts")).default.split(" "));
   const m = (await import("@zxcvbn-ts/language-it")).dictionary["commonWords-it"] as string[];
   return (words = [...new Set(m.filter((w) => /^[a-z]{4,8}$/.test(w)))].slice(0, 7776));
 }

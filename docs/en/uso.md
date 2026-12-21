@@ -46,7 +46,7 @@ Common fields:
 - **Tags**: separated by commas, up to 20 per item.
 - **Icon**: one of Safe's icons, the site's icon (downloaded by the server, see [Security](sicurezza.md)), an uploaded image or an image link. It is shrunk to under 12 KB and stored encrypted inside the item.
 
-In the editor, password strength is shown as you type, "Generate" creates a password with the generator's settings, the button next to it opens the same options as the generator (presets, type, length, characters, symbols) and each change makes a new password, and for the 2FA key you can paste a screenshot of the QR code or pick it with the "QR" button. Cmd+S or Ctrl+S saves, Esc closes (asking whether to discard your changes).
+In the editor, password strength is shown as you type, "Generate" creates a password with the generator's settings, the button next to it opens the same options as the generator (presets, type, length, characters, symbols) and each change makes a new password, and for the 2FA key you can paste a screenshot of the QR code or pick it with the "QR" button. Attachments (up to 25 MB each) can be picked or dropped while you create the item: they are encrypted and uploaded when you save. Cmd+S or Ctrl+S saves, Esc closes (asking whether to discard your changes).
 
 An encrypted item takes up at most about 220 KB: very long texts belong in attachments.
 
@@ -104,7 +104,7 @@ Everything happens on the device, using the browser's cryptographic random numbe
 | Mode | Length | Default | Options |
 |---|---|---|---|
 | **Characters** | 8 to 64 | 24 | Lowercase, uppercase, numbers, symbols; allowed symbols (all or only the most common); minimum number of digits and symbols; avoid look-alike characters (`I l 1 O 0 o \|`); characters never to use |
-| **Words** | 3 to 12 words | 6 | Common Italian words of 4-8 letters taken from a list of a few thousand; separator; capitalised first letter; an added number |
+| **Words** | 3 to 12 words | 6 | In the app's language: in English the 7,776 words of the EFF Large Wordlist, in Italian common words of 4-8 letters from a list of a few thousand; separator; capitalised first letter; an added number |
 | **Digits** (PIN) | 4 to 12 | 6 | Digits only, for locks, cards and phones |
 
 Presets: **Strongest** (32 characters, all symbols, at least 2 numbers and 2 symbols), **Compatible** (20 characters, common symbols), **No symbols** (20 characters), **Memorable** (5 words with hyphens, capitalised, one number).

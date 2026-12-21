@@ -25,7 +25,7 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 - **Voci di 12 tipi**: accessi, carte, note, reti Wi-Fi, identità, documenti, conti bancari, server, database, chiavi SSH, credenziali API, licenze. Dettagli in [Uso quotidiano](uso.md).
 - **Codici 2FA dentro le voci**: Safe mostra il codice (da 6 a 8 cifre, di solito ogni 30 secondi), con la chiave letta anche da una schermata del QR. Importa tutti i codici di Google Authenticator dalle schermate della sua esportazione.
 - **Cartelle, preferiti, etichette, ricerca rapida** con Cmd+K o Ctrl+K, scorciatoie da tastiera.
-- **Generatore** di password casuali, di parole italiane da ricordare e di PIN, tutto sul dispositivo.
+- **Generatore** di password casuali, di parole da ricordare (in italiano o in inglese) e di PIN, tutto sul dispositivo.
 - **Pagina Salute**: password deboli, ripetute, ferme da più di due anni, comparse nei furti di dati noti (Have I Been Pwned, senza mai mandare la password), scadenze di carte e documenti, doppioni.
 - **Cronologia** delle ultime 20 password di ogni voce, **cestino**, **allegati** cifrati fino a 25 MB.
 - **Più persone**: casseforti condivise con tre ruoli (proprietario, può modificare, solo leggere), condivisione di una singola voce, link a tempo per chi non ha Safe.

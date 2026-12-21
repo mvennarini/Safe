@@ -97,6 +97,6 @@ npx playwright install chromium && node test/e2e.mjs   # the full path in a brow
 
 [How the cryptography works](docs/en/crittografia.md) · [Security and limits](SECURITY.md) · Licence [AGPL-3.0](LICENSE)
 
-Designed and built by Michele Vennarini with the help of AI tools.
+Designed and built by Michele Vennarini with the help of AI tools. English passphrases use the [EFF Large Wordlist](https://www.eff.org/dice) (CC BY 3.0 US).
 
 Full documentation in English: [docs/en/README.md](docs/en/README.md). In Italian: [docs/README.md](docs/README.md).

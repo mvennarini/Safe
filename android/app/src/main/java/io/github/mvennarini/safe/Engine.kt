@@ -76,6 +76,7 @@ class Engine(private val ctx: Context, private val cartella: Cartella? = null) {
         return true
       }
     }
+    val lang = if (java.util.Locale.getDefault().language == "it") "it" else "en"
     val boot = """
       <!doctype html><html><head><meta charset="utf-8"><script>
       // N: come in JavaScriptCore su iPhone. Le funzioni con risposta differita passano da un numero.
@@ -89,6 +90,8 @@ class Engine(private val ctx: Context, private val cartella: Cartella? = null) {
       globalThis.__fetched = (id, r) => { const cb = cbs.get(id); cbs.delete(id); if (cb) cb(r); };
       // le richieste arrivano per numero: il resto (anche il corpo, che puo' essere grande) lo legge la pagina
       globalThis.__req = (id) => { const r = JSON.parse(AN.req(id)); safeRequest(id, r.m, r.p, JSON.stringify(r.h), AN.body(id)); };
+      // la lingua dei messaggi del nucleo, come su iPhone: quella del telefono (italiano, altrimenti inglese)
+      globalThis.SAFE_ENV = { SAFE_LANG: '$lang' };
       </script><script src="$BASE/core.js"></script></head><body></body></html>
     """.trimIndent()
     w.loadDataWithBaseURL("$BASE/", boot, "text/html", "utf-8", null)

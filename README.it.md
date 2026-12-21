@@ -97,6 +97,6 @@ npx playwright install chromium && node test/e2e.mjs   # percorso completo in un
 
 [Come funziona la crittografia](docs/crittografia.md) · [Sicurezza e limiti](SECURITY.it.md) · Licenza [AGPL-3.0](LICENSE)
 
-Ideato e realizzato da Michele Vennarini con il supporto di strumenti di IA.
+Ideato e realizzato da Michele Vennarini con il supporto di strumenti di IA. Le password a parole in inglese usano la [EFF Large Wordlist](https://www.eff.org/dice) (CC BY 3.0 US).
 
 Documentazione completa in italiano: [docs/README.md](docs/README.md). In inglese: [docs/en/README.md](docs/en/README.md).

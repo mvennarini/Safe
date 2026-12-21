@@ -25,7 +25,7 @@ Today it is not meant for large organizations: there are no groups, no central p
 - **12 item types**: logins, cards, notes, Wi-Fi networks, identities, documents, bank accounts, servers, databases, SSH keys, API credentials, licenses. Details in [Everyday use](uso.md).
 - **2FA codes inside items**: Safe shows the code (6 to 8 digits, usually every 30 seconds), and can read the key from a screenshot of the QR code too. It imports all your Google Authenticator codes from screenshots of its export.
 - **Folders, favorites, tags, quick search** with Cmd+K or Ctrl+K, keyboard shortcuts.
-- **Generator** for random passwords, memorable Italian words and PINs, all on the device.
+- **Generator** for random passwords, memorable words (in English or Italian) and PINs, all on the device.
 - **Health page**: weak passwords, reused ones, ones unchanged for more than two years, ones that appeared in known data breaches (Have I Been Pwned, without ever sending the password), expiry dates of cards and documents, duplicates.
 - **History** of the last 20 passwords of each item, **trash**, encrypted **attachments** up to 25 MB.
 - **Several people**: shared vaults with three roles (owner, can edit, read only), sharing of a single item, time-limited links for people who do not have Safe.

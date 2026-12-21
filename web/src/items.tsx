@@ -241,9 +241,14 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
 }
 
 /** Allegati: si cifrano qui con una chiave loro, che resta dentro la voce. */
+const MAX_FILE = 25 * 1048576, tooBig = (f: File) => safe.fail(t(`"${f.name}" supera i 25 MB.`, `"${f.name}" is over 25 MB.`));
+async function attach(id: string, list: File[]) {
+  let cur = safe.getState().items.get(id)!;
+  for (const f of list) { if (f.size > MAX_FILE) throw tooBig(f); const a = await safe.uploadFile(cur.vault, cur.id, f, f.name); cur = safe.getState().items.get(id)!; await safe.save(cur.vault, cur.id, { ...cur.data, files: [...(cur.data.files ?? []), a] }, cur); cur = safe.getState().items.get(id)!; }
+}
 function Files({ e, rw }: { e: Entry; rw: boolean }) {
   const files = e.data.files ?? [], pick = useRef<HTMLInputElement>(null), { busy, error, run } = useAction(), [drop, setDrop] = useState<Attachment | null>(null), [over, setOver] = useState(false);
-  const add = (list: FileList | File[]) => void run(async () => { let cur = safe.getState().items.get(e.id)!; for (const f of [...list]) { if (f.size > 25 * 1048576) throw safe.fail(t(`"${f.name}" supera i 25 MB.`, `"${f.name}" is over 25 MB.`)); const a = await safe.uploadFile(cur.vault, cur.id, f, f.name); cur = safe.getState().items.get(e.id)!; await safe.save(cur.vault, cur.id, { ...cur.data, files: [...(cur.data.files ?? []), a] }, cur); cur = safe.getState().items.get(e.id)!; } toast(t("Allegato", "Attached")); });
+  const add = (list: FileList | File[]) => void run(async () => { await attach(e.id, [...list]); toast(t("Allegato", "Attached")); });
   const get = (a: Attachment) => void run(async () => { await saveBlob(a.name, await safe.openFile(e.vault, a)); });
   const del = (a: Attachment) => void run(async () => { const cur = safe.getState().items.get(e.id)!; await safe.save(cur.vault, cur.id, { ...cur.data, files: (cur.data.files ?? []).filter((x) => x.id !== a.id) }, cur); await safe.dropFile(a.id).catch(() => {}); setDrop(null); });
   if (!files.length && !rw) return null;
@@ -293,6 +298,19 @@ function SharePeople({ e, close, moved }: { e: Entry; close: () => void; moved: 
 }
 export const Avatar = ({ name }: { name: string }) => <span className="avatar" aria-hidden="true">{name.split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase()}</span>;
 
+// ---------- allegati scelti mentre si scrive la voce: si cifrano e caricano al salvataggio ----------
+function NewFiles({ list, set }: { list: File[]; set: (l: File[]) => void }) {
+  const pick = useRef<HTMLInputElement>(null), [over, setOver] = useState(false), [err, setErr] = useState("");
+  const add = (fs: FileList) => { const ok = [...fs].filter((f) => f.size <= MAX_FILE), big = [...fs].find((f) => f.size > MAX_FILE); setErr(big ? tooBig(big).message : ""); if (ok.length) set([...list, ...ok]); };
+  return <div className="field"><span className="field__l">{t("Allegati", "Attachments")}</span>
+    <section className={`files${over ? " is-over" : ""}`} onDragOver={(ev) => { if (ev.dataTransfer.types.includes("Files")) { ev.preventDefault(); setOver(true); } }} onDragLeave={() => setOver(false)} onDrop={(ev) => { if (!ev.dataTransfer.files.length) return; ev.preventDefault(); setOver(false); add(ev.dataTransfer.files); }}>
+      {list.length ? <ul className="lines">{list.map((f, i) => <li key={i} className="line"><Icon name="attach" size={18} /><div className="line__txt"><div className="line__v">{f.name}</div><small>{size(f.size)}</small></div><div className="line__end"><IconBtn icon="x" label={t("Togli", "Remove")} onClick={() => set(list.filter((_, k) => k !== i))} /></div></li>)}</ul> : null}
+      <button type="button" className="files__add" onClick={() => pick.current?.click()}><Icon name="attach" size={18} />{t("Allega un file, o trascinalo qui", "Attach a file, or drop it here")}<small>{t("Fino a 25 MB, cifrato quando salvi", "Up to 25 MB, encrypted when you save")}</small></button>
+      <input ref={pick} type="file" multiple hidden onChange={(ev) => { if (ev.target.files?.length) add(ev.target.files); ev.target.value = ""; }} />
+      {err ? <Notice>{err}</Notice> : null}
+    </section></div>;
+}
+
 // ---------- icona di una voce ----------
 function IconPick({ d, up }: { d: Item; up: (p: Partial<Item>) => void }) {
   const [open, setOpen] = useState(false), [link, setLink] = useState(""), file = useRef<HTMLInputElement>(null), { busy, error, setError, run } = useAction(), site = d.urls?.find((u) => host(u)) ?? (d.extra?.endpoint || d.extra?.host);
@@ -316,16 +334,16 @@ function IconPick({ d, up }: { d: Item; up: (p: Partial<Item>) => void }) {
 
 // ---------- modifica ----------
 function Editor({ start, close }: { start: { id: string | null; data: Item; vault: string; base?: Entry }; close: (id?: string) => void }) {
-  const s = useSafe(), [d, setD] = useState<Item>(start.data), [vault, setVault] = useState(start.vault), [leave, setLeave] = useState(false), [where, setWhere] = useState(false), [tags, setTags] = useState((start.data.tags ?? []).join(", ")), up = (p: Partial<Item>) => setD((x) => ({ ...x, ...p })), { busy, error, setError, run } = useAction(), def = TYPES[d.type];
+  const s = useSafe(), [pend, setPend] = useState<File[]>([]), [d, setD] = useState<Item>(start.data), [vault, setVault] = useState(start.vault), [leave, setLeave] = useState(false), [where, setWhere] = useState(false), [tags, setTags] = useState((start.data.tags ?? []).join(", ")), up = (p: Partial<Item>) => setD((x) => ({ ...x, ...p })), { busy, error, setError, run } = useAction(), def = TYPES[d.type];
   const v = s.vaults.find((x) => x.id === vault), look = d.folder ? lookOf(vault, d.folder) : {};
-  const dirty = JSON.stringify(d) !== JSON.stringify(start.data) || vault !== start.vault || tags !== (start.data.tags ?? []).join(", "), quit = () => (dirty ? setLeave(true) : close());
+  const dirty = pend.length > 0 || JSON.stringify(d) !== JSON.stringify(start.data) || vault !== start.vault || tags !== (start.data.tags ?? []).join(", "), quit = () => (dirty ? setLeave(true) : close());
   const xs = (k: string) => ({ value: d.extra?.[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => up({ extra: { ...d.extra, [k]: e.target.value } }) });
   const save = () => {
     if (!d.title.trim()) return setError(t("Dai un nome alla voce.", "Give the item a name."));
     if (d.totp?.trim() && !parseOtp(d.totp)) return setError(t("La chiave 2FA non è valida.", "The 2FA key is not valid."));
     const extra = Object.fromEntries(Object.entries(d.extra ?? {}).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x));
     const clean: Item = { ...d, title: d.title.trim(), urls: d.urls?.map((u) => u.trim()).filter(Boolean), fields: d.fields?.filter((f) => f.label || f.value), totp: d.totp?.trim() || undefined, extra: Object.keys(extra).length ? extra : undefined, tags: [...new Set(tags.split(",").map((x) => x.trim()).filter(Boolean))].slice(0, 20), folder: d.folder ? cleanPath(d.folder) || undefined : undefined };
-    void run(async () => { let id = await safe.save(start.vault, start.id, clean, start.base); if (vault !== start.vault) id = await safe.move(id, vault); close(id); });
+    void run(async () => { let id = await safe.save(start.vault, start.id, clean, start.base); if (vault !== start.vault) id = await safe.move(id, vault); if (pend.length) await attach(id, pend).catch((x) => toast(safe.message(x), "err")); close(id); });
   };
   // le opzioni del generatore anche qui: cambiandole la password si rigenera subito; restano salvate come nel Generatore
   const [gOpen, setGOpen] = useState(false), [gOpt, setGOpt] = useState(genPrefs);
@@ -358,6 +376,7 @@ function Editor({ start, close }: { start: { id: string | null; data: Item; vaul
       <div className="field"><label htmlFor="notes">{t("Note", "Notes")}</label><textarea id="notes" rows={d.type === "note" ? 10 : 3} spellCheck={false} autoCorrect="off" autoCapitalize="off" value={d.notes ?? ""} onChange={(e) => up({ notes: e.target.value })} /></div>
       <div className="row"><Btn sm icon="plus" onClick={() => up({ fields: [...(d.fields ?? []), { label: "", value: "", hidden: false }] })}>{t("Aggiungi un campo", "Add a field")}</Btn></div>
       <Field label={t("Etichette", "Tags")} value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("lavoro, famiglia", "work, family")} hint={t("Separate da virgole.", "Separated by commas.")} autoComplete="off" />
+      <NewFiles list={pend} set={setPend} />
       <IconPick d={d} up={up} />
       {error ? <Notice>{error}</Notice> : null}
       <div className="editor__acts"><Btn onClick={quit}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" type="submit" busy={busy}>{t("Salva", "Save")}</Btn></div>

@@ -46,7 +46,7 @@ Campi comuni:
 - **Etichette**: separate da virgole, al massimo 20 per voce.
 - **Icona**: una delle icone di Safe, quella del sito (la scarica il server, vedi [Sicurezza](sicurezza.md)), un'immagine caricata o il link di un'immagine. Viene rimpicciolita a meno di 12 KB e salvata cifrata dentro la voce.
 
-Nell'editor la forza della password si vede mentre scrivi, "Genera" ne crea una con le impostazioni del generatore, il pulsante accanto apre le stesse opzioni del generatore (modelli, tipo, lunghezza, caratteri, simboli) e ogni modifica rigenera la password, e nella chiave 2FA puoi incollare la schermata del QR o sceglierla con il pulsante "QR". Cmd+S o Ctrl+S salva, Esc chiude (chiedendo se scartare le modifiche).
+Nell'editor la forza della password si vede mentre scrivi, "Genera" ne crea una con le impostazioni del generatore, il pulsante accanto apre le stesse opzioni del generatore (modelli, tipo, lunghezza, caratteri, simboli) e ogni modifica rigenera la password, e nella chiave 2FA puoi incollare la schermata del QR o sceglierla con il pulsante "QR". Gli allegati (fino a 25 MB ciascuno) si scelgono o si trascinano già mentre crei la voce: si cifrano e si caricano quando salvi. Cmd+S o Ctrl+S salva, Esc chiude (chiedendo se scartare le modifiche).
 
 Una voce cifrata occupa al massimo circa 220 KB: testi molto lunghi vanno negli allegati.
 
@@ -104,7 +104,7 @@ Tutto avviene sul dispositivo, con il generatore crittografico del browser e sen
 | Modo | Lunghezza | Predefinito | Opzioni |
 |---|---|---|---|
 | **Caratteri** | da 8 a 64 | 24 | Minuscole, maiuscole, numeri, simboli; simboli ammessi (tutti o solo i più comuni); almeno quanti numeri e simboli; evita caratteri simili (`I l 1 O 0 o \|`); caratteri da non usare mai |
-| **Parole** | da 3 a 12 parole | 6 | Parole italiane comuni di 4-8 lettere prese da un elenco di alcune migliaia; separatore; iniziale maiuscola; un numero aggiunto |
+| **Parole** | da 3 a 12 parole | 6 | Nella lingua dell'app: in italiano parole comuni di 4-8 lettere prese da un elenco di alcune migliaia, in inglese le 7776 parole della EFF Large Wordlist; separatore; iniziale maiuscola; un numero aggiunto |
 | **Cifre** (PIN) | da 4 a 12 | 6 | Solo cifre, per lucchetti, carte e telefoni |
 
 Modelli pronti: **Massima** (32 caratteri, tutti i simboli, almeno 2 numeri e 2 simboli), **Compatibile** (20 caratteri, simboli comuni), **Senza simboli** (20 caratteri), **Da ricordare** (5 parole con trattino, iniziali maiuscole, un numero).
