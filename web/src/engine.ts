@@ -15,12 +15,15 @@ export interface Invite { token: string; admin: string; adminHash: string; recov
 export interface State {
   phase: Phase; link: "online" | "offline" | "login"; syncing: boolean; pending: number; me: RawMe | null; people: Person[]; vaults: Vault[]; offers: Offer[]; items: Map<string, Entry>; profile: Profile | null;
   alerts: string[]; device: Device | null; invite: Invite | null; prefill: { email: string; key: string } | null; update: boolean;
+  /** avvisi sull'account visti dal server (accessi, tentativi falliti, dispositivi); seen: fin dove sono stati letti */
+  notices: { seen: number; list: Notice[] };
 }
+export interface Notice { id: number; at: number; kind: string; ip: string; detail: string | null; device: string | null }
 export interface Device { userId: string; email: string; name: string; secretKey: string }
 interface Outgoing { id: string; vault: string; baseRev: number; stamp: string; box: string | null; /** l'id era gia' preso sul server */ taken?: boolean }
 
 const PREFS: Prefs = { autoLock: 5, clearClipboard: 30 };
-let state: State = { phase: "boot", link: "offline", syncing: false, pending: 0, me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], device: null, invite: null, prefill: null, update: false };
+let state: State = { phase: "boot", link: "offline", syncing: false, pending: 0, me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], device: null, invite: null, prefill: null, update: false, notices: { seen: 0, list: [] } };
 const subs = new Set<() => void>();
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const getState = () => state;
@@ -34,14 +37,20 @@ export class ApiError extends Error { status: number; code: string; data: any; c
 let confirmer: (() => Promise<boolean>) | null = null;
 export const setConfirmer = (f: typeof confirmer) => { confirmer = f; };
 
+// ---------- estensione per i browser ----------
+// Il server e' altrove (base) e la sessione viaggia nell'intestazione X-Safe-Sessione invece che in un cookie; keep la conserva.
+export const remote: { base: string; token: string | null; keep: (t: string | null) => void } = { base: "", token: null, keep: () => {} };
+const net = (headers: Record<string, string> = {}): RequestInit => (remote.base ? { credentials: "omit", headers: { ...headers, ...(remote.token ? { "X-Safe-Sessione": remote.token } : {}) } } : { credentials: "same-origin", headers });
+const took = (data: any) => { if (remote.base && data && "sessione" in data) { remote.token = data.sessione; remote.keep(remote.token); } };
+
 export async function call<T = any>(method: string, path: string, body?: unknown, again = true): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`/api${path}`, { method, credentials: "same-origin", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(path.startsWith("/sync") || path.endsWith("/chiave") ? 120000 : 15000), ...(method === "GET" ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }) });
+    r = await fetch(`${remote.base}/api${path}`, { method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(path.startsWith("/sync") || path.endsWith("/chiave") ? 120000 : 15000), ...(method === "GET" ? net() : { ...net({ "Content-Type": "application/json" }), body: JSON.stringify(body ?? {}) }) });
   } catch { throw new ApiError(0, { error: "rete" }); }
   // un proxy o una pagina di accesso Wi-Fi possono rispondere al posto del server: senza JSON e' come essere offline
   if (!(r.headers.get("content-type") ?? "").includes("application/json")) throw new ApiError(0, { error: "rete" });
-  const data = await r.json();
+  const data = await r.json(); took(data);
   if (r.ok) return data;
   if (r.status === 403 && data.error === "conferma" && again && confirmer) { if (await confirmer()) return call(method, path, body, false); throw new ApiError(403, { error: "annullato" }); }
   throw new ApiError(r.status, data);
@@ -84,7 +93,8 @@ const argon: c.Argon = (password, salt, kdf) => new Promise((ok, no) => {
 });
 const deviceName = () => {
   const u = navigator.userAgent, os = /iPhone/.test(u) ? "iPhone" : /iPad/.test(u) ? "iPad" : /Android/.test(u) ? "Android" : /Mac/.test(u) ? (navigator.maxTouchPoints > 1 ? "iPad" : "Mac") : /Windows/.test(u) ? "Windows" : /Linux/.test(u) ? "Linux" : "?";
-  return `${os}, ${/Edg\//.test(u) ? "Edge" : /Firefox\//.test(u) ? "Firefox" : /Chrome\//.test(u) ? "Chromium" : /Safari\//.test(u) ? "Safari" : "browser"}`;
+  const br = /Edg\//.test(u) ? "Edge" : /Firefox\//.test(u) ? "Firefox" : /Chrome\//.test(u) ? "Chromium" : /Safari\//.test(u) ? "Safari" : "browser";
+  return remote.base ? `${os}, ${t(`estensione ${br}`, `${br} extension`)}` : `${os}, ${br}`;
 };
 
 // ---------- contesti: ogni blocco vale in un posto solo ----------
@@ -392,7 +402,7 @@ async function resume(): Promise<boolean> {
 }
 
 // ---------- blocco ----------
-const CLOSED = { me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [] };
+const CLOSED = { me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], notices: { seen: 0, list: [] } };
 const tabs = new BroadcastChannel("safe");
 /** Vale per tutte le schede, e chiude anche la conferma recente: una console aperta non puo' approfittarne. */
 let fx: (() => Promise<void>) | null = null, locking = false;
@@ -568,6 +578,7 @@ async function pull() {
   };
   const walk = async (first: { items: RawItem[]; next: string | null }, more: (next: string) => string) => { for (let p = first; ; p = await call("GET", more(p.next!))) { await apply(p.items); if (!p.next) return; } };
   await walk(r, (n) => `/sync?since=${since}&epoca=${r.epoch}&dopo=${n}`);
+  if (r.notices) gotNotices(r.notices);
   for (const id of accepted) await call("POST", `/casseforti/${id}/accetta`);
   for (const id of ready) if (accepted.includes(id) || (!loaded[id] && !r.full)) { const u = `/casseforti/${id}/voci`; await walk(await call("GET", u), (n) => `${u}?dopo=${n}`); }
   // il database e' tornato indietro (copia ripristinata): le voci nate dopo sono rimaste solo sui dispositivi
@@ -608,6 +619,23 @@ async function pull() {
   for (const id of gone) await call("DELETE", `/persi/${id}`).catch(() => {});
   await load();
 }
+// ---------- avvisi sull'account ----------
+const fresh: ((n: Notice[]) => void)[] = [];
+/** Chi vuole sapere degli avvisi appena arrivati (per la notifica di sistema): una volta sola per avviso e per dispositivo. */
+export const onNotice = (f: (n: Notice[]) => void) => { fresh.push(f); };
+function gotNotices(n: { seen: number; list: Notice[] }) {
+  const key = `avvisi-mostrati-${state.me?.id ?? ""}`, shown = Math.max(Number(localStorage.getItem(key)) || 0, n.seen), news = n.list.filter((x) => x.id > shown);
+  patch({ notices: n });
+  // il primo giro su un dispositivo nuovo non suona per la storia: si segna solo dove si e' arrivati
+  if (localStorage.getItem(key) !== null && news.length) for (const f of fresh) f(news);
+  localStorage.setItem(key, String(Math.max(shown, n.list[0]?.id ?? 0)));
+}
+/** Segna come letti gli avvisi su tutti i dispositivi. */
+export async function seeNotices() {
+  const top = state.notices.list[0]?.id ?? 0; if (top <= state.notices.seen) return;
+  patch({ notices: { ...state.notices, seen: top } }); await call("POST", "/avvisi/visti", { id: top }).catch(() => {});
+}
+
 /** Manda le modifiche fatte qui. true se serve rileggere. */
 async function push(): Promise<boolean> {
   const out = await db.all<Outgoing>("outbox"); if (!out.length) return false;
@@ -680,13 +708,27 @@ export async function saveProfile(p: Partial<Profile>) {
   }
 }
 
-let live: EventSource | null = null, retry = 0;
+let live: EventSource | null = null, retry = 0, stream: AbortController | null = null;
 function startLive() {
-  stopLive(); const es = (live = new EventSource("/api/live"));
+  stopLive();
+  if (remote.base) { liveFetch(); return; }
+  const es = (live = new EventSource("/api/live"));
   es.onmessage = (e) => { if (e.data === "novita") void sync(); };
   es.onerror = () => { if (es.readyState === EventSource.CLOSED && live === es) { clearTimeout(retry); void sync(); /* se la sessione e' stata revocata si scopre subito */ retry = window.setTimeout(() => { if (keys) { startLive(); void sync(); } }, 30000); } };
 }
-function stopLive() { live?.close(); live = null; clearTimeout(retry); }
+function stopLive() { live?.close(); live = null; stream?.abort(); stream = null; clearTimeout(retry); }
+/** Nell'estensione: EventSource non manda intestazioni, quindi lo stesso canale letto con fetch. */
+function liveFetch() {
+  const ac = (stream = new AbortController());
+  void (async () => {
+    try {
+      const r = await fetch(`${remote.base}/api/live`, { ...net(), cache: "no-store", signal: ac.signal });
+      const rd = r.body!.getReader(), dec = new TextDecoder();
+      for (;;) { const { done, value } = await rd.read(); if (done) break; if (dec.decode(value).includes("novita")) void sync(); }
+    } catch { /* chiuso o rete assente */ }
+    if (stream === ac) { void sync(); retry = window.setTimeout(() => { if (keys && stream === ac) startLive(); }, 30000); }
+  })();
+}
 
 // ---------- casseforti e persone ----------
 const person = (id: string) => { const p = state.people.find((x) => x.id === id); if (!p) throw new ApiError(404, { error: "non_trovato" }); if (p.changed) throw fail(t(`La chiave di ${p.name} è cambiata: prima confrontate i numeri di sicurezza.`, `${p.name}'s key has changed: compare safety numbers first.`)); return p; };
@@ -804,7 +846,7 @@ const FILE_MAX = 25 * 1024 * 1024;
 /** Byte verso e dal server, fuori da JSON (25 MB in base64 sarebbero un terzo in piu'). Gli errori arrivano comunque in JSON. */
 async function bytes(method: string, path: string, body?: Bytes): Promise<Response> {
   let r: Response;
-  try { r = await fetch(`/api${path}`, { method, credentials: "same-origin", cache: "no-store", redirect: "error", signal: AbortSignal.timeout(300000), ...(body ? { headers: { "Content-Type": "application/octet-stream" }, body } : {}) }); }
+  try { r = await fetch(`${remote.base}/api${path}`, { method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(300000), ...(body ? { ...net({ "Content-Type": "application/octet-stream" }), body } : net()) }); }
   catch { throw new ApiError(0, { error: "rete" }); }
   if (r.ok) return r;
   if (!(r.headers.get("content-type") ?? "").includes("application/json")) throw new ApiError(0, { error: "rete" });

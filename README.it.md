@@ -13,6 +13,8 @@ Password manager da ospitare in casa propria. Le password si cifrano nel browser
 - Accesso con password principale e 2FA obbligatoria, oppure passkey (Face ID, impronta, chiave fisica)
 - App installabile (PWA) che si apre, legge e modifica senza rete, poi si sincronizza
 - App per Mac, Windows, iPhone e Android che funzionano anche senza server: solo sul dispositivo, con una cartella sincronizzata (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) o collegate al tuo server; con Touch ID, Face ID o l'impronta
+- Estensione per Chrome e gli altri Chromium, Firefox e Safari: riempie i moduli di accesso sul sito giusto dopo un clic, propone di salvare le password nuove
+- Avvisi sull'account su ogni dispositivo: nuovi accessi, tentativi falliti, password e 2FA cambiati, dispositivi scollegati
 - Generatore, controllo di password deboli e ripetute, tutto sul dispositivo
 - Importa da Bitwarden, Vaultwarden, Chrome, Safari, Firefox; esporta in un file cifrato
 - Italiano e inglese
@@ -62,6 +64,8 @@ Per chi vuole solo l'app, senza server. Alla prima apertura si sceglie dove vive
 | Windows | `./windows/build.sh` (Node 22.18; `makensis` per il programma d'installazione) | [L'app per Windows](docs/app-windows.md) |
 | iPhone e iPad | `./ios/build.sh` (Xcode, XcodeGen) | [L'app per iPhone e iPad](docs/app-iphone.md) |
 | Android | `./android/build.sh` (Android SDK, Java 21) | [L'app per Android](docs/app-android.md) |
+
+L'estensione per i browser si collega al tuo server: `node extension/build.mjs` costruisce le versioni per Chromium e Firefox, `./extension/safari.sh` quella per Safari. Vedi [L'estensione per i browser](docs/estensione.md).
 
 ## Copie di sicurezza
 

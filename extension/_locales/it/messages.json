@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Safe" },
+  "description": { "message": "Riempi e salva le password dal tuo server Safe. Cifrate sul tuo dispositivo; nessun nostro servizio online." },
+  "action": { "message": "Apri Safe" }
+}

@@ -183,10 +183,13 @@ Not from the app. However, someone who controls both the server and an administr
 Only on `localhost`, to try it out. On a network you need HTTPS with a certificate your devices recognise.
 
 **Does Safe fill in website forms by itself?**
-No. There is no browser extension: you copy and paste, helped by quick search (Cmd+K or Ctrl+K) and automatic clipboard clearing.
+With the browser extension yes, after you click the keyhole in the field or in the extension window: see [The browser extension](estensione.md). Without the extension you copy and paste, helped by quick search (Cmd+K or Ctrl+K) and automatic clipboard clearing.
+
+**The extension does not offer the item on a site.**
+Safe only offers it if the address saved in the item is the same site or one of its subdomains. Open the item and add the address of the site where you sign in; meanwhile you can search for it in the extension window.
 
 **Is there an app for iPhone or Android?**
-Not a native app. Safe installs as a web app from the browser (see [Getting started](primi-passi.md)) and also works offline. For the Mac there is a real app, which also works without a server: see [The Mac app](app-mac.md).
+Yes, and for Mac and Windows too: see [The iPhone and iPad app](app-iphone.md), [The Android app](app-android.md), [The Mac app](app-mac.md) and [The Windows app](app-windows.md). Otherwise Safe installs as a web app from the browser (see [Getting started](primi-passi.md)) and also works offline.
 
 **The Mac app does not open.**
 If macOS says the developer cannot be verified, open it with a right-click and then **Open**: builds made from the source code are not notarized. If it opens but says the internal server does not start, the reason is written in `~/Library/Logs/Safe/server.log`.

@@ -183,10 +183,13 @@ Dall'app no. Chi controlla sia il server sia un account amministratore, però, h
 Solo su `localhost`, per provarlo. In rete serve HTTPS con un certificato che i dispositivi riconoscono.
 
 **Safe riempie da solo i moduli dei siti?**
-No. Non c'è un'estensione per i browser: si copia e incolla, aiutati dalla ricerca rapida (Cmd+K o Ctrl+K) e dallo svuotamento automatico degli appunti.
+Con l'estensione per i browser sì, dopo un tuo clic sulla serratura nel campo o nella finestra dell'estensione: vedi [L'estensione per i browser](estensione.md). Senza estensione si copia e incolla, aiutati dalla ricerca rapida (Cmd+K o Ctrl+K) e dallo svuotamento automatico degli appunti.
+
+**L'estensione non mi propone la voce su un sito.**
+Safe la offre solo se l'indirizzo salvato nella voce è lo stesso sito o un suo sottodominio. Apri la voce e aggiungi l'indirizzo del sito dove accedi; intanto puoi cercarla nella finestra dell'estensione.
 
 **C'è un'app per iPhone o Android?**
-Non un'app nativa. Safe si installa come app web dal browser (vedi [Primi passi](primi-passi.md)) e funziona anche offline. Per il Mac c'è un'app vera, che funziona anche senza server: vedi [L'app per Mac](app-mac.md).
+Sì, e anche per Mac e Windows: vedi [L'app per iPhone e iPad](app-iphone.md), [L'app per Android](app-android.md), [L'app per Mac](app-mac.md) e [L'app per Windows](app-windows.md). Altrimenti Safe si installa come app web dal browser (vedi [Primi passi](primi-passi.md)) e funziona anche offline.
 
 **L'app per Mac non si apre.**
 Se macOS dice che lo sviluppatore non è verificato, aprila con clic destro e poi **Apri**: le build costruite dal codice non sono notarizzate. Se si apre ma dice che il server interno non parte, il motivo è scritto in `~/Library/Logs/Safe/server.log`.

@@ -210,13 +210,25 @@ Changes made offline wait in a queue on the device, encrypted with your account 
 
 The internals are described in [Architecture](architettura.md).
 
+## Account notices
+
+Safe tells you what happens to your account, on all your signed-in devices: a new sign-in (with the device and IP address), an attempt with the wrong password, the right password with the wrong 2FA code, a sign-in with the recovery kit, a change of master password or 2FA app, new backup codes or kit, passkeys added or removed, a device signed out, and what an administrator does to your account (password reset, suspension, role change).
+
+- **At the top of the app**: an "Account activity" box with the unread notices. **It was me** marks them as read on all devices; **Check devices** takes you to the settings, where you can sign out anything you do not recognise. Failed attempts and unusual sign-ins are in red.
+- **As system notifications**: in the Mac, Windows, iPhone and Android apps, and in the browser extension. In the browser it needs permission: Settings, Account activity, System notifications, **Turn on**.
+- **In Settings, Account activity**: the last 30 notices, with date and time.
+
+What you do from a device is not reported to that device, only to the others. On a newly signed-in device old notices appear in the list but do not ring as notifications.
+
+If a notice does not add up (a sign-in you did not make, repeated failed attempts): change your master password, sign out the devices you do not recognise and, if the 2FA code was right, renew two-step verification too.
+
 ## Signing out of a device
 
 Settings, Your data, "Sign out of this device" deletes the local copy: the data stays on the server. If there are changes that have not synced yet, Safe warns that they will be lost. To get back in you will need your password, secret key and 2FA, or a passkey.
 
 ## Language
 
-Settings, Behaviour, Language: Italian or English. Safe always starts in Italian, even if the browser is set to English; the choice applies to that browser and reloads the page.
+Settings, Behaviour, Language: Italian or English. Without a choice Safe follows the system language: Italian for those who use it, English for everyone else. The choice applies to that browser and reloads the page.
 
 ## Exporting
 

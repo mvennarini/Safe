@@ -100,6 +100,8 @@ What it can still do: not answer, hide updates, make items or vaults disappear, 
 
 Keys in plain text (account, vaults, identity) exist only in memory, and only while Safe is open and unlocked.
 
+**The browser extension** keeps the same things in the extension's own storage, which website pages cannot read, plus the server address and the session token (in plain text: whoever takes it can sync the encrypted blocks, not open them). Passwords leave the extension's engine only towards its own window, or towards a website's page for that site's items and after a click. The server accepts the token in the `X-Safe-Sessione` header only from extension origins: an ordinary page cannot use it. Details in [The browser extension](estensione.md#security).
+
 ## Server defences
 
 **Sign-in and sessions**

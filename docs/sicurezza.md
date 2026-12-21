@@ -100,6 +100,8 @@ Cosa può comunque fare: non rispondere, nascondere aggiornamenti, far sparire v
 
 Le chiavi in chiaro (account, casseforti, identità) stanno solo in memoria, solo mentre Safe è aperta e sbloccata.
 
+**L'estensione per i browser** tiene le stesse cose nella memoria propria dell'estensione, che le pagine dei siti non possono leggere, più l'indirizzo del server e il gettone di sessione (in chiaro: chi lo prende può sincronizzare i blocchi cifrati, non aprirli). Le password escono dal motore dell'estensione solo verso la sua finestra, o verso la pagina di un sito per le voci di quel sito e dopo un clic. Il server accetta il gettone nell'intestazione `X-Safe-Sessione` solo dalle origini delle estensioni: una pagina qualunque non può usarlo. Dettagli in [L'estensione per i browser](estensione.md#sicurezza).
+
 ## Difese del server
 
 **Accesso e sessioni**

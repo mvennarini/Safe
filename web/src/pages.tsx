@@ -1,4 +1,5 @@
 // Salute, condivisi, impostazioni, amministrazione.
+import { ActivityCard } from "./notices.tsx";
 import { APP, APP_CARD, BIO, BIO_TITLE, BIO_WITH, DEVICE, LOCAL, native } from "./app.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { idHash } from "../../core/crypto.ts";
@@ -115,6 +116,7 @@ export function Settings() {
     </section>
     {LOCAL ? (APP?.folders === false ? null : <FolderCard />) : <section className="card"><h2>{t("Dispositivi", "Devices")}</h2>{row(t("Aggiungi dispositivo", "Add device"), t("Mostra un QR con la chiave segreta, da inquadrare col telefono.", "Shows a QR with your secret key, to scan with your phone."), <Btn sm icon="device" onClick={() => setDlg("device")}>{t("Mostra il QR", "Show QR")}</Btn>)}
       {log ? log.devices.map((d) => <div className="set" key={d.id}><div><b><Icon name="device" size={18} /> {d.device || "?"}{d.current ? ` (${t("questo", "this one")})` : ""}</b><p className="muted small">{d.ip} · {ago(d.seenAt)}{d.ended ? ` · ${t("deve accedere di nuovo", "needs to sign in again")}` : ""}</p></div>{d.current ? null : <Btn sm kind="danger" onClick={() => void run(async () => { await safe.call("DELETE", `/dispositivi/${d.id}`); load(); toast(t("Scollegato: cancellerà i dati alla prossima connessione", "Disconnected: it will erase its data next time it connects")); })}>{t("Scollega", "Disconnect")}</Btn>}</div>) : <p className="muted small">{t("L'elenco dei dispositivi si vede quando il server è raggiungibile.", "The device list shows when the server is reachable.")}</p>}</section>}
+    {LOCAL ? null : <ActivityCard />}
     <section className="card"><h2>{t("Comportamento", "Behaviour")}</h2>
       <div className="set"><div><b>{t("Blocco automatico", "Auto-lock")}</b><p className="muted small">{t("Quando non usi Safe per un po'.", "When you have not used Safe for a while.")}</p></div><Seg label={t("Blocco automatico", "Auto-lock")} value={prefs.autoLock} set={(autoLock) => pref({ autoLock })} options={[1, 5, 15, 60].map((v) => ({ v, l: v < 60 ? `${v} min` : t("1 ora", "1 hour") }))} /></div>
       <div className="set"><div><b>{t("Svuota gli appunti", "Clear clipboard")}</b><p className="muted small">{t("Dopo aver copiato una password.", "After copying a password.")}</p></div><Seg label={t("Svuota gli appunti", "Clear clipboard")} value={prefs.clearClipboard} set={(clearClipboard) => pref({ clearClipboard })} options={[15, 30, 60, 0].map((v) => ({ v, l: v ? `${v} s` : t("Mai", "Never") }))} /></div>

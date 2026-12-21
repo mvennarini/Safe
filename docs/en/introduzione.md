@@ -31,6 +31,8 @@ Today it is not meant for large organizations: there are no groups, no central p
 - **Several people**: shared vaults with three roles (owner, can edit, read only), sharing of a single item, time-limited links for people who do not have Safe.
 - **Sign-in** with a master password, a secret key and mandatory two-step verification, or with a passkey (Face ID, fingerprint, security key).
 - **Recovery**: backup codes, recovery kit, reset assisted by an administrator with the person present.
+- **Browser extension** (Chrome and the other Chromium browsers, Firefox, Safari): fills sign-in forms on the right sites and offers to save new passwords. See [The browser extension](estensione.md).
+- **Account notices** on all devices: new sign-ins, failed attempts, password and 2FA changes, devices signed out.
 - **Travel mode**: removes the vaults you choose from your devices, for border checks.
 - **Import** from Bitwarden and Vaultwarden (unencrypted JSON), from CSV (Chrome, Safari, Firefox and others) and from a Safe file; **export** to a file encrypted with a password of your choice.
 - **Automatic backups** of the database every day, keeping the last 7.
@@ -40,8 +42,8 @@ Today it is not meant for large organizations: there are no groups, no central p
 
 These things do not exist today. If you need them, Safe is not the right tool yet.
 
-- **No browser extension and no automatic form filling.** To sign in to a site you copy the username and password from Safe (the clipboard clears itself) and paste them.
-- **No native app** for iPhone, Android or Windows. Safe is an installable web app (PWA), with security consequences explained in [Security](sicurezza.md). The Mac is the exception: [the Mac app](app-mac.md) also works without a server, on its own or with a synced folder.
+- **Extension and apps not in the stores yet.** The browser extension is installed by hand (see [The browser extension](estensione.md)); the Mac, Windows, iPhone and Android apps are downloaded from the releases or built from the source. No Linux app: there you use the installable web app.
+- **No form filling from the apps**: in the phone and computer apps you copy and paste (the clipboard clears itself); filling exists only with the extension, and always after a click from you.
 - **No professional external security review.** The code has automated tests, but no outside party has examined it yet. Keep a copy of your important passwords somewhere else too until you trust it.
 - **No certification** from any body.
 - No user groups, no SSO, no documented public API for outside integrations (the API exists, but it is the app's internal one, described in [Architecture](architettura.md)).

@@ -44,6 +44,10 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
 | `web/src/trust.ts` | Trust in people's keys and in rosters |
 | `web/src/passkey.ts` | Passkeys with the PRF extension |
+| `web/src/notices.tsx`, `notice-text.ts` | Account notices: banner, list, system notifications |
+| `extension/src/host.ts` | The browser extension: Safe's engine (`engine.ts`) connected to the server, answering the popup and the pages |
+| `extension/src/content.ts`, `popup.tsx`, `bg-chrome.ts` | Keyhole in fields and save offer; extension window; Chrome service worker that opens the offscreen document |
+| `extension/build.mjs`, `extension/safari.sh` | Build the Chromium (MV3), Firefox (MV2) and Safari (Mac app) versions |
 | `web/src/argon.worker.ts` | Argon2id in a Web Worker |
 | `web/src/tools.ts` | SSH keys, Google Authenticator exports, QR codes from images, icons |
 | `web/src/util.ts` | Item types and their fields, TOTP, search, import |
@@ -68,6 +72,10 @@ First sign-in on a device, with a password:
 With a passkey: `POST /api/passkey/accesso` returns the challenge, the device signs it and computes the PRF secret, `POST /api/passkey/accesso/fine` verifies the signature and opens the session. The passkey counts as the second factor on its own (user verification is required).
 
 **Unlock** on a device that is already connected: no request to the server. The browser recomputes `wrap` from the password and the local secret key (or from the passkey's PRF) and opens the account key from the local copy. This is why unlocking works offline.
+
+**Browser extension**: the same steps, but the session does not travel in a cookie. The extension's requests (origin `chrome-extension://`, `moz-extension://` or `safari-web-extension://`) send the token in the `X-Safe-Sessione` header and get it back in the `sessione` field of the JSON answer. The server accepts the header only from those origins, or from requests with no `Origin`; for everything else only the cookie counts.
+
+**Account notices**: every row of the activity log (`audit`) records the session that produced it. `GET /api/sync` returns in `notices` the last 30 events about the person (sign-ins, failed attempts, password, 2FA and passkey changes, devices, an administrator's actions), minus those of the asking session, and how far they have been read (`users.notices_seen`). `POST /api/avvisi/visti` marks them as read; the `/api/live` channel tells the other devices.
 
 **Recent confirmation**: `POST /api/conferma` (or with a passkey) marks the session as confirmed for 5 minutes. Sensitive operations require it; `POST /api/blocco` cancels it.
 
@@ -137,7 +145,7 @@ Attempt limits are in [Security](sicurezza.md).
 
 ## API
 
-All routes are under `/api`, speak JSON and use the session cookie. Every request that is not a `GET` must have an `Origin` equal to `SAFE_URL`. Errors have the form `{"error": "<codice>"}` with the appropriate HTTP status (for example `429` with `{"error":"attendi","secondi":30}`).
+All routes are under `/api`, speak JSON and use the session cookie. Every request that is not a `GET` must have an `Origin` equal to `SAFE_URL`; the browser extension is the exception, using the `X-Safe-Sessione` header (see above). Errors have the form `{"error": "<codice>"}` with the appropriate HTTP status (for example `429` with `{"error":"attendi","secondi":30}`).
 
 The API serves the Safe app: **it is not a stable public API** and may change between versions. There is no supported way to use it from scripts or other programs; even if you tried, the data arrives encrypted and has to be opened with the account's keys.
 
@@ -213,6 +221,7 @@ The API serves the Safe app: **it is not a stable public API** and may change be
 | `DELETE /passkey/:id` | Removes a passkey | Confirmation |
 | `GET /dispositivi` | List of sessions | |
 | `DELETE /dispositivi/:id` | Disconnects a device | |
+| `POST /avvisi/visti` | Marks notices as read up to a number | |
 
 ### Administration
 
@@ -254,5 +263,6 @@ Locally (`SAFE_URL` not set or `http://localhost:7233`) the server accepts HTTP 
 - `test/api.test.ts`: the server's rules, route by route (permissions, quotas, limits, confirmations, roster, travel mode, reset).
 - `test/tools.test.ts`: SSH keys, imports, QR codes.
 - `test/e2e.mjs`: a full run in a real browser with Playwright, from sign-up to sharing to offline use, including against a server that lies.
+- `test/e2e-estensione.mjs`: notices between two devices and the Chrome extension, from connecting to filling, against a real server.
 
-The first three run with `npm test` (Node's test runner). The end-to-end run is started separately with `node test/e2e.mjs` after `npm run build`.
+The first three run with `npm test` (Node's test runner). The end-to-end runs are started separately with `node test/e2e.mjs` after `npm run build`, and with `node test/e2e-estensione.mjs` after `node extension/build.mjs` as well.

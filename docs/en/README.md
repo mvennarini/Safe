@@ -11,6 +11,7 @@
 - [The Windows app](app-windows.md)
 - [The iPhone and iPad app](app-iphone.md)
 - [The Android app](app-android.md)
+- [The browser extension](estensione.md)
 
 ## Using Safe
 

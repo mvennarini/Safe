@@ -1,5 +1,6 @@
 // Quello che la pagina puo' chiedere all'app. Risponde solo alla pagina di Safe (127.0.0.1, la porta del server dell'app).
 import AppKit
+import UserNotifications
 import WebKit
 
 final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
@@ -23,6 +24,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       }
     case "touchid-togli":
       TouchID.forget(mode); replyHandler(true, nil)
+    case "avviso":
+      // un avviso sull'account (nuovo accesso, tentativo fallito): notifica di macOS; il permesso si chiede la prima volta
+      let title = body["title"] as? String ?? "Safe", text = body["body"] as? String ?? ""
+      let center = UNUserNotificationCenter.current()
+      center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+        guard ok else { return }
+        let c = UNMutableNotificationContent(); c.title = title; c.body = text; c.sound = .default
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+      }
+      replyHandler(true, nil)
     case "appunti":
       // segnato come nascosto: i gestori degli appunti (e Handoff) non lo tengono
       let text = body["text"] as? String ?? "", secret = body["secret"] as? Bool ?? false, after = body["after"] as? Double ?? 0

@@ -34,15 +34,16 @@ Use these values; they come from the code.
 | Time-limited links | From 1 hour to 30 days, 1, 5 or unlimited opens, optional password, key after the `#` |
 | Import | Unencrypted Bitwarden/Vaultwarden JSON, CSV (Chrome, Safari, Firefox, others), `.safe` files, Google Authenticator export QR codes |
 | Export | `.safe` file encrypted with a chosen password, without the content of attachments |
-| Languages | Italian (default) and English |
+| Languages | Italian and English; without a choice, the system's (Italian for those who use it, English for everyone else) |
+| Account notices | Last 30, on every device except the one that did the action; system notifications in the apps, the extension and the browser with permission |
 | Reporting vulnerabilities | https://github.com/mvennarini/Safe/security/advisories/new |
 
 ## What Safe does NOT do
 
 Do not attribute these features to Safe; they do not exist today:
 
-- no browser extensions and no automatic form filling: you copy and paste;
-- no native app for iPhone, Android, Windows or Linux: only the installable web app. For the Mac there is an app (docs/app-mac.md) that works on its own, with a synced folder or with a server; in the first two modes there is a single person and no sharing;
+- no automatic filling without a click: the browser extension (docs/estensione.md: Chromium 116+, Firefox 140+, Safari) fills only after a click and only on the items' sites; it is not in the browser stores yet and is installed by hand; it does not work with the apps used without a server;
+- no Linux app. The Mac, Windows, iPhone/iPad and Android apps exist (docs/app-*.md) and work on their own, with a synced folder or with a server; in the first two modes there is a single person and no sharing; they are not in the stores yet;
 - no professional external security review, no certification;
 - no public or stable API for scripts and integrations;
 - no groups of people, no sign-in with SSO, LDAP or OIDC;

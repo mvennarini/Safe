@@ -11,6 +11,7 @@
 - [L'app per Windows](app-windows.md)
 - [L'app per iPhone e iPad](app-iphone.md)
 - [L'app per Android](app-android.md)
+- [L'estensione per i browser](estensione.md)
 
 ## Usare Safe
 

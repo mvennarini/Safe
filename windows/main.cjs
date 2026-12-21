@@ -2,7 +2,7 @@
 // codice di server/, eseguito dal Node che sta dentro Electron) solo su 127.0.0.1, e la finestra con la pagina.
 // Il gettone che apre la porta passa sullo standard input del server, mai nell'ambiente; chiusa l'app, il server esce.
 "use strict";
-const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, session, shell, Menu } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, powerMonitor, session, shell, Menu, Notification } = require("electron");
 const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -176,6 +176,7 @@ ipcMain.handle("native", async (e, m) => {
   if (!ours(e.senderFrame?.url ?? "") || e.senderFrame !== e.sender.mainFrame) throw new Error("Richiesta non valida.");
   switch (m?.op) {
     case "touchid-stato": return false;
+    case "avviso": { if (Notification.isSupported()) new Notification({ title: String(m.title ?? "Safe").slice(0, 120), body: String(m.body ?? "").slice(0, 300) }).show(); return true; }
     case "appunti": {
       // un segreto copiato si toglie dopo il tempo scelto, ma solo se negli appunti c'e' ancora lui
       const text = String(m.text ?? ""); clipboard.writeText(text); clearTimeout(clipTimer); clip = m.secret ? text : null;

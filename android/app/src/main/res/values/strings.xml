@@ -25,4 +25,5 @@
   <string name="start_failed_message">%1$s\n\nYour data has not been touched.</string>
   <string name="retry">Try again</string>
   <string name="change_mode">Change mode</string>
+  <string name="notices_channel">Account activity</string>
 </resources>

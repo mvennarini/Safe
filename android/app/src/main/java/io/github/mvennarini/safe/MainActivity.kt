@@ -248,6 +248,17 @@ class MainActivity : Activity() {
   private val clipClear = Runnable { clearClip() }
   private val clipWatch = ClipboardManager.OnPrimaryClipChangedListener { clipChanged = true }
 
+  /** Un avviso sull'account (nuovo accesso, tentativo fallito) come notifica di Android; il permesso si chiede la prima volta. */
+  private fun notify(title: String, text: String) {
+    if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41); return
+    }
+    val nm = getSystemService(android.app.NotificationManager::class.java)
+    nm.createNotificationChannel(android.app.NotificationChannel("avvisi", getString(R.string.notices_channel), android.app.NotificationManager.IMPORTANCE_HIGH))
+    val open = android.app.PendingIntent.getActivity(this, 0, android.content.Intent(this, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), android.app.PendingIntent.FLAG_IMMUTABLE)
+    nm.notify((System.currentTimeMillis() % Int.MAX_VALUE).toInt(), android.app.Notification.Builder(this, "avvisi").setSmallIcon(R.drawable.ic_notifica).setContentTitle(title.take(120)).setContentText(text.take(300)).setStyle(android.app.Notification.BigTextStyle().bigText(text.take(300))).setContentIntent(open).setAutoCancel(true).build())
+  }
+
   private fun bridge(m: JSONObject, r: JavaScriptReplyProxy) {
     val id = m.optInt("id")
     var answered = false
@@ -256,6 +267,7 @@ class MainActivity : Activity() {
     val user = m.optString("user")
     when (m.optString("op")) {
       "touchid-stato" -> ok(bio.available && bio.has(mode, user))
+      "avviso" -> { notify(m.optString("title", "Safe"), m.optString("body")); ok(true) }
       "touchid-salva" -> {
         val k = runCatching { Base64.decode(m.optString("key"), Base64.URL_SAFE) }.getOrNull()
         if (!bio.available || k == null || k.size != 32) return no(getString(R.string.bio_unavailable))

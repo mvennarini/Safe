@@ -42,6 +42,10 @@ browser (app React, PWA)                       server (Node.js)                 
 | `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
 | `web/src/trust.ts` | Fiducia nelle chiavi delle persone e nei registri |
 | `web/src/passkey.ts` | Passkey con estensione PRF |
+| `web/src/notices.tsx`, `notice-text.ts` | Avvisi sull'account: riquadro, elenco, notifiche di sistema |
+| `extension/src/host.ts` | L'estensione per i browser: il motore di Safe (`engine.ts`) collegato al server, che risponde al popup e alle pagine |
+| `extension/src/content.ts`, `popup.tsx`, `bg-chrome.ts` | Serratura nei campi e proposta di salvataggio; finestra dell'estensione; service worker di Chrome che apre il documento offscreen |
+| `extension/build.mjs`, `extension/safari.sh` | Costruiscono le versioni per Chromium (MV3), Firefox (MV2) e Safari (app per Mac) |
 | `web/src/argon.worker.ts` | Argon2id in un Web Worker |
 | `web/src/tools.ts` | Chiavi SSH, esportazioni di Google Authenticator, QR dalle immagini, icone |
 | `web/src/util.ts` | Tipi di voce e loro campi, TOTP, ricerca, importazione |
@@ -66,6 +70,10 @@ Primo accesso su un dispositivo, con password:
 Con una passkey: `POST /api/passkey/accesso` dà la sfida, il dispositivo firma e calcola il segreto PRF, `POST /api/passkey/accesso/fine` verifica la firma e apre la sessione. La passkey vale da sola come secondo fattore (verifica dell'utente obbligatoria).
 
 **Sblocco** su un dispositivo già collegato: nessuna richiesta al server. Il browser ricalcola `wrap` dalla password e dalla chiave segreta locale (o dal PRF della passkey) e apre la chiave account dalla copia locale. Per questo lo sblocco funziona offline.
+
+**Estensione per i browser**: gli stessi passi, ma la sessione non viaggia in un cookie. Le richieste dell'estensione (origine `chrome-extension://`, `moz-extension://` o `safari-web-extension://`) mandano il gettone nell'intestazione `X-Safe-Sessione` e lo ricevono nel campo `sessione` della risposta JSON. Il server accetta l'intestazione solo da quelle origini, o da richieste senza `Origin`; per tutte le altre vale solo il cookie.
+
+**Avvisi sull'account**: ogni riga del registro (`audit`) ricorda la sessione che l'ha prodotta. `GET /api/sync` restituisce in `notices` gli ultimi 30 eventi che riguardano la persona (accessi, tentativi falliti, cambi di password, 2FA, passkey, dispositivi, azioni di un amministratore), tolti quelli della sessione che chiede, e fin dove li ha letti (`users.notices_seen`). `POST /api/avvisi/visti` li segna come letti; il canale `/api/live` avvisa gli altri dispositivi.
 
 **Conferma recente**: `POST /api/conferma` (o con passkey) segna la sessione come confermata per 5 minuti. Le operazioni delicate la richiedono; `POST /api/blocco` la annulla.
 
@@ -135,7 +143,7 @@ I limiti sui tentativi sono in [Sicurezza](sicurezza.md).
 
 ## API
 
-Tutte le rotte stanno sotto `/api`, parlano JSON e usano il cookie di sessione. Ogni richiesta che non è `GET` deve avere `Origin` uguale a `SAFE_URL`. Gli errori hanno la forma `{"error": "<codice>"}` con lo stato HTTP adatto (per esempio `429` con `{"error":"attendi","secondi":30}`).
+Tutte le rotte stanno sotto `/api`, parlano JSON e usano il cookie di sessione. Ogni richiesta che non è `GET` deve avere `Origin` uguale a `SAFE_URL`; fa eccezione l'estensione per i browser, che usa l'intestazione `X-Safe-Sessione` (vedi sopra). Gli errori hanno la forma `{"error": "<codice>"}` con lo stato HTTP adatto (per esempio `429` con `{"error":"attendi","secondi":30}`).
 
 L'API serve l'app di Safe: **non è un'API pubblica stabile** e può cambiare fra una versione e l'altra. Non c'è un modo previsto per usarla da script o da altri programmi; anche volendo, i dati arrivano cifrati e vanno aperti con le chiavi dell'account.
 
@@ -211,6 +219,7 @@ L'API serve l'app di Safe: **non è un'API pubblica stabile** e può cambiare fr
 | `DELETE /passkey/:id` | Toglie una passkey | Conferma |
 | `GET /dispositivi` | Elenco delle sessioni | |
 | `DELETE /dispositivi/:id` | Scollega un dispositivo | |
+| `POST /avvisi/visti` | Segna come letti gli avvisi fino a un numero | |
 
 ### Amministrazione
 
@@ -252,5 +261,6 @@ In locale (`SAFE_URL` non impostato o `http://localhost:7233`) il server accetta
 - `test/api.test.ts`: le regole del server, rotta per rotta (permessi, quote, limiti, conferme, registro, modalità viaggio, reset).
 - `test/tools.test.ts`: chiavi SSH, importazioni, QR.
 - `test/e2e.mjs`: una prova completa in un browser vero con Playwright, dalla registrazione alla condivisione, all'uso offline, anche contro un server che mente.
+- `test/e2e-estensione.mjs`: gli avvisi fra due dispositivi e l'estensione per Chrome, dal collegamento al riempimento, contro un server vero.
 
-I primi tre girano con `npm test` (il test runner di Node). La prova end-to-end si lancia a parte con `node test/e2e.mjs` dopo `npm run build`.
+I primi tre girano con `npm test` (il test runner di Node). Le prove end-to-end si lanciano a parte con `node test/e2e.mjs` dopo `npm run build`, e con `node test/e2e-estensione.mjs` dopo anche `node extension/build.mjs`.

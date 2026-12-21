@@ -19,3 +19,5 @@ android/local.properties
 android/*.jks
 android/.kotlin/
 android/build/
+extension/dist/
+extension/build/

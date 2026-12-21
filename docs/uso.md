@@ -210,13 +210,25 @@ Le modifiche fatte offline restano in una coda sul dispositivo, cifrate con la c
 
 Il funzionamento interno è in [Architettura](architettura.md).
 
+## Avvisi sull'account
+
+Safe ti avvisa di quello che succede al tuo account, su tutti i dispositivi collegati: un nuovo accesso (con il dispositivo e l'indirizzo IP), un tentativo con la password sbagliata, la password giusta con il codice 2FA sbagliato, un accesso con il kit di recupero, il cambio della password principale o dell'app 2FA, codici di riserva o kit nuovi, passkey aggiunte o tolte, un dispositivo scollegato, e quello che fa un amministratore sul tuo account (reset della password, sospensione, cambio di ruolo).
+
+- **In cima all'app**: un riquadro "Novità sul tuo account" con gli avvisi non letti. **Ero io, ok** li segna come letti su tutti i dispositivi; **Controlla i dispositivi** porta alle impostazioni, dove puoi scollegare quello che non riconosci. I tentativi falliti e gli accessi insoliti sono in rosso.
+- **Come notifica del sistema**: nelle app per Mac, Windows, iPhone e Android, e nell'estensione per i browser. Nel browser serve il permesso: Impostazioni, Attività dell'account, Notifiche del sistema, **Attiva**.
+- **In Impostazioni, Attività dell'account**: gli ultimi 30 avvisi, con data e ora.
+
+Quello che fai da un dispositivo non viene segnalato a quel dispositivo, solo agli altri. Su un dispositivo appena collegato gli avvisi vecchi compaiono nell'elenco ma non suonano come notifiche.
+
+Se un avviso non ti torna (un accesso che non hai fatto, tentativi falliti ripetuti): cambia la password principale, scollega i dispositivi che non riconosci e, se il codice 2FA era giusto, rinnova anche la verifica in due passaggi.
+
 ## Uscire da un dispositivo
 
 Impostazioni, I tuoi dati, "Esci da questo dispositivo" cancella la copia locale: i dati restano sul server. Se ci sono modifiche non ancora sincronizzate, Safe avvisa che andranno perse. Per rientrare serviranno password, chiave segreta e 2FA, oppure una passkey.
 
 ## Lingua
 
-Impostazioni, Comportamento, Lingua: italiano o inglese. Safe parte sempre in italiano, anche con il browser in inglese; la scelta vale per quel browser e ricarica la pagina.
+Impostazioni, Comportamento, Lingua: italiano o inglese. Senza una scelta Safe usa la lingua del sistema: italiano per chi lo usa, inglese per tutti gli altri. La scelta vale per quel browser e ricarica la pagina.
 
 ## Esportare
 

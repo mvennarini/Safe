@@ -86,7 +86,7 @@ export function api(o: Options): Route[] {
   };
 
   const audit = (r: Req, action: string, actor: string | null, target: string | null = null, detail: string | null = null) =>
-    s.run("INSERT INTO audit (at, actor, target, action, ip, detail) VALUES (?, ?, ?, ?, ?, ?)", Date.now(), actor, target, action, r.ip, detail);
+    s.run("INSERT INTO audit (at, actor, target, action, ip, detail, session) VALUES (?, ?, ?, ?, ?, ?, ?)", Date.now(), actor, target, action, r.ip, detail, r.sid ?? null);
 
   // ---------- sessioni ----------
   interface Me { user: Row; session: Row }
@@ -104,6 +104,7 @@ export function api(o: Options): Route[] {
     const user = s.get("SELECT * FROM users WHERE id = ?", ss.user_id)!;
     if (user.status !== "active") throw new Err(401, "revocato");
     if (now - ss.seen_at > MIN) s.run("UPDATE sessions SET seen_at = ?, ip = ? WHERE id = ?", now, r.ip, ss.id);
+    r.sid = ss.id;
     return { user, session: ss };
   }
   /** Le operazioni delicate vogliono la password o la passkey negli ultimi 5 minuti. */
@@ -114,7 +115,8 @@ export function api(o: Options): Route[] {
     // quelle chiuse si ricordano due anni: un dispositivo revocato deve saperlo anche se torna in rete dopo mesi
     s.run("DELETE FROM sessions WHERE (ended IS NULL AND seen_at < ?) OR seen_at < ?", now - ABSOLUTE, now - 730 * DAY);
     if (r.cookie) s.run("UPDATE sessions SET ended = 'uscito' WHERE hash = ? AND (ended IS NULL OR ended = 'password')", sha(r.cookie));
-    s.run("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)", crypto.randomUUID(), sha(t), user.id, typeof device === "string" ? device.slice(0, 80) : "", r.ip, now, now, now + REAUTH);
+    r.sid = crypto.randomUUID();
+    s.run("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)", r.sid, sha(t), user.id, typeof device === "string" ? device.slice(0, 80) : "", r.ip, now, now, now + REAUTH);
     r.setCookie = t;
   }
   /** "revocato" fa anche cancellare la copia locale al dispositivo; "password" chiede solo di rientrare. */
@@ -131,6 +133,16 @@ export function api(o: Options): Route[] {
   const ping = (ids: Iterable<string>) => { for (const u of new Set(ids)) for (const l of live.get(u) ?? []) l.res.write("data: novita\n\n"); };
   if (o.bus) o.bus.notify = () => ping(s.all("SELECT id FROM users").map((u) => u.id as string));
   const everyone = () => s.all("SELECT id FROM users").map((u) => u.id as string);
+
+  // ---------- avvisi alla persona: cosa e' successo al suo account, visto dal server (quindi anche quello che un intruso non puo' nascondere) ----------
+  // le sue azioni che contano per la sicurezza, se fatte da un altro dispositivo; e quelle su di lei: tentativi falliti, interventi dell'amministratore
+  const OWN = ["accesso", "kit_usato", "password_cambiata", "2fa_cambiata", "codici_nuovi", "kit_nuovo", "passkey_aggiunta", "passkey_tolta", "dispositivo_revocato"];
+  const ABOUT = ["accesso_fallito", "codice_errato", "password_reimpostata", "sospensione", "riattivazione", "ruolo"];
+  const IN = (l: string[]) => `(${l.map(() => "?").join(", ")})`;
+  const notices = (userId: string, session: string) => s.all(
+    `SELECT a.id, a.at, a.action kind, a.ip, a.detail, se.device FROM audit a LEFT JOIN sessions se ON se.id = a.session
+     WHERE ((a.actor = ? AND a.action IN ${IN(OWN)}) OR (a.target = ? AND a.action IN ${IN(ABOUT)})) AND coalesce(a.session, '') <> ? ORDER BY a.id DESC LIMIT 30`,
+    userId, ...OWN, userId, ...ABOUT, session);
   // chi e' in viaggio con questa cassaforte nascosta non riceve nemmeno l'avviso che e' cambiata
   const membersOf = (v: string) => s.all("SELECT m.user_id FROM members m JOIN users u ON u.id = m.user_id WHERE m.vault_id = ? AND NOT (m.hide AND u.travel)", v).map((m) => m.user_id as string);
   setInterval(() => { for (const set of live.values()) for (const l of set) l.res.write(": ok\n\n"); }, 25e3).unref();
@@ -275,7 +287,7 @@ export function api(o: Options): Route[] {
     if (w) throw new Err(429, "attendi", { secondi: w });
     const u = s.get("SELECT * FROM users WHERE email = ?", mail);
     const ok = same(hashAuth(u?.id ?? "nessuno", blob(auth, "auth", 43, 43)), u?.[field] ?? keyed(s.key, "finto", mail));
-    if (!u || !ok) { limits.fail(keys[0]); limits.fail(keys[1], 20); if (u) audit(r, "accesso_fallito", null, u.id); throw new Err(403, "credenziali"); }
+    if (!u || !ok) { limits.fail(keys[0]); limits.fail(keys[1], 20); if (u) { audit(r, "accesso_fallito", null, u.id); ping([u.id]); } throw new Err(403, "credenziali"); }
     if (u.status !== "active") throw new Err(403, "sospeso");
     limits.clear(...keys);
     return u;
@@ -284,9 +296,9 @@ export function api(o: Options): Route[] {
   const loginCode: Handler = (r) => {
     const p = peek(r.body.token, "accesso"), u = s.get("SELECT * FROM users WHERE id = ? AND status = 'active'", p.userId);
     if (!u) throw new Err(410, "scaduto");
-    if (!secondFactor(u, r.body.code)) { audit(r, "codice_errato", null, u.id); throw new Err(403, "codice"); }
+    if (!secondFactor(u, r.body.code)) { audit(r, "codice_errato", null, u.id); ping([u.id]); throw new Err(403, "codice"); }
     pending.delete(sha(r.body.token));
-    startSession(r, u, r.body.device); audit(r, "accesso", u.id, null, "password");
+    startSession(r, u, r.body.device); audit(r, "accesso", u.id, null, "password"); ping([u.id]);
     return { me: bundle(u) };
   };
 
@@ -313,7 +325,7 @@ export function api(o: Options): Route[] {
   }
   const passkeyLogin: Handler = async (r) => {
     const { u, k } = await passkeyCheck(r, "passkey-accesso");
-    startSession(r, u, r.body.device); audit(r, "accesso", u.id, null, "passkey");
+    startSession(r, u, r.body.device); audit(r, "accesso", u.id, null, "passkey"); ping([u.id]);
     return { me: bundle(u), passkey: k.id };
   };
   const passkeyAddBegin: Handler = async (r) => {
@@ -348,12 +360,12 @@ export function api(o: Options): Route[] {
   }
   const cursor = (v: string | null): [number, string] => { const m = /^(\d{1,15})\.([A-Za-z0-9_-]{16,64})$/.exec(v ?? ""); return v === null ? [-1, ""] : m ? [Number(m[1]), m[2]] : bad("dopo"); };
   const sync: Handler = (r) => {
-    const { user } = me(r), after = r.query.get("dopo"), [cr, ci] = cursor(after), was = Number(r.query.get("since") ?? 0) || 0, known = reached(r.query.get("epoca"), was), since = known ? was : 0, rev = s.rev();
+    const { user, session } = me(r), after = r.query.get("dopo"), [cr, ci] = cursor(after), was = Number(r.query.get("since") ?? 0) || 0, known = reached(r.query.get("epoca"), was), since = known ? was : 0, rev = s.rev();
     heavy(r, user.id);
     const out = page(s.each(`SELECT i.* FROM items i WHERE i.vault_id IN (SELECT vault_id FROM members WHERE user_id = ? AND accepted = 1 AND NOT (hide AND ?)) AND i.rev > ? AND (i.rev, i.id) > (?, ?) ORDER BY i.rev, i.id`, user.id, user.travel, since, cr, ci));
     if (after !== null) return out;
     return {
-      ...out, rev, epoch, full: !known, rewound: !known && was > 0, me: bundle(user), ...(o.app ? { lost: s.all("SELECT id, vault_id vault, key_version keyVersion, blob FROM lost ORDER BY at LIMIT 200") } : {}),
+      ...out, rev, epoch, full: !known, rewound: !known && was > 0, me: bundle(user), ...(o.app ? {} : { notices: { seen: Number(user.notices_seen), list: notices(user.id, session.id) } }), ...(o.app ? { lost: s.all("SELECT id, vault_id vault, key_version keyVersion, blob FROM lost ORDER BY at LIMIT 200") } : {}),
       people: s.all("SELECT id, name, email, role, status, public_id FROM users ORDER BY name").map((p) => ({ id: p.id, name: p.name, email: p.email, role: p.role, active: p.status === "active", publicId: JSON.parse(p.public_id) })),
       vaults: s.all("SELECT v.*, m.role, m.box, m.accepted, m.hide FROM members m JOIN vaults v ON v.id = m.vault_id WHERE m.user_id = ? AND NOT (m.hide AND ?)", user.id, user.travel).map((v) => ({ id: v.id, kind: v.kind, meta: v.meta, keyVersion: v.key_version, seq: v.seq, tip: sha(s.get("SELECT body FROM rosters WHERE vault_id = ? AND seq = ?", v.id, v.seq)!.body), role: v.role, box: v.box, accepted: !!v.accepted, stale: !!v.stale, hide: !!v.hide, members: membersNow(v.id) })),
     };
@@ -568,14 +580,14 @@ export function api(o: Options): Route[] {
   };
   const kitBegin: Handler = (r) => {
     const u = checkAuth(r, email(r.body.email), r.body.auth, "kit_hash");
-    if (!secondFactor(u, r.body.code)) { audit(r, "codice_errato", null, u.id); throw new Err(403, "codice"); }
+    if (!secondFactor(u, r.body.code)) { audit(r, "codice_errato", null, u.id); ping([u.id]); throw new Err(403, "codice"); }
     return { token: hold("kit", u.id, { userId: u.id }), kitBox: u.kit_box, ...recoveryData(u) };
   };
   const kitFinish: Handler = (r) => {
     const p = take(r.body.token, "kit");
     s.tx(() => { setCredentials(p.userId, r.body); dropFactors(p.userId); endSessions(p.userId, "revocato"); });
     const u = target(p.userId);
-    startSession(r, u, r.body.device); audit(r, "kit_usato", u.id);
+    startSession(r, u, r.body.device); audit(r, "kit_usato", u.id); ping([u.id]);
     return { me: bundle(u) };
   };
 
@@ -793,7 +805,7 @@ export function api(o: Options): Route[] {
       const { user } = fresh(r), p = peek(r.body.token, "2fa"), step = p.userId === user.id ? checkTotp(p.totp, String(r.body.code ?? ""), 0) : null;
       if (step === null) throw new Err(403, "codice");
       pending.delete(sha(r.body.token));
-      s.run("UPDATE users SET totp_box = ?, totp_step = ? WHERE id = ?", encrypt(s.key, `totp|${user.id}`, p.totp), step, user.id); audit(r, "2fa_cambiata", user.id); return {};
+      s.run("UPDATE users SET totp_box = ?, totp_step = ? WHERE id = ?", encrypt(s.key, `totp|${user.id}`, p.totp), step, user.id); audit(r, "2fa_cambiata", user.id); ping([user.id]); return {};
     }],
     ["POST", "/passkey", passkeyAddBegin], ["POST", "/passkey/fine", passkeyAdd],
     ["DELETE", "/passkey/:id", (r, [k]) => { const { user } = fresh(r); if (s.run("DELETE FROM passkeys WHERE id = ? AND user_id = ?", k, user.id)) audit(r, "passkey_tolta", user.id); ping([user.id]); return {}; }],
@@ -804,10 +816,12 @@ export function api(o: Options): Route[] {
         audit: s.all("SELECT a.id, a.at, a.action, a.ip, a.detail, x.name actor FROM audit a LEFT JOIN users x ON x.id = a.actor WHERE a.actor = ? OR a.target = ? ORDER BY a.id DESC LIMIT 40", user.id, user.id),
       };
     }],
+    // avvisi letti: vale per tutti i dispositivi della persona
+    ["POST", "/avvisi/visti", (r) => { const { user } = me(r); s.run("UPDATE users SET notices_seen = max(notices_seen, ?) WHERE id = ?", int(r.body.id, "id"), user.id); ping([user.id]); return {}; }],
     ["DELETE", "/dispositivi/:id", (r, [d]) => {
       const { user } = me(r);
       if (s.run("UPDATE sessions SET ended = 'revocato' WHERE id = ? AND user_id = ? AND (ended IS NULL OR ended = 'password')", d, user.id)) audit(r, "dispositivo_revocato", user.id);
-      hangUp(user.id, (l) => l === d);
+      hangUp(user.id, (l) => l === d); ping([user.id]);
       return {};
     }],
     // amministrazione

@@ -10,7 +10,9 @@ export class Err extends Error {
   status: number; code: string; extra?: object;
   constructor(status: number, code: string, extra?: object) { super(code); this.status = status; this.code = code; this.extra = extra; }
 }
-export interface Req { method: string; path: string; query: URLSearchParams; body: any; ip: string; ua: string; cookie: string | null; raw: http.IncomingMessage; res: http.ServerResponse; setCookie: string | null }
+/** Le origini delle estensioni per i browser (Chrome, Edge e Brave; Firefox; Safari). */
+const EXT = /^(chrome|moz|safari-web)-extension:\/\/[\w.-]+$/i;
+export interface Req { method: string; path: string; query: URLSearchParams; body: any; ip: string; ua: string; cookie: string | null; raw: http.IncomingMessage; res: http.ServerResponse; setCookie: string | null; /** la sessione di chi chiede, se si sa: finisce nel registro */ sid?: string }
 export type Handler = (r: Req, params: string[]) => unknown;
 /** Quanto puo' essere grande il corpo, e un controllo da fare prima di leggerlo. Torna una funzione da chiamare alla fine.
  * `raw`: il corpo sono byte (application/octet-stream) e arriva come Buffer, senza passare da JSON. */
@@ -85,25 +87,31 @@ export function serve(cfg: Config, routes: Route[]) {
       let hit: RegExpExecArray | null = null;
       const route = table.find((t) => t.m === method && (hit = t.re.exec(u.pathname)));
       if (!route) throw new Err(404, "non_trovato");
+      // l'estensione per i browser: un'origine che nessun sito puo' dichiarare; la sessione le arriva nel corpo e torna in un'intestazione
+      // (mai in un cookie), quindi una pagina qualsiasi non puo' usarla: per mandare un'intestazione a un'altra origine servirebbe un
+      // permesso CORS che questo server non da' mai
+      // Chrome non manda Origin sulle GET dell'estensione: li' basta l'intestazione della sessione, che un sito non puo' aggiungere
+      const hdr = String(req.headers["x-safe-sessione"] ?? "") || null, ext = EXT.test(String(req.headers.origin ?? "")) || (!!hdr && !req.headers.origin);
       if (method !== "GET") {
         // contro le richieste da altri siti: origine esatta, oltre al cookie SameSite=Strict e al corpo JSON
-        if (req.headers.origin !== cfg.url.origin) throw new Err(403, "origine", { atteso: cfg.url.origin });
+        if (req.headers.origin !== cfg.url.origin && !ext) throw new Err(403, "origine", { atteso: cfg.url.origin });
       }
       const sfs = req.headers["sec-fetch-site"];
-      if (sfs && sfs !== "same-origin" && sfs !== "none") throw new Err(403, "origine");
+      if (sfs && sfs !== "same-origin" && sfs !== "none" && !ext) throw new Err(403, "origine");
       if (!cfg.trustProxy && !warned && req.headers["x-forwarded-for"]) { warned = true; console.warn(say("Le richieste arrivano da un proxy ma TRUST_PROXY non e' 1: per i limiti ai tentativi tutti i visitatori sembrano lo stesso.", "Requests come through a proxy but TRUST_PROXY is not 1: for the attempt limits every visitor looks like the same one.")); }
       // l'indirizzo dichiarato dal proxy vale solo se la richiesta arriva davvero da un proxy della rete locale o della macchina
       const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""), near = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(peer);
       const fwd = cfg.trustProxy && near ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()!.trim() : "";
       const r: Req = {
         method, path, query: u.searchParams, body: {}, ip: isIP(fwd) ? fwd : req.socket.remoteAddress ?? "", ua: String(req.headers["user-agent"] ?? "").slice(0, 300),
-        cookie: (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(name + "="))?.slice(name.length + 1) ?? null, raw: req, res, setCookie: null,
+        cookie: ext ? hdr : (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(name + "="))?.slice(name.length + 1) ?? null, raw: req, res, setCookie: null,
       };
       after = route.l?.before?.(r);
       if (method !== "GET") r.body = await readBody(req, route.l?.max ?? MAX_BODY, route.l?.raw);
       const out = await route.h(r, hit!.slice(1));
       if (res.headersSent) return;
       if (out instanceof Raw) return send(200, out.body, { "Content-Type": out.type, "Content-Disposition": "attachment", "Cache-Control": "no-store", "Content-Length": String(out.body.length) });
+      if (ext) return json(200, r.setCookie === null ? out : { ...(out as object), sessione: r.setCookie || null });
       json(200, out, r.setCookie === null ? {} : { "Set-Cookie": `${name}=${r.setCookie}; Path=/; HttpOnly; SameSite=Strict${https ? "; Secure" : ""}; Max-Age=${r.setCookie ? 7776000 : 0}` });
     } catch (e) {
       if (res.headersSent) { res.end(); return; }

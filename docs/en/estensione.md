@@ -1,0 +1,75 @@
+# The browser extension
+
+*[Leggi in italiano](../estensione.md)*
+
+The extension brings Safe into the browser: it fills sign-in forms on websites, offers to save a new password after you sign in, generates passwords and copies 2FA codes without opening the app. It works with Chrome, Edge, Brave and the other Chromium browsers (version 116 and later), with Firefox (140 and later) and with Safari on the Mac (macOS 13 or later, Apple silicon).
+
+The extension needs your Safe server: it connects to it as one more device on your account. With the Mac, Windows, iPhone or Android apps used without a server (on the device only, or with a synced folder) the extension has nothing to connect to.
+
+## Installing it
+
+The extension is not in the browser stores yet (Chrome Web Store, Firefox Add-ons, App Store). Until then you install it by hand, from the files on the [releases page](https://github.com/mvennarini/Safe/releases/latest), or build it from the source with `node extension/build.mjs`, which prepares the three versions in `extension/dist/`.
+
+### Chrome, Edge, Brave and other Chromium browsers
+
+1. Download `Safe-chrome-<version>.zip` and extract it into a folder you will keep: the browser loads the extension from there.
+2. Open `chrome://extensions` (in Edge `edge://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the extracted folder.
+4. Pin the Safe icon to the toolbar with the pin in the extensions menu.
+
+To update it, replace the folder's contents with the new version and click the reload button on the extension's card.
+
+### Firefox
+
+Firefox only installs extensions signed by Mozilla for good, and Safe's is not signed yet. Until it is, you have two options:
+
+- **To try it**: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and pick `Safe-firefox-<version>.zip`. It stays until you quit Firefox.
+- **To keep it**: with Firefox Developer Edition or Nightly, set `xpinstall.signatures.required` to `false` in `about:config`, then open `about:addons`, the gear menu, **Install Add-on From File**, and pick the zip.
+
+### Safari
+
+Safari wants extensions inside a Mac app. The script `./extension/safari.sh` builds it (it needs Xcode and Node) and signs it with the same certificate as the Mac app. The result is `extension/dist/Safe for Safari.app`, also zipped as `Safe-safari-<version>.zip`.
+
+1. Move `Safe for Safari.app` to Applications and open it once: it tells you whether the extension is on and takes you to Safari's settings.
+2. In Safari open **Settings**, **Extensions**, and turn on **Safe**. When asked, allow access to websites: without it Safe cannot fill forms.
+
+Until the app is notarized by Apple, macOS may say on first launch that the developer cannot be verified: open it with right-click, then **Open**. If you build it without a Developer ID certificate, Safari only shows the extension after **Settings**, **Advanced**, **Show features for web developers** and then, in the **Develop** menu, **Allow Unsigned Extensions** (to be redone every time Safari restarts).
+
+## Connecting and signing in
+
+1. Click the Safe icon in the toolbar (or Cmd+Shift+L on the Mac, Ctrl+Shift+L elsewhere).
+2. Type your server's address, the same one you open in the browser (for example `safe.example.com`), and click **Connect**.
+3. Sign in with email, master password and secret key, then the code from your 2FA app. The secret key is on your recovery sheet; on a device that is already signed in, **Settings**, **Add device** shows it too.
+
+From then on the extension is a device on your account: you see it in **Settings**, **Devices** as "Mac, Chromium extension" (or Firefox, Safari) and can sign it out from there. Your other devices get the new sign-in notice.
+
+It locks by itself after the same time you chose for your account's auto-lock, and when the browser quits. To open it again you only need the master password. **Lock** at the top of the window locks it at once; **Disconnect from this server** (on the sign-in screen) also removes the local copy.
+
+## Filling a form
+
+- **From the field**: the Safe keyhole appears in sign-in fields on websites. Click it and pick the item: Safe fills in the username and password.
+- **From the extension window**: the items for that site are at the top. The arrow button fills the page; the others copy the username, password or 2FA code. Unlike the app, the extension does not clear the clipboard by itself: fill instead whenever you can.
+- **Search**: in the window you can search all your items, for example when a site has changed its address.
+
+Safe only offers an item to a site if the address saved in the item is the same site or one of its subdomains (an item for `google.com` also works on `accounts.google.com`). On a different site, even one with a similar name, the field's menu stays empty: that is the defence against pages imitating a real site. It never fills anything by itself, without a click from you.
+
+## Saving and updating passwords
+
+After you submit a sign-in form, **Save this password in Safe?** appears at the top right. **Save** creates a login item in your personal vault with the site, the username and the password; if the item already existed with another password, the button becomes **Update**. **Not now** closes the offer.
+
+## Generating a password
+
+**Generate a password** in the extension window follows the same settings as the app's generator (length, symbols, memorable words). One click copies it.
+
+## Notices
+
+The extension gets the same account notices as your other devices (see [Account notices](uso.md#account-notices)) and shows them as system notifications, for example when someone gets your password wrong.
+
+## Security
+
+- **What it keeps**: the server address and the session in the extension's storage, and an encrypted copy of your items like the web app. The key that opens them lives only in the browser's memory and is gone when Safe locks.
+- **Who it gives passwords to**: the extension window, and a website's page only for that site's items, after a click from you. The script the extension puts into pages only sees the title and username of that site's items, never other sites' items.
+- **How it talks to the server**: the session travels in a header (`X-Safe-Sessione`), not in a cookie, and the server accepts it only from an extension or with no `Origin`. An ordinary page can neither add it to its requests nor read the answers.
+- **Access to all websites**: it is needed to put the keyhole in the sign-in fields of any site. The extension sends nothing to anyone except your server.
+
+An extension installed by hand does not update itself: when a new version of Safe comes out, update the extension too.

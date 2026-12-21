@@ -63,6 +63,15 @@ CREATE INDEX sends_user ON sends(user_id);
 -- modalita' viaggio: con travel = 1 le appartenenze con hide = 1 per il server non esistono
 ALTER TABLE users ADD COLUMN travel INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE members ADD COLUMN hide INTEGER NOT NULL DEFAULT 0;
+`, `
+-- avvisi alla persona: il registro sa da quale sessione e' partita ogni azione (per non avvisare il dispositivo che l'ha fatta)
+-- e fin dove la persona ha gia' letto, uguale su tutti i suoi dispositivi
+ALTER TABLE audit ADD COLUMN session TEXT;
+ALTER TABLE users ADD COLUMN notices_seen INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX audit_actor ON audit(actor, id);
+CREATE INDEX audit_target ON audit(target, id);
+-- la storia di prima non diventa una pioggia di avvisi
+UPDATE users SET notices_seen = (SELECT coalesce(max(id), 0) FROM audit);
 `];
 
 export class Store {

@@ -676,3 +676,10 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
 .genopt.is-on { color: var(--ink); background: var(--surface-2, rgba(255, 255, 255, .08)); }
 .genedit { display: grid; gap: 1.1rem; margin-top: .9rem; padding: 1.1rem; border: 1px solid var(--line); border-radius: .9rem; animation: genedit-in .28s cubic-bezier(.16, 1, .3, 1); }
 @keyframes genedit-in { from { opacity: 0; transform: translateY(-.3rem); } }
+/* avvisi sull'account */
+.notices.is-warn { border-color: color-mix(in oklab, var(--danger) 45%, var(--line-2)); } .notices.is-warn > .ico { color: var(--danger); }
+.notices__list { list-style: none; margin: .4rem 0 .6rem; padding: 0; display: grid; gap: .35rem; } .notices__list li { display: grid; gap: .05rem; } .notices__list small { font-size: .8rem; }
+.line.is-warn > .ico { color: var(--danger); } .line__v .dot { margin-left: .5rem; vertical-align: middle; }
+/* un avviso in cima non finisce sotto la ricerca, che sta sopra la pagina */
+@media (min-width: 861px) { .work--home > .topsearch + .notice { margin-top: 4.6rem; } }
+@media (max-width: 860px) { .work > .topsearch + .notice { margin-top: 2.8rem; } }

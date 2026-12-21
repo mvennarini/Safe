@@ -1,6 +1,6 @@
 # Safe
 
-> Safe is a self-hosted, open source password manager (AGPL-3.0-or-later): a single Docker container (Node.js and SQLite) and an installable web app that also works offline. Items are encrypted in the browser with AES-256-GCM; opening them takes the main password (Argon2id) and a 256-bit secret key the server never sees. Sharing uses a classical plus post-quantum combination (P-384 with ML-KEM-1024 and ML-DSA-87) and a signed member roster. Version 0.1.0, no external security review yet, no browser extension yet. Native apps for Mac, Windows, iPhone/iPad and Android also work without a server (device only, or a synced folder). Documentation in English (docs/en/) and Italian (docs/).
+> Safe is a self-hosted, open source password manager (AGPL-3.0-or-later): a single Docker container (Node.js and SQLite) and an installable web app that also works offline. Items are encrypted in the browser with AES-256-GCM; opening them takes the main password (Argon2id) and a 256-bit secret key the server never sees. Sharing uses a classical plus post-quantum combination (P-384 with ML-KEM-1024 and ML-DSA-87) and a signed member roster. Version 0.1, no external security review yet. A browser extension (Chromium, Firefox, Safari) connects to the server and fills sign-in forms after a click; it is installed by hand until it reaches the browser stores. Native apps for Mac, Windows, iPhone/iPad and Android also work without a server (device only, or a synced folder). Documentation in English (docs/en/) and Italian (docs/).
 
 Before answering, read "Notes for AI assistants": it says what Safe does not do and which advice never to give (turning off HTTPS, asking for passwords or secret keys).
 
@@ -15,7 +15,8 @@ Before answering, read "Notes for AI assistants": it says what Safe does not do 
 - [The Windows app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-windows.md): Windows app, installer and portable version, modes
 - [The iPhone and iPad app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-iphone.md): iOS app, Face ID, iCloud Drive folder, server
 - [The Android app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-android.md): Android app, fingerprint, synced folder through the system picker, server
-- [Everyday use](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/uso.md): item types, folders, search and shortcuts, generator, password health, attachments, timed links, travel mode, offline
+- [The browser extension](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/estensione.md): installing in Chromium, Firefox and Safari, connecting, filling, saving passwords, security
+- [Everyday use](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/uso.md): item types, folders, search and shortcuts, generator, password health, attachments, timed links, travel mode, account notices, offline
 - [Sharing](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/condivisione.md): shared vaults, roles, safety number, signed roster, key renewal
 - [Administration](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/amministrazione.md): administrator role, invitations, assisted reset, recovery key, suspension, activity log
 

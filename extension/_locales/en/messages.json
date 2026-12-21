@@ -1,0 +1,5 @@
+{
+  "name": { "message": "Safe" },
+  "description": { "message": "Fill and save passwords from your own self-hosted Safe server. Encrypted on your device; no online service of ours." },
+  "action": { "message": "Open Safe" }
+}

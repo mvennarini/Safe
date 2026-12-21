@@ -27,6 +27,7 @@ if (matchMedia("(display-mode: standalone)").matches || (navigator as { standalo
   fit(); addEventListener("resize", fit); addEventListener("orientationchange", () => setTimeout(fit, 300));
 }
 import { Ambient, Btn, Icon, IconBtn, Notice, TipHost, Toasts, useAction, useSafe, Wordmark, type IconName } from "./ui.tsx";
+import { NoticeBanner, wireNotices } from "./notices.tsx";
 
 type Page = "home" | "items" | "gen" | "health" | "people" | "settings" | "admin";
 function App() {
@@ -60,6 +61,7 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
         <TopSearch go={go} page={page} />
         {s.link === "login" ? <div className="notice notice--info"><Icon name="warn" size={18} /><div>{t("La sessione è finita: puoi leggere e modificare, ma per sincronizzare devi accedere di nuovo.", "Your session has ended: you can read and edit, but you need to sign in again to sync.")}</div><Btn sm onClick={safe.signInAgain}>{t("Accedi", "Sign in")}</Btn></div> : null}
         {s.alerts.map((a) => <Notice key={a}>{a}</Notice>)}
+        {LOCAL ? null : <NoticeBanner devices={() => go("settings")} />}
         {s.offers.map((o) => <OfferCard key={o.id} o={o} />)}
         {s.me!.resetAt && s.profile!.seenReset !== s.me!.resetAt ? <div className="notice notice--info"><Icon name="key" size={18} /><div>{t(`La tua password è stata reimpostata da ${s.me!.resetBy}. Se non eri presente, cambiala subito.`, `Your password was reset by ${s.me!.resetBy}. If you were not there, change it now.`)}</div><Btn sm onClick={() => void safe.saveProfile({ seenReset: s.me!.resetAt! })}>{t("Ero presente", "I was there")}</Btn></div> : null}
         <Palette go={go} /><TipHost /><div className="page" key={page}>{Cur ? <Cur /> : page === "home" ? <Home go={go} /> : page === "gen" ? <Generator go={go} /> : <Health go={go} />}</div>
@@ -87,7 +89,7 @@ class Guard extends Component<{ children: ReactNode }, { err: boolean }> {
   render() { return this.state.err ? <div className="gate gate--center"><div className="card" role="alert"><h1>{t("Qualcosa non va", "Something went wrong")}</h1><p className="muted">{t("Safe si è bloccata per sicurezza. Una voce potrebbe essere scritta in un formato che non riconosce.", "Safe locked itself for safety. An item may be in a format it does not recognise.")}</p><button type="button" className="btn btn--primary" onClick={() => location.reload()}>{t("Ricarica", "Reload")}</button></div></div> : this.props.children; }
 }
 if (sending) void import("./send.tsx").then(({ SendView }) => createRoot(document.getElementById("root")!).render(<StrictMode><SendView /></StrictMode>));
-else { createRoot(document.getElementById("root")!).render(<StrictMode><Guard><App /></Guard></StrictMode>); void safe.boot(); }
+else { createRoot(document.getElementById("root")!).render(<StrictMode><Guard><App /></Guard></StrictMode>); wireNotices(); void safe.boot(); }
 addEventListener("hashchange", () => { if (/^#(invito|chiave|s)=/.test(location.hash)) location.reload(); });
 if (!sending && "serviceWorker" in navigator && import.meta.env.PROD) {
   const had = !!navigator.serviceWorker.controller; let once = false;

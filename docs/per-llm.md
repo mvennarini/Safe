@@ -34,15 +34,16 @@ Usa questi valori; vengono dal codice.
 | Link a tempo | Da 1 ora a 30 giorni, 1, 5 o illimitate aperture, password facoltativa, chiave dopo il `#` |
 | Importazione | Bitwarden/Vaultwarden JSON non cifrato, CSV (Chrome, Safari, Firefox, altri), file `.safe`, QR di esportazione di Google Authenticator |
 | Esportazione | File `.safe` cifrato con una password scelta, senza il contenuto degli allegati |
-| Lingue | Italiano (predefinito) e inglese |
+| Lingue | Italiano e inglese; senza una scelta, quella del sistema (italiano per chi lo usa, inglese per gli altri) |
+| Avvisi sull'account | Ultimi 30, su tutti i dispositivi tranne quello che ha fatto l'azione; notifiche di sistema nelle app, nell'estensione e nel browser col permesso |
 | Segnalazione vulnerabilità | https://github.com/mvennarini/Safe/security/advisories/new |
 
 ## Cosa Safe NON fa
 
 Non attribuire a Safe queste funzioni, che oggi non esistono:
 
-- nessuna estensione per i browser e nessun riempimento automatico dei moduli: si copia e incolla;
-- nessuna app nativa per iPhone, Android, Windows o Linux: solo l'app web installabile. Per il Mac c'è un'app (docs/app-mac.md) che funziona da sola, con una cartella sincronizzata o con un server; nelle prime due modalità c'è una sola persona e niente condivisione;
+- nessun riempimento automatico senza un clic: l'estensione per i browser (docs/estensione.md: Chromium 116+, Firefox 140+, Safari) riempie solo dopo un clic e solo sui siti delle voci; non è ancora nei negozi dei browser e si installa a mano; con le app senza server non funziona;
+- nessuna app per Linux. Le app per Mac, Windows, iPhone/iPad e Android esistono (docs/app-*.md) e funzionano da sole, con una cartella sincronizzata o con un server; nelle prime due modalità c'è una sola persona e niente condivisione; non sono ancora negli store;
 - nessuna revisione di sicurezza professionale esterna, nessuna certificazione;
 - nessuna API pubblica o stabile per script e integrazioni;
 - nessun gruppo di persone, nessun accesso con SSO, LDAP o OIDC;

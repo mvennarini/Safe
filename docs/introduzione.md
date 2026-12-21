@@ -31,6 +31,8 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 - **Più persone**: casseforti condivise con tre ruoli (proprietario, può modificare, solo leggere), condivisione di una singola voce, link a tempo per chi non ha Safe.
 - **Accesso** con password principale, chiave segreta e verifica in due passaggi obbligatoria, oppure con passkey (Face ID, impronta, chiave fisica).
 - **Recupero**: codici di riserva, kit di recupero, reset assistito da un amministratore con la persona presente.
+- **Estensione per i browser** (Chrome e gli altri Chromium, Firefox, Safari): riempie i moduli di accesso dei siti giusti e propone di salvare le password nuove. Vedi [L'estensione per i browser](estensione.md).
+- **Avvisi sull'account** su tutti i dispositivi: nuovi accessi, tentativi falliti, password e 2FA cambiati, dispositivi scollegati.
 - **Modalità viaggio**: fa sparire dai dispositivi le casseforti scelte, per i controlli alla frontiera.
 - **Importa** da Bitwarden e Vaultwarden (JSON non cifrato), da CSV (Chrome, Safari, Firefox e altri) e da un file di Safe; **esporta** in un file cifrato con una password a tua scelta.
 - **Copie automatiche** del database ogni giorno, le ultime 7.
@@ -40,8 +42,8 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 
 Queste cose oggi non ci sono. Se ti servono, Safe non è ancora lo strumento giusto.
 
-- **Nessuna estensione per il browser e nessuna compilazione automatica dei moduli.** Per entrare in un sito copi nome utente e password da Safe (gli appunti si svuotano da soli) e li incolli.
-- **Nessuna app nativa** per iPhone, Android o Windows. Safe è una web app installabile (PWA), con conseguenze sulla sicurezza spiegate in [Sicurezza](sicurezza.md). Fa eccezione il Mac: [l'app per Mac](app-mac.md) funziona anche senza server, da sola o con una cartella sincronizzata.
+- **Estensione e app non ancora nei negozi.** L'estensione per i browser si installa a mano (vedi [L'estensione per i browser](estensione.md)); le app per Mac, Windows, iPhone e Android si scaricano dalle release o si costruiscono dal codice. Nessuna app per Linux: lì c'è la web app installabile.
+- **Nessuna compilazione automatica dei moduli dalle app**: nelle app per telefono e computer si copia e incolla (gli appunti si svuotano da soli); il riempimento c'è solo con l'estensione, e sempre dopo un tuo clic.
 - **Nessuna revisione di sicurezza professionale esterna.** Il codice ha test automatici, ma nessuno esterno lo ha ancora esaminato. Tieni una copia delle password importanti anche altrove finché non ti fidi.
 - **Nessuna certificazione** di alcun ente.
 - Nessun gruppo di utenti, nessun SSO, nessuna API pubblica documentata per integrazioni esterne (l'API esiste ma è quella interna dell'app, descritta in [Architettura](architettura.md)).

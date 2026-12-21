@@ -1,5 +1,6 @@
 // Quello che la pagina puo' chiedere all'app. Risponde solo alla pagina di Safe (127.0.0.1, la porta dell'app).
 import UIKit
+import UserNotifications
 import UniformTypeIdentifiers
 import WebKit
 
@@ -28,6 +29,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
       }
     case "touchid-togli":
       Biometria.forget(mode); replyHandler(true, nil)
+    case "avviso":
+      // un avviso sull'account: notifica di iOS (si vede se l'app e' in secondo piano); il permesso si chiede la prima volta
+      let title = body["title"] as? String ?? "Safe", text = body["body"] as? String ?? ""
+      let center = UNUserNotificationCenter.current()
+      center.requestAuthorization(options: [.alert, .sound]) { ok, _ in
+        guard ok else { return }
+        let c = UNMutableNotificationContent(); c.title = title; c.body = text; c.sound = .default
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: c, trigger: nil))
+      }
+      replyHandler(true, nil)
     case "appunti":
       // solo su questo dispositivo (niente Appunti universali) e con scadenza: iOS lo toglie da solo anche se l'app e' chiusa
       let text = body["text"] as? String ?? "", secret = body["secret"] as? Bool ?? false, after = body["after"] as? Double ?? 0
