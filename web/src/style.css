@@ -385,7 +385,7 @@ mark { background: none; color: #fff; text-shadow: 0 0 12px rgba(190,215,255,.75
 .pal__go { color: var(--muted); opacity: 0; transform: translateX(-.3rem); transition: opacity .2s, transform .3s var(--ease); } .pal__list li.is-at .pal__go { opacity: 1; transform: none; }
 .pal__none { margin: 0; padding: 1.6rem 1.3rem; color: var(--muted); }
 .pal__foot { display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; padding: .65rem 1.3rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .74rem; } .pal__foot span { display: inline-flex; align-items: center; gap: .25rem; } .pal__foot kbd { margin-right: .1rem; }
-@media (max-width: 860px) { .pal { padding-top: max(1rem, env(safe-area-inset-top)); } .pal__foot { display: none; } .pal__acts { opacity: 1; } .pal__list li { grid-template-columns: auto minmax(0, 1fr) auto; } .pal__go { display: none; } }
+@media (max-width: 860px) { .pal { padding-top: calc(max(.5rem, env(safe-area-inset-top)) + 1.25rem); } .pal__in kbd { display: none; } .pal__foot { display: none; } .pal__acts { opacity: 1; } .pal__list li { grid-template-columns: auto minmax(0, 1fr) auto; } .pal__go { display: none; } }
 
 .home__top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .home__search { display: inline-flex; align-items: center; gap: .65rem; min-width: min(100%, 22rem); min-height: 2.9rem; padding: 0 .55rem 0 1rem; border-radius: 14px; border: 1px solid var(--line-2); background: color-mix(in oklab, var(--surface) 72%, transparent); backdrop-filter: blur(14px); color: var(--muted); font: inherit; font-size: .92rem; cursor: pointer; transition: border-color .25s, background-color .25s, transform .4s var(--ease); }
@@ -424,7 +424,7 @@ mark { background: none; color: #fff; text-shadow: 0 0 12px rgba(190,215,255,.75
 .topsearch .topsearch__box input { all: unset; flex: 1; min-width: 0; color: var(--ink); font-size: .92rem; cursor: text; }
 .topsearch .topsearch__box input::placeholder { color: var(--muted); }
 .work--fixed > .topsearch { margin-bottom: -.4rem; }
-@media (max-width: 860px) { .work > .topsearch, .work:not(.work--fixed) > .topsearch, .work.work--fixed > .topsearch { position: absolute; top: calc(max(.5rem, env(safe-area-inset-top)) + .5rem); right: 1rem; width: auto; margin: 0; z-index: 6; } .topsearch__key { display: none; } .topsearch__box { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-2); } .topsearch .topsearch__box input { display: none; } .view__head, .home__head, .vault__top { padding-right: 3.3rem; } }
+@media (max-width: 860px) { .work > .topsearch, .work:not(.work--fixed) > .topsearch, .work.work--fixed > .topsearch { position: absolute; top: calc(max(.5rem, env(safe-area-inset-top)) + 1rem); right: 1rem; width: auto; margin: 0; z-index: 6; } .topsearch__key { display: none; } .topsearch__box { width: 2.75rem; min-height: 2.75rem; padding: 0; justify-content: center; border-radius: 50%; color: var(--ink-2); } .topsearch .topsearch__box input { display: none; } .view__head, .home__head, .vault__top { padding-right: 3.3rem; } }
 
 /* telefono: nessun campo sotto i 16 px, se no iOS ingrandisce la pagina al tocco (regola di Michele) */
 @media (pointer: coarse) { input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select { font-size: max(16px, 1em) !important; } }
@@ -639,7 +639,7 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
 .vit__facts dt { font-size: .72rem; color: var(--muted); } .vit__facts dd { margin: 0; font: 500 1.05rem/1.2 var(--display, inherit); font-variant-numeric: tabular-nums; } .vit__facts dd small { font-size: .72rem; color: var(--muted); font-weight: 400; }
 .vit:hover .vit__facts div, .vit:hover .vit__bars { border-color: var(--line-2); }
 /* sul telefono le pagine partono sotto la sfumatura della barra di stato, non dentro (21/12/2026) */
-@media (max-width: 860px) { .work { padding-top: max(1.1rem, calc(env(safe-area-inset-top) * 1.7 + .5rem)); } }
+@media (max-width: 860px) { .work { padding-top: calc(max(.5rem, env(safe-area-inset-top)) + 4.5rem); } } /* sotto la lente della ricerca, che ha una riga sua */
 .home__fix { container-type: inline-size; }
 @container (min-width: 25rem) { .vit__facts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .vit__facts dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

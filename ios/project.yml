@@ -8,8 +8,16 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     SWIFT_VERSION: "5.0"
-    DEVELOPMENT_TEAM: ${SAFE_TEAM}
-    CODE_SIGN_STYLE: Automatic
+  # Debug: prove sul simulatore e sul proprio iPhone (team personale, firma automatica).
+  # Release: App Store (team del titolare dell'account sviluppatore, firma manuale con il profilo "Safe App Store").
+  configs:
+    Debug:
+      DEVELOPMENT_TEAM: ${SAFE_TEAM}
+      CODE_SIGN_STYLE: Automatic
+    Release:
+      DEVELOPMENT_TEAM: ${SAFE_STORE_TEAM}
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: Apple Distribution
 targets:
   Safe:
     type: application
@@ -46,3 +54,9 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         INFOPLIST_KEY_CFBundleDisplayName: Safe
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+      configs:
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: io.github.mvennarini.safe.ios
+          PROVISIONING_PROFILE_SPECIFIER: Safe App Store
+          CODE_SIGN_IDENTITY: Apple Distribution
+          "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Distribution
