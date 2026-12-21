@@ -9,7 +9,7 @@ Safe for Mac is a real app, in `/Applications`, that also works **without any se
 - the macOS clipboard;
 - automatic locking when the Mac goes to sleep.
 
-The app's code is in the [`mac/`](../../mac) folder of the repository.
+The ready-made package (`Safe.dmg`, on the GitHub releases page) is for Macs with Apple silicon (M1 or later) running macOS 13 or later. The app's code is in the [`mac/`](../../mac) folder of the repository.
 
 ## The three modes
 

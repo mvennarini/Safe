@@ -9,7 +9,7 @@ Safe per Mac è un'app vera, in `/Applications`, che funziona anche **senza ness
 - gli appunti di macOS;
 - il blocco automatico quando il Mac va in stop.
 
-Il codice dell'app sta nella cartella [`mac/`](../mac) del repository.
+Il pacchetto pronto (`Safe.dmg`, nella pagina delle release su GitHub) è per i Mac con processore Apple (M1 o successivo) e macOS 13 o successivo. Il codice dell'app sta nella cartella [`mac/`](../mac) del repository.
 
 ## Le tre modalità
 
