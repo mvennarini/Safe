@@ -1,4 +1,5 @@
 // Salute, condivisi, impostazioni, amministrazione.
+import { checkNow, DOWNLOAD, setUpdates, UPDATES, useUpdate, VERSION } from "./update.ts";
 import { ActivityCard } from "./notices.tsx";
 import { AUTOFILL, autofillState, openAutofillSettings, refreshAutofill, type AutofillState } from "./autofill.ts";
 import { APP, APP_CARD, BIO, BIO_TITLE, BIO_WITH, DEVICE, LOCAL, native } from "./app.ts";
@@ -105,6 +106,15 @@ function AppCard({ remove }: { remove: () => void }) {
     {LOCAL ? <div className="set"><div><b>{t("Elimina il caveau", "Delete the vault")}</b><p className="muted small">{t(`Cancella da questo ${DEVICE} tutte le voci${APP?.touchId ? `, le chiavi e ${BIO}` : " e le chiavi"}.${APP?.folders === false ? "" : " La cartella sincronizzata resta com'è."}`, `Erases every item${APP?.touchId ? `, key and ${BIO}` : " and key"} from this ${DEVICE}.${APP?.folders === false ? "" : " The synced folder stays as it is."}`)}</p></div><Btn sm kind="danger" onClick={remove}>{t("Elimina", "Delete")}</Btn></div> : null}
   </section>;
 }
+/** Nelle app installate a mano: quale versione e', se controllare da soli, e controllare adesso. */
+function UpdateRows() {
+  const u = useUpdate(), { busy, error, run } = useAction();
+  const say = u.v ? t(`È uscita la ${u.v}. Tu hai la ${VERSION}.`, `${u.v} is out. You have ${VERSION}.`) : u.at ? t(`Hai la ${VERSION}, la più recente. Controllato ${ago(u.at)}.`, `You have ${VERSION}, the latest. Checked ${ago(u.at)}.`) : t(`Hai la ${VERSION}.`, `You have ${VERSION}.`);
+  return <section className="card"><h2>{t("Aggiornamenti", "Updates")}</h2>
+    <div className="set"><div><b>{t("Versione", "Version")}</b><p className="muted small" role="status">{error || say}</p></div>{u.v ? <a className="btn btn--primary btn--sm" href={DOWNLOAD} target="_blank" rel="noreferrer">{t("Scarica", "Download")}</a> : <Btn sm busy={busy} onClick={() => void run(checkNow)}>{t("Controlla adesso", "Check now")}</Btn>}</div>
+    <div className="set"><div><b>{t("Avvisami delle versioni nuove", "Tell me about new versions")}</b><p className="muted small">{t("Una volta al giorno Safe chiede a GitHub il numero dell'ultima versione. Non manda niente di tuo e non installa niente da sola.", "Once a day Safe asks GitHub for the latest version number. It sends nothing of yours and installs nothing by itself.")}</p></div><Seg label={t("Avvisami delle versioni nuove", "Tell me about new versions")} value={u.on ? 1 : 0} set={(v) => setUpdates(v === 1)} options={[{ v: 1, l: t("Sì", "Yes") }, { v: 0, l: "No" }]} /></div>
+  </section>;
+}
 /** Elimina il caveau dell'app (modalita' locale) o l'account sul server. Non si torna indietro. */
 function DeleteAll({ close }: { close: () => void }) {
   const [word, setWord] = useState(""), { busy, error, run } = useAction(), ok = word.trim().toLowerCase() === "elimina" || word.trim().toLowerCase() === "delete";
@@ -143,6 +153,7 @@ export function Settings() {
       <div className="set"><div><b>{t("Lingua", "Language")}</b></div><Seg label={t("Lingua", "Language")} value={lang} set={setLang} options={[{ v: "it", l: "Italiano" }, { v: "en", l: "English" }]} /></div></section>
     {LOCAL ? null : <TravelCard />}
     <section className="card"><h2>{t("I tuoi dati", "Your data")}</h2><SettingsOtpRow open={() => setDlg("otp")} />{row(t("Importa", "Import"), t("Da 1Password, Bitwarden, Proton Pass, Keeper, Apple, Chrome e altri, o da una copia di Safe.", "From 1Password, Bitwarden, Proton Pass, Keeper, Apple, Chrome and others, or a Safe backup."), <Btn sm icon="up" onClick={() => setDlg("import")}>{t("Importa", "Import")}</Btn>)}{row(t("Esporta", "Export"), t("Una copia cifrata con una password a tua scelta.", "A copy encrypted with a password you choose."), <Btn sm icon="down" onClick={() => setDlg("export")}>{t("Esporta", "Export")}</Btn>)}{row(t("Esci da questo dispositivo", "Sign out of this device"), LOCAL ? t(`Chiude il caveau e dimentica la chiave segreta su questo ${DEVICE}. I dati restano: per rientrare servono password e chiave segreta.`, `Closes the vault and forgets the secret key on this ${DEVICE}. Your data stays: to get back in you need your password and secret key.`) : t("Cancella la copia locale. I dati restano sul server.", "Erases the local copy. Your data stays on the server."), <Btn sm kind="danger" onClick={() => setDlg("logout")}>{t("Esci", "Sign out")}</Btn>)}</section>
+    {UPDATES ? <UpdateRows /> : null}
     {APP_CARD ? <AppCard remove={() => setDlg("delete")} /> : null}
     {LOCAL ? null : <section className="card"><h2>{t("Account", "Account")}</h2>{row(t("Elimina l'account", "Delete account"), t("Cancella dal server il tuo account e le tue casseforti personali.", "Erases your account and personal vaults from the server."), <Btn sm kind="danger" onClick={() => setDlg("delete")}>{t("Elimina", "Delete")}</Btn>)}</section>}
     {log?.audit.length ? <section className="card"><h2>{t("Attività recente", "Recent activity")}</h2><Log rows={log.audit} /></section> : null}

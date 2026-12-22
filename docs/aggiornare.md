@@ -73,6 +73,16 @@ Le password e la copia locale non vengono toccate: la cache dell'app contiene so
 
 I formati dei dati cifrati hanno un numero di versione: una versione nuova di Safe legge quelli vecchi. Una versione vecchia dell'app, invece, potrebbe non riconoscere una voce scritta da una più nuova: in quel caso si blocca per sicurezza ("Safe si è bloccata per sicurezza") invece di mostrare dati sbagliati. Basta aggiornare.
 
+## Aggiornare le app
+
+Le app per Mac, Windows e Android (dalla 0.1.4) avvisano quando esce una versione nuova; quelle fino alla 0.1.3 no. Per aggiornare:
+
+1. premi **Scarica** nell'avviso, oppure apri la [pagina delle release](https://github.com/mvennarini/Safe/releases/latest);
+2. scarica lo stesso tipo di file che avevi installato;
+3. chiudi Safe e installa sopra: le voci restano dove sono. Con la versione portatile per Windows, sostituisci la cartella del programma.
+
+Prima di un aggiornamento conviene fare un'[esportazione](uso.md#esportare). L'avviso si spegne in **Impostazioni > Aggiornamenti**; cosa viene chiesto e a chi è in [Sicurezza](sicurezza.md#versioni-nuove-delle-app). L'estensione del browser installata a mano non avvisa: si aggiorna come la si è installata.
+
 ## Tornare indietro
 
 Se una versione nuova dà problemi:

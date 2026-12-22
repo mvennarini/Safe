@@ -41,7 +41,8 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `server/ponte.ts` | Mac app only, server mode: serves the app's interface and forwards `/api` to the chosen server |
 | `web/src/import.ts` | Import from other managers: recognises the format from the content and turns it into items |
 | `web/src/siti.ts` | When an item is valid for a site: same owner, `https` and `http` |
-| `server/fuori.ts` | The only requests to the Internet: icons and breached passwords, with defences against SSRF |
+| `server/fuori.ts` | The only requests to the Internet: icons and breached passwords, with defences against SSRF; in the apps also the released versions |
+| `server/versioni.ts` | In the apps: reads the list of releases and keeps only the numbers |
 | `web/src/engine.ts` | The heart of the app: sign-in, keys in memory, sync, offline queue, conflicts, sharing, key renewal |
 | `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
 | `web/src/trust.ts` | Trust in people's keys and in rosters |
@@ -213,6 +214,7 @@ The API serves the Safe app: **it is not a stable public API** and may change be
 | `POST /link/:id/apri` | Opens a link through the gate | Public, per-link and per-IP limits |
 | `GET /violate/:prefisso` | Have I Been Pwned response for a SHA-1 prefix | |
 | `GET /icona` | Downloads a site's icon | |
+| `GET /aggiornamento` | The released versions, from the public list on GitHub | Apps only |
 
 ### Account
 

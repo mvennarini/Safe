@@ -11,6 +11,8 @@ import { api } from "../server/api.ts";
 import { serve } from "../server/http.ts";
 import { replicate, resolve, type Folder } from "../server/cartella.ts";
 import { bridge, onlyData } from "../server/ponte.ts";
+import { MARK, parseReleases, RELEASES, updates } from "../server/versioni.ts";
+import { newer, pick } from "../web/src/versions.ts";
 import http from "node:http";
 
 const box = (n = 100) => crypto.randomBytes(n).toString("base64url"), key = () => crypto.randomBytes(32).toString("base64url");
@@ -205,4 +207,32 @@ test("ponte: dal server di casa passano solo dati, mai pagine o programmi, e nes
   for (const p of ["/api/js", "/api/html", "/api/svg", "/api/css", "/api/x"]) { const r = await get(p); assert.equal(r.headers.get("content-type"), "application/octet-stream", p); assert.equal(r.headers.get("content-disposition"), "attachment", p); assert.match(r.headers.get("content-security-policy")!, /default-src 'none'/); }
   assert.equal((await get("/api/json")).headers.get("content-type"), "application/json; charset=utf-8"); assert.equal((await get("/api/png")).headers.get("content-type"), "image/png"); assert.equal((await get("/api/via")).status, 502);
   assert.deepEqual(onlyData("TEXT/Event-Stream; x"), { "Content-Type": "text/event-stream; charset=utf-8" });
+});
+
+const RELS = JSON.stringify([{ tag_name: "v0.2.0-beta", body: "" }, { tag_name: "v9.9.9", draft: true }, { tag_name: "v0.10.0", name: "<b>x</b>", body: "niente", html_url: "https://altrove.esempio" }, { tag_name: "v0.9.1", body: `testo ${MARK}` }, { tag_name: "v0.9.0", body: null }, null, { tag_name: "v1.0.0/../x" }]);
+test("versioni nuove: dalla risposta si tengono solo i numeri, e una correzione di sicurezza saltata conta ancora", () => {
+  const l = parseReleases(RELS); assert.deepEqual(l, [{ v: "0.10.0", security: false }, { v: "0.9.1", security: true }, { v: "0.9.0", security: false }]);
+  for (const bad of ["", "<html>", "{}", '{"message":"API rate limit exceeded"}']) assert.throws(() => parseReleases(bad));
+  assert.ok(newer("0.10.0", "0.9.9") && !newer("0.9.9", "0.10.0") && !newer("1.0.0", "1.0.0"));
+  assert.deepEqual(pick(l, "0.9.0"), { v: "0.10.0", security: true }); assert.deepEqual(pick(l, "0.9.1"), { v: "0.10.0", security: false }); assert.equal(pick(l, "0.10.0"), null); assert.equal(pick([], "0.1.0"), null);
+});
+test("versioni nuove: piu' richieste insieme ne fanno una sola verso GitHub, e un errore non resta in memoria", async () => {
+  let n = 0, ok = false; const f = updates(async () => { n++; if (!ok) throw new Error("rete"); return RELS; });
+  await assert.rejects(f()); ok = true; const [a, b] = await Promise.all([f(), f()]); await f(); assert.equal(n, 2); assert.deepEqual(a, b);
+});
+test("versioni nuove: con un server di casa risponde l'app, il server non viene interrogato", async () => {
+  const seen: string[] = [], home = http.createServer((q, r) => { seen.push(q.url!); r.writeHead(200, { "Content-Type": "application/json" }); r.end("{}"); });
+  await new Promise<void>((ok) => home.listen(0, "127.0.0.1", ok)); const dir = mkdtempSync(join(tmpdir(), "safe-ponte-")), token = "t".repeat(40), asked: { url: string; h: Record<string, string> }[] = [];
+  const b = bridge({ url: new URL("http://127.0.0.1:1"), dist: join(dir, "niente"), token, remote: new URL(`http://127.0.0.1:${(home.address() as AddressInfo).port}`), data: dir, fetch: (async (u: string, o: any) => { asked.push({ url: u, h: o.headers }); return new Response(RELS); }) as unknown as typeof fetch });
+  await new Promise<void>((ok) => b.listen(0, "127.0.0.1", ok)); cleanup.push(() => { home.closeAllConnections(); home.close(); b.closeAllConnections(); b.close(); rmSync(dir, { recursive: true, force: true }); });
+  const get = (c: string) => fetch(`http://127.0.0.1:${(b.address() as AddressInfo).port}/api/aggiornamento`, { headers: { Cookie: c } });
+  assert.equal((await get("")).status, 403); const r = await get(`safe-app=${token}`); assert.equal(r.status, 200); assert.equal((await r.json()).releases.length, 3);
+  assert.deepEqual(seen, []); assert.equal(asked.length, 1); assert.equal(asked[0]!.url, RELEASES); assert.deepEqual(Object.keys(asked[0]!.h).sort(), ["Accept", "User-Agent"]); assert.ok(!/\d+\.\d+/.test(asked[0]!.h["User-Agent"]!), "la versione installata non si dice");
+});
+
+test("cartella: un file della persona con chiavi diverse non cambia l'account", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "safe-cart-")), m = await mac(dir), me = await register(m); m.folder!.now();
+  const base = [dir, join(dir, "Safe")].find((d) => existsSync(join(d, "persona")))!, f = join(base, "persona", `${me.id}.json`), was = m.store.get("SELECT public_id, salt FROM users")!;
+  const raw = JSON.parse(readFileSync(f, "utf8")); raw.stamp = Date.now() + 1e6; raw.data.public_id = JSON.stringify(pub()); raw.data.salt = key(); writeFileSync(f, JSON.stringify(raw)); m.folder!.now();
+  assert.deepEqual({ ...m.store.get("SELECT public_id, salt FROM users")! }, { ...was }); assert.equal((m.folder!.state() as any).error, "altro");
 });

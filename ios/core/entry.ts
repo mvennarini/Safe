@@ -7,6 +7,8 @@ import { Store } from "../../server/db.ts";
 import { api } from "../../server/api.ts";
 import { serve } from "../../server/http.ts";
 import { replicate, type Folder } from "../../server/cartella.ts";
+import { updateRoute } from "../../server/versioni.ts";
+import { releases } from "./fuori.ts";
 declare const N: any;
 const g = globalThis as any;
 let server: any = null, folder: Folder | null = null, store: Store | null = null;
@@ -15,7 +17,7 @@ const open = new Map<number, any>();
 /** cfg: { url, token, data, dist, version, folder?, remote? }. Con remote solo le pagine: le /api le inoltra Swift. */
 g.safeStart = (json: string) => {
   const c = JSON.parse(json), url = new URL(c.url), app = { token: c.token };
-  if (c.remote) { server = serve({ url, trustProxy: false, dist: c.dist, app }, []); return "ok"; }
+  if (c.remote) { server = serve({ url, trustProxy: false, dist: c.dist, app }, [updateRoute(() => releases())]); return "ok"; }
   store = new Store(c.data);
   const bus: { notify?: () => void; folder?: () => unknown; again?: () => void } = {};
   server = serve({ url, trustProxy: false, dist: c.dist, app }, api({ store, url, version: c.version, app: true, bus }));

@@ -45,6 +45,20 @@ Da quel momento l'estensione è un dispositivo del tuo account: la vedi in **Imp
 
 Si blocca da sola dopo lo stesso tempo che hai scelto per il blocco automatico del tuo account, e alla chiusura del browser. Per riaprirla basta la password principale. **Blocca** in alto nella finestra la chiude subito; **Scollega da questo server** (nella schermata di accesso) toglie anche la copia locale.
 
+## Aprirla con l'impronta
+
+Nei browser Chromium (Chrome, Edge, Brave, Dia) l'estensione si può riaprire con Touch ID o Windows Hello invece della password.
+
+1. Apri l'estensione con la password e premi **Apri con l'impronta la prossima volta**, in fondo alla finestra.
+2. Scrivi la password principale e conferma con l'impronta nella finestra del sistema.
+3. Da quel momento, quando Safe è bloccata, c'è il pulsante **Usa l'impronta**. **Togli l'impronta** la spegne.
+
+Il pulsante compare solo se il computer ha un lettore configurato. Se il chip non sa dare un segreto alle app (l'estensione WebAuthn PRF), Safe lo dice e si resta sulla password. Su Firefox e Safari per ora c'è solo la password.
+
+## Fuori casa
+
+Se il tuo server si raggiunge solo dalla rete di casa, fuori l'estensione funziona con la copia cifrata che tiene sul computer: si apre, riempie, cerca, genera e salva. Le modifiche partono da sole quando il server torna raggiungibile, a casa o con la VPN. Senza il server non puoi collegarla la prima volta, accedere di nuovo dopo essere uscito, né ricevere quello che hai cambiato su altri dispositivi.
+
 ## Riempire un modulo
 
 - **Dal campo**: nei campi di accesso dei siti compare la serratura di Safe. Cliccala e scegli la voce: Safe riempie nome utente e password.
@@ -68,6 +82,7 @@ L'estensione riceve gli stessi avvisi sull'account degli altri dispositivi (vedi
 ## Sicurezza
 
 - **Cosa tiene**: l'indirizzo del server e la sessione nella memoria dell'estensione, una copia cifrata delle voci come la web app. La chiave per aprirle sta solo nella memoria del browser e sparisce quando Safe si blocca.
+- **L'impronta**: è una passkey dell'estensione, che nessun sito e nessun'altra estensione può usare. Il chip, dopo aver riconosciuto te, dà un segreto da cui nasce la chiave che apre la copia cifrata della chiave dell'account. Quella copia sta solo su questo computer e sparisce quando esci, quando scolleghi il dispositivo o cambi tutte le chiavi. Il server non ne sa niente.
 - **A chi dà le password**: alla finestra dell'estensione, e alla pagina di un sito solo per le voci di quel sito, dopo un tuo clic. Lo script che l'estensione mette nelle pagine vede solo titolo e nome utente delle voci di quel sito, mai quelle degli altri.
 - **Siti che somigliano**: la voce si offre solo sui siti dello stesso proprietario (secondo la Public Suffix List, la stessa dei browser) e, se è salvata con `https`, mai su pagine `http`. Per usarla altrove la scegli dalla finestra dell'estensione, che mostra i due indirizzi e chiede conferma. I riquadri di altri siti dentro una pagina non ricevono niente.
 - **Pagine che ingannano i clic**: Safe riempie solo dopo un clic vero su un menu davvero visibile. Se la pagina lo copre o lo nasconde, chiede conferma in una finestra del browser.

@@ -6,7 +6,7 @@ import { liveCav } from "./caveau.ts";
 import { t } from "./i18n.ts";
 import { APP, BIO, DEVICE, LOCAL, publicOrigin } from "./app.ts";
 import { supported } from "./passkey.ts";
-import { download, MASTER_MIN } from "./util.ts";
+import { download, guesses, MASTER_MIN } from "./util.ts";
 import { Btn, CopyBtn, Decode, DotCtx, Field, Notice, OtpInput, Qr, Strength, Title, useAction, useSafe, Wordmark } from "./ui.tsx";
 
 /** La prima richiesta automatica, all'apertura dell'app: una volta sola per pagina. */
@@ -56,7 +56,7 @@ function Unlock({ work }: { work: Work }) {
     if (!APP) { void safe.canUnlockPasskey().then(setPk); return; }
     void safe.touchIdReady().then((r) => { setTid(r); if (r && !autoDone && !asked.current && performance.now() < 20000) { autoDone = true; asked.current = true; touch(); } });
   }, []);
-  const go = () => { if (pw) void run(() => work(() => safe.unlock(pw))).then((ok) => { if (!ok) setPw(""); }); };
+  const go = () => { if (pw) void run(() => work(() => safe.unlock(pw))).then((ok) => { if (!ok) return setPw(""); void guesses(pw).then((g) => { if (g < MASTER_MIN) safe.weakMaster(); }).catch(() => {}); }); };
   return (
     <form className="gate__form" onSubmit={submit(go)}>
       <Title>{t(`Ciao, ${s.device?.name ?? ""}`, `Hello, ${s.device?.name ?? ""}`)}</Title>

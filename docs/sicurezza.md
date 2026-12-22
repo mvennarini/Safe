@@ -70,6 +70,12 @@ Un server manomesso, ma con l'app integra sul tuo dispositivo, può provare a:
 
 Cosa può comunque fare: non rispondere, nascondere aggiornamenti, far sparire voci o casseforti, mostrare dati vecchi a un dispositivo nuovo (vedi sotto).
 
+Due limiti da conoscere. Il **nome** e l'email di una persona non sono firmati: un server ostile può scriverli sbagliati, e per questo il numero di sicurezza si confronta a voce. Le **voci** di una cassaforte condivisa non dicono chi le ha scritte: chi è in sola lettura ne ha la chiave, e se controlla anche il server può far arrivare agli altri una voce sua. Da solo non può: un server onesto rifiuta le sue scritture.
+
+### Sessione rubata
+
+Chi copia la sessione di un dispositivo (non le chiavi) non legge niente: le voci restano cifrate. Non può nemmeno cambiare password e 2FA o eliminare casseforti: chiedono la conferma recente. Può però fare danni: segnare come eliminate le tue voci sul server, vedere i nomi e le email delle persone che lo usano. Le voci perse si recuperano dalle copie giornaliere; la sessione si chiude da **Impostazioni > Dispositivi**.
+
 ## Cosa NON protegge
 
 - **Un server compromesso che cambia l'app.** In ogni web app il codice arriva dal server: chi ne prende il controllo può servirti una versione che ruba la password quando la scrivi. L'[app per Mac](app-mac.md) toglie questo rischio sul Mac, perché il codice dell'interfaccia è dentro l'app firmata; sugli altri dispositivi resta. Nel frattempo: non esporre Safe su Internet, usa una VPN, tieni il server aggiornato.
@@ -181,7 +187,7 @@ Perché i limiti per indirizzo funzionino dietro un proxy, `TRUST_PROXY` deve es
 
 ## Password violate e icone
 
-Sono le uniche richieste che il server fa verso Internet.
+Sono le uniche richieste che il server fa verso Internet. Le app ne fanno una in più: [le versioni nuove](#versioni-nuove-delle-app).
 
 **Password violate.** Il dispositivo calcola lo SHA-1 della password e manda al tuo server solo i primi 5 caratteri esadecimali. Il server li gira a Have I Been Pwned con il riempimento attivo (`Add-Padding`), così anche la lunghezza della risposta non dice niente, e la rimanda al dispositivo, dove avviene il confronto. Have I Been Pwned vede l'indirizzo del server, non il tuo, e un prefisso che corrisponde a centinaia di password. Il server tiene in memoria le risposte per 6 ore.
 
@@ -192,6 +198,17 @@ Sono le uniche richieste che il server fa verso Internet.
 - accetta solo immagini a punti fino a 1 MB, riconosciute dai primi byte (PNG, JPEG, GIF, WebP, ICO, AVIF, BMP; mai SVG) e le restituisce come file da scaricare.
 
 L'icona scelta si salva cifrata dentro la voce.
+
+## Versioni nuove delle app
+
+Un'app installata a mano non si aggiorna da sola, e chi non lo sa resta con una versione vecchia. Per questo le app per Mac, Windows e Android (non l'iPhone) controllano una volta al giorno se ne è uscita una nuova.
+
+- **Cosa parte.** Una richiesta a `api.github.com` per l'elenco pubblico delle release. Non contiene niente di tuo, nemmeno la versione che hai. GitHub vede l'indirizzo IP da cui arriva, come per qualsiasi visita.
+- **Cosa resta.** Solo i numeri di versione e se una release corregge problemi di sicurezza. Titoli, testi e indirizzi della risposta non entrano nell'app.
+- **Cosa succede.** Compare un avviso con il pulsante **Scarica**, che apre nel browser la pagina delle release. Safe non scarica e non installa niente da sola.
+- **Come si spegne.** Impostazioni > Aggiornamenti > Avvisami delle versioni nuove. Spento, la richiesta parte solo se premi **Controlla adesso**.
+
+Il controllo parte dall'app anche quando usa un server Safe. Il server non lo fa.
 
 ## Allegati
 
@@ -249,7 +266,7 @@ Le primitive sono quelle di WebCrypto, `hash-wasm` (Argon2id) e `@noble/post-qua
 
 Safe non è certificato da alcun ente. Gli algoritmi sono quelli della serie CNSA 2.0 (con in più l'accoppiamento classico e Argon2id), ma algoritmi giusti e prodotto certificato sono due cose diverse.
 
-**Stato delle revisioni:** nessuna revisione di sicurezza professionale esterna, ad oggi. La versione 0.1.3 viene da una revisione interna, fatta con strumenti di IA, di server, app, estensione, resistenza al carico e crittografia. Il repository ha test automatici della crittografia e dell'API (`npm test`), che rifanno i conti con un'altra implementazione (OpenSSL: `test/matematica.test.ts`), gli attacchi già corretti (`test/e2e-attacchi.mjs`) e una prova completa in un browser vero, anche contro un server che mente (`test/e2e.mjs`); vedi [Architettura](architettura.md).
+**Stato delle revisioni:** nessuna revisione di sicurezza professionale esterna, ad oggi. Le versioni 0.1.3 e 0.1.4 vengono da due revisioni interne, fatte con strumenti di IA, di server, app, estensione, resistenza al carico e crittografia. Il repository ha test automatici della crittografia e dell'API (`npm test`), che rifanno i conti con un'altra implementazione (OpenSSL: `test/matematica.test.ts`), gli attacchi già corretti (`test/e2e-attacchi.mjs`) e una prova completa in un browser vero, anche contro un server che mente (`test/e2e.mjs`); vedi [Architettura](architettura.md).
 
 ## Segnalare una vulnerabilità
 

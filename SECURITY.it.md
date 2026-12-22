@@ -44,7 +44,7 @@ Il contenuto (una copia della voce, senza cronologia né allegati) è cifrato co
 
 ## Password violate e icone
 
-Sono le uniche richieste che il server fa verso Internet. Per sapere se una password è comparsa in una violazione, il dispositivo calcola lo SHA-1 e manda al proprio server solo i primi 5 caratteri; il server li gira a Have I Been Pwned con il riempimento attivo e il confronto avviene sul dispositivo. HIBP vede l'indirizzo del server, non il tuo, e un prefisso che corrisponde a centinaia di password.
+Sono le uniche richieste che il server fa verso Internet. Le app per Mac, Windows e Android chiedono anche a GitHub, una volta al giorno, il numero dell'ultima versione: niente di tuo, e [si può spegnere](docs/sicurezza.md#versioni-nuove-delle-app). Per sapere se una password è comparsa in una violazione, il dispositivo calcola lo SHA-1 e manda al proprio server solo i primi 5 caratteri; il server li gira a Have I Been Pwned con il riempimento attivo e il confronto avviene sul dispositivo. HIBP vede l'indirizzo del server, non il tuo, e un prefisso che corrisponde a centinaia di password.
 
 Per le icone il server scarica l'immagine dal sito indicato: il sito vede l'indirizzo del server, e il server vede quale sito. Il server rifiuta indirizzi interni (rete di casa, loopback, link-local, CGNAT, IPv6 locali), controllandoli dopo aver risolto il nome e a ogni redirect, e si collega proprio all'indirizzo controllato. Accetta solo immagini a punti fino a 1 MB, riconosciute dai primi byte (mai SVG), e le restituisce come file da scaricare. L'icona scelta si salva cifrata dentro la voce.
 

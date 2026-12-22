@@ -73,6 +73,16 @@ Passwords and the local copy are not touched: the app cache holds only the app's
 
 The encrypted data formats have a version number: a new version of Safe reads the old ones. An old version of the app, on the other hand, might not recognise an item written by a newer one: in that case it locks for safety ("Safe locked itself for safety") instead of showing wrong data. Updating is enough to fix it.
 
+## Updating the apps
+
+The Mac, Windows and Android apps (from 0.1.4) tell you when a new version is out; those up to 0.1.3 do not. To update:
+
+1. press **Download** in the notice, or open the [releases page](https://github.com/mvennarini/Safe/releases/latest);
+2. download the same kind of file you had installed;
+3. close Safe and install over it: your items stay where they are. With the portable Windows version, replace the program's folder.
+
+It is a good idea to make an [export](uso.md#exporting) before updating. The notice is turned off in **Settings > Updates**; what is asked and of whom is in [Security](sicurezza.md#new-versions-of-the-apps). A browser extension installed by hand does not tell you: update it the way you installed it.
+
 ## Rolling back
 
 If a new version causes problems:

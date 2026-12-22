@@ -6,6 +6,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { Readable } from "node:stream";
 import { appGate, headers, loadStatic } from "./http.ts";
+import { releases } from "./fuori.ts";
+import { updates } from "./versioni.ts";
 
 const MAX = 30 * 1024 * 1024;
 /** Dal server di casa arrivano solo dati. Qualsiasi altro tipo (pagine, programmi, stili) diventa byte senza significato, da
@@ -15,7 +17,8 @@ export function onlyData(type: string | null): { "Content-Type": string; "Conten
   if (t === "application/json" || t === "text/event-stream") return { "Content-Type": `${t}; charset=utf-8` };
   return { "Content-Type": /^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon)$/.test(t) ? t : "application/octet-stream", "Content-Disposition": "attachment" };
 }
-export function bridge(o: { url: URL; dist: string; token: string; remote: URL; data: string }) {
+export function bridge(o: { url: URL; dist: string; token: string; remote: URL; data: string; /** solo per le prove */ fetch?: typeof fetch }) {
+  const news = updates(() => releases(o.fetch));
   const files = loadStatic(o.dist), base = headers(false), jarFile = join(o.data, "sessione"), name = o.remote.protocol === "https:" ? "__Host-safe" : "safe";
   let jar = existsSync(jarFile) ? readFileSync(jarFile, "utf8").trim() : "";
   const keep = (v: string) => { jar = v; writeFileSync(jarFile, v, { mode: 0o600 }); };
@@ -29,6 +32,8 @@ export function bridge(o: { url: URL; dist: string; token: string; remote: URL; 
       if (!f) return fail(404, "404");
       res.writeHead(200, { ...base, "Content-Type": f.type, "Cache-Control": "no-cache" }); return res.end(method === "HEAD" ? undefined : f.body);
     }
+    // la versione dell'app e' una cosa dell'app: il server di casa non c'entra e non lo sa
+    if (u.pathname === "/api/aggiornamento" && method === "GET") { try { const v = JSON.stringify(await news()); res.writeHead(200, { ...base, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); return res.end(v); } catch { return fail(502, "rete"); } }
     try {
       const parts: Buffer[] = []; let n = 0;
       if (method !== "GET" && method !== "HEAD") for await (const c of req) { n += c.length; if (n > MAX) return fail(413, ""); parts.push(c); }

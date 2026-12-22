@@ -3,6 +3,7 @@
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, ask, type Riga, type Stato } from "./msg.ts";
+import { crea, leggi, possibile } from "./impronta.ts";
 import "./popup.css";
 
 const IT = /^it\b/i.test(navigator.language), t = (it: string, en: string) => (IT ? it : en);
@@ -13,7 +14,7 @@ const ICON = {
   lock: "M7 10V7.5a5 5 0 0 1 10 0V10M5.5 10h13v10h-13z", user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 8.5c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5",
   pass: "M4 12h.01M8 12h.01M12 12h.01M16 12h.01M20 12h.01M3 7.5h18v9H3z", code: "M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
   fill: "M5 12h11M12 7l5 5-5 5M19 5v14", open: "M14 4h6v6M20 4l-9 9M18 14v5H5V6h5", gen: "M12 3.5 13.8 9l5.7 2-5.7 2L12 18.5 10.2 13 4.5 11l5.7-2z",
-  copy: "M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4", refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6", out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", search: "m20 20-4.2-4.2M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z",
+  copy: "M8.5 8.5h11v11h-11zM15.5 8.5v-4h-11v11h4", refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6", out: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10", finger: "M12 11v3.5a9 9 0 0 1-1.2 4.5M8.5 17.5a7 7 0 0 0 .5-3V11a3 3 0 0 1 6 0v3a14 14 0 0 1-.7 4.5M5.5 14.5a12 12 0 0 0 .5-3.5 6 6 0 0 1 9.6-4.8M18 11v2.5a16 16 0 0 1-.4 3.5", search: "m20 20-4.2-4.2M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0z",
 };
 const Ic = ({ d, s = 18 }: { d: string; s?: number }) => <svg viewBox="0 0 24 24" width={s} height={s} fill={d === ICON.key ? "currentColor" : "none"} stroke={d === ICON.key ? "none" : "currentColor"} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 
@@ -65,12 +66,31 @@ function Login({ s, done }: { s: Stato; done: (s: Stato) => void }) {
   </form>;
 }
 
+/** La richiesta dell'impronta sta in una finestra sua: quella dell'estensione si chiude appena perde il primo piano. */
+const bioWindow = (what: "apri" | "attiva") => { const url = api.runtime.getURL(`popup.html?impronta=${what}`); void Promise.resolve(api.windows.create({ url, type: "popup", width: 420, height: 460, focused: true })).catch(() => api.tabs.create({ url })).then(() => window.close()); };
+function useBio() { const [b, set] = useState<{ can: boolean; id: string | null }>({ can: false, id: null }); const load = useCallback(() => void Promise.all([possibile(), ask<string | null>("impronta")]).then(([can, id]) => set({ can, id })).catch(() => {}), []); useEffect(load, [load]); return { ...b, load }; }
+const annullata = (e: unknown) => e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "AbortError");
+const NO = () => new Error(t("Questo dispositivo non può aprire Safe con l'impronta. Usa la password.", "This device cannot open Safe with your fingerprint. Use your password."));
+
+function Impronta({ what }: { what: "apri" | "attiva" }) {
+  const [pw, setPw] = useState(""), [ok, setOk] = useState(false), { busy, err, run } = useRun(), first = useRef(false);
+  const end = () => { setOk(true); setTimeout(() => window.close(), 900); };
+  const quiet = (f: () => Promise<void>) => run(async () => { try { await f(); } catch (e) { if (!annullata(e)) throw e; } });
+  const apri = useCallback(() => quiet(async () => { const id = await ask<string | null>("impronta"); if (!id) throw NO(); const prf = await leggi(id); if (!prf) throw NO(); await ask("impronta-apri", { prf }); end(); }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const attiva = () => quiet(async () => { await ask("impronta-prova", { password: pw }); const s = await ask<Stato>("stato"), k = await crea(s.email ?? "Safe"); if (!k.prf) throw NO(); await ask("impronta-salva", { password: pw, id: k.id, prf: k.prf }); end(); });
+  useEffect(() => { if (what === "apri" && !first.current) { first.current = true; void apri(); } }, [what, apri]);
+  if (ok) return <div className="pane center"><Logo /><p className="muted" role="status">{what === "apri" ? t("Aperta.", "Open.") : t("Impronta attiva.", "Fingerprint on.")}</p></div>;
+  if (what === "apri") return <div className="pane"><Logo /><h1>{t("Apri con l'impronta", "Open with your fingerprint")}</h1><p className="muted">{t("Conferma nella finestra del sistema.", "Confirm in the system window.")}</p><Err m={err} /><button type="button" className="btn btn--p" disabled={busy} onClick={() => void apri()}><Ic d={ICON.finger} />{busy ? t("Aspetto l'impronta…", "Waiting for your fingerprint…") : t("Riprova", "Try again")}</button></div>;
+  return <form className="pane" onSubmit={(e) => { e.preventDefault(); void attiva(); }}><Logo /><h1>{t("Attiva l'impronta", "Turn on fingerprint")}</h1><p className="muted">{t("Da ora riapri l'estensione su questo computer con l'impronta. La password principale resta valida e ogni tanto serve ancora: non dimenticarla.", "From now on you reopen the extension on this computer with your fingerprint. Your master password still works and is still needed at times: do not forget it.")}</p>
+    <Field label={t("Password principale", "Master password")} type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus required /><Err m={err} /><button className="btn btn--p" disabled={busy}><Ic d={ICON.finger} />{busy ? t("Aspetto l'impronta…", "Waiting for your fingerprint…") : t("Attiva", "Turn on")}</button></form>;
+}
+
 function Unlock({ s, done }: { s: Stato; done: (s: Stato) => void }) {
-  const [pw, setPw] = useState(""), { busy, err, run } = useRun();
+  const [pw, setPw] = useState(""), { busy, err, run } = useRun(), bio = useBio();
   return <form className="pane" onSubmit={(e) => { e.preventDefault(); void run(async () => done(await ask<Stato>("sblocca", { password: pw }))); }}>
     <Logo /><h1>{t("Safe è bloccata", "Safe is locked")}</h1><p className="muted small">{s.email} · {s.server}</p>
     <Field label={t("Password principale", "Master password")} type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus required />
-    <Err m={err} /><button className="btn btn--p" disabled={busy}>{busy ? t("Apro…", "Opening…") : t("Sblocca", "Unlock")}</button><Disconnect />
+    <Err m={err} /><button className="btn btn--p" disabled={busy}>{busy ? t("Apro…", "Opening…") : t("Sblocca", "Unlock")}</button>{bio.can && bio.id ? <button type="button" className="btn" onClick={() => bioWindow("apri")}><Ic d={ICON.finger} />{t("Usa l'impronta", "Use fingerprint")}</button> : null}<Disconnect />
   </form>;
 }
 
@@ -78,7 +98,7 @@ async function activeTab(): Promise<{ id?: number; url?: string }> { const [tab]
 async function copy(v: string) { await navigator.clipboard.writeText(v); }
 
 function Open({ s, done }: { s: Stato; done: (s: Stato) => void }) {
-  const [q, setQ] = useState(""), [rows, setRows] = useState<Riga[] | null>(null), [tab, setTab] = useState<{ id?: number; url?: string }>({}), [flash, setFlash] = useState(""), [gen, setGen] = useState(""), [other, setOther] = useState<Riga | null>(null), { err, setErr, run } = useRun(), timer = useRef(0);
+  const [q, setQ] = useState(""), [rows, setRows] = useState<Riga[] | null>(null), [tab, setTab] = useState<{ id?: number; url?: string }>({}), [flash, setFlash] = useState(""), [gen, setGen] = useState(""), [other, setOther] = useState<Riga | null>(null), { err, setErr, run } = useRun(), timer = useRef(0), bio = useBio();
   const web = /^https?:/.test(tab.url ?? "");
   useEffect(() => { void activeTab().then(setTab); }, []);
   useEffect(() => { const h = setTimeout(() => void ask<{ locked: boolean; rows: Riga[] }>("voci", { url: tab.url, q }).then((r) => { if (r.locked) void ask<Stato>("stato").then(done); else setRows(r.rows); }).catch((e) => setErr(e.message)), q ? 120 : 0); return () => clearTimeout(h); }, [q, tab.url, done, setErr]);
@@ -123,9 +143,11 @@ function Open({ s, done }: { s: Stato; done: (s: Stato) => void }) {
       {gen ? <><code className="gen__v">{gen}</code><button type="button" className="icon" aria-label={t("Un'altra", "Another")} title={t("Un'altra", "Another")} onClick={() => void ask<string>("genera").then(setGen)}><Ic d={ICON.refresh} /></button><button type="button" className="icon" aria-label={t("Copia", "Copy")} title={t("Copia", "Copy")} onClick={() => void copy(gen).then(() => say(t("Password copiata", "Password copied")))}><Ic d={ICON.copy} /></button></>
         : <button type="button" className="btn" onClick={() => void ask<string>("genera").then(setGen)}><Ic d={ICON.gen} s={16} />{t("Genera una password", "Generate a password")}</button>}
     </div>
+    {bio.can ? <button type="button" className="link" onClick={() => (bio.id ? void run(async () => { await ask("impronta-togli"); bio.load(); say(t("Impronta tolta", "Fingerprint off")); }) : bioWindow("attiva"))}>{bio.id ? t("Togli l'impronta", "Turn off fingerprint") : t("Apri con l'impronta la prossima volta", "Open with your fingerprint next time")}</button> : null}
     <Err m={err} />
     <p className={`flash${flash ? " is-on" : ""}`} role="status">{flash}</p>
   </div>;
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+const bioPage = new URLSearchParams(location.search).get("impronta");
+createRoot(document.getElementById("root")!).render(<StrictMode>{bioPage === "apri" || bioPage === "attiva" ? <Impronta what={bioPage} /> : <App />}</StrictMode>);

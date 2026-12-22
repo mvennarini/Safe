@@ -89,10 +89,11 @@ const load = () => (checker ??= (async () => {
 })());
 /** Tentativi necessari, come potenza di 10. */
 export const guesses = async (p: string, hints: string[] = []) => (p ? (await load())(p, hints) : 0);
-export const level = (g: number): 0 | 1 | 2 | 3 | 4 => (g < 6 ? 0 : g < 8 ? 1 : g < 10 ? 2 : g < 14 ? 3 : 4);
+export const level = (g: number): 0 | 1 | 2 | 3 | 4 => (g < 6 ? 0 : g < 8 ? 1 : g < 10 ? 2 : g < 16 ? 3 : 4);
 export const levelName = (l: number) => [t("Debolissima", "Very weak"), t("Debole", "Weak"), t("Discreta", "Fair"), t("Buona", "Good"), t("Ottima", "Excellent")][l];
-/** La password principale deve essere almeno a questo livello. */
-export const MASTER_MIN = 12;
+/** La password principale deve essere almeno a questo livello: chi ruba un dispositivo ha gia' la chiave segreta, e gli resta solo
+ *  questa. Quattro parole a caso passano; una frase fatta o un nome con l'anno, che un modello indovina presto, no. */
+export const MASTER_MIN = 16;
 
 // ---------- codici 2FA nelle voci ----------
 export interface Otp { secret: string; digits: number; period: number; hash: "SHA-1" | "SHA-256" | "SHA-512" }

@@ -44,7 +44,7 @@ The content (a copy of the item, without history or attachments) is encrypted wi
 
 ## Breached passwords and icons
 
-These are the only requests the server makes to the Internet. To find out whether a password appeared in a breach, the device computes its SHA-1 and sends only the first 5 characters to its own server; the server forwards them to Have I Been Pwned with padding enabled, and the comparison happens on the device. HIBP sees the server's address, not yours, and a prefix that matches hundreds of passwords.
+These are the only requests the server makes to the Internet. The Mac, Windows and Android apps also ask GitHub, once a day, for the latest version number: nothing of yours, and [it can be turned off](docs/en/sicurezza.md#new-versions-of-the-apps). To find out whether a password appeared in a breach, the device computes its SHA-1 and sends only the first 5 characters to its own server; the server forwards them to Have I Been Pwned with padding enabled, and the comparison happens on the device. HIBP sees the server's address, not yours, and a prefix that matches hundreds of passwords.
 
 For icons the server downloads the image from the given site: the site sees the server's address, and the server sees which site. The server refuses internal addresses (home network, loopback, link-local, CGNAT, local IPv6), checking them after resolving the name and at every redirect, and connects to exactly the address it checked. It only accepts raster images up to 1 MB, recognised by their first bytes (never SVG), and returns them as files to download. The chosen icon is saved encrypted inside the item.
 

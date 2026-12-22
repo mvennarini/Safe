@@ -1,4 +1,5 @@
-// Le sole richieste che il server fa verso Internet: icone dei siti e password violate. Tutto il resto resta in casa.
+// Le sole richieste che il server fa verso Internet: icone dei siti e password violate; dentro le app, anche il numero
+// dell'ultima versione. Tutto il resto resta in casa.
 // Un'icona arriva da un indirizzo scelto da chi usa Safe: senza controlli il server diventerebbe una porta verso la rete
 // interna (router, NAS, metadati del cloud). Quindi: DNS risolto qui, ogni indirizzo controllato, connessione proprio
 // a quell'indirizzo (un secondo DNS che risponde diverso non conta), redirect ricontrollati uno per uno.
@@ -7,6 +8,7 @@ import https from "node:https";
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { Err } from "./http.ts";
+import { MAX, RELEASES } from "./versioni.ts";
 
 // ---------- indirizzi pubblici ----------
 const closed = new BlockList();
@@ -141,4 +143,13 @@ export async function pwnedRange(prefix: string, f: typeof fetch = fetch): Promi
   const text = await r.text();
   if (text.length > 2_000_000 || !text.split(/\r?\n/).every((l) => !l || /^[0-9A-F]{35}:\d+$/.test(l))) throw new Err(502, "servizio_esterno");
   return text;
+}
+
+// ---------- versioni uscite (solo nelle app) ----------
+export async function releases(f: typeof fetch = fetch): Promise<string> {
+  try {
+    const r = await f(RELEASES, { headers: { Accept: "application/vnd.github+json", "User-Agent": UA }, signal: AbortSignal.timeout(10000) });
+    if (r.ok) { const x = await r.text(); if (x.length <= MAX) return x; }
+  } catch { /* sotto */ }
+  throw new Err(502, "servizio_esterno");
 }

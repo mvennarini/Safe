@@ -117,8 +117,9 @@ export function replicate(s: Store, chosen: string, notify: () => void, patience
   const take = (e: Entry): boolean => {
     const d = e.data;
     if (e.kind === "persona") {
-      const mine = s.get("SELECT id FROM users LIMIT 1");
-      if (mine && mine.id !== d.id) throw new Error("altro");
+      const mine = s.get("SELECT id, public_id FROM users LIMIT 1");
+      // con una cartella le chiavi della persona non cambiano mai (vedi changeKeys): un file che ne porta altre non e' suo
+      if (mine && (mine.id !== d.id || mine.public_id !== d.public_id)) throw new Error("altro");
       const cols = ["email", "name", "role", "status", "salt", "kdf", "auth_hash", "account_box", "secret_box", "public_id", "private_box", "recovery_box", "profile_box", "kit_hash", "kit_box", "reset_at", "reset_by", "created_at", "travel"];
       if (mine) s.run(`UPDATE users SET ${cols.map((c) => `${c} = ?`).join(", ")}, profile_rev = profile_rev + 1 WHERE id = ?`, ...cols.map((c) => d[c]), d.id);
       else s.run(`INSERT INTO users (id, totp_box, ${cols.join(", ")}) VALUES (?, '', ${cols.map(() => "?").join(", ")})`, d.id, ...cols.map((c) => d[c]));

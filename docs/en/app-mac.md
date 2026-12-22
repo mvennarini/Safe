@@ -78,7 +78,7 @@ Someone who gets into your iCloud or Google Drive finds blocks they cannot open.
 - if an item's file is missing or damaged, Safe writes it again (a deleted item leaves a file that says so);
 - a vault deleted on another device is removed here only when all of its files are gone, and first Safe keeps a copy for 30 days in `backup/prima-di-eliminare.db`, in the data folder.
 
-Whoever can write to the folder can still remove an attachment, or a whole vault by deleting every one of its files: give access only to your own devices.
+Whoever can write to the folder can still remove an attachment, or a whole vault by deleting every one of its files. They can also put back the file of an earlier master password, or damage it, and lock you out on that device; the items stay encrypted and the app keeps one copy a day, for 7 days, in the data folder. So give access only to your own devices.
 
 **How it syncs.** Each Mac keeps its own database and compares it with the folder:
 

@@ -11,7 +11,7 @@ Il codice sta nella cartella [`windows/`](../windows) del repository. È fatta c
 Ci sono due file. Si costruiscono come spiegato più sotto.
 
 - **`Safe-Installa-x64.exe`**: il programma d'installazione. Installa Safe solo per l'utente, senza permessi di amministratore, in `%LOCALAPPDATA%\Programs\Safe`. Mette il collegamento nel menu Start e sul desktop, e la voce in **Impostazioni > App installate** per disinstallarla.
-- **`Safe-Windows-x64.zip`**: la stessa app da scompattare e aprire (`Safe.exe`), senza installare niente.
+- **`Safe-Windows-x64.zip`**: la stessa app da scompattare e aprire (`Safe.exe`), senza installare niente. Tienila in una cartella tua: chi può scrivere in quella cartella può sostituire il programma.
 
 L'app non è firmata con un certificato Microsoft. Al primo avvio Windows SmartScreen mostra "Windows ha protetto il PC": scegli **Ulteriori informazioni > Esegui comunque**.
 

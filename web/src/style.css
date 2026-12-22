@@ -74,7 +74,7 @@ p { margin: 0; } button, input, textarea, select { font: inherit; color: inherit
 .btn--ghost:hover { background: var(--surface-2); border-color: color-mix(in oklab, var(--accent) 30%, var(--line-2)); }
 .btn--danger { background: transparent; color: var(--danger); border-color: var(--danger-line); }
 .btn--danger:hover { background: color-mix(in oklab, var(--danger) 10%, transparent); }
-.btn--sm { min-height: 2.25rem; padding: .25rem .85rem; font-size: .875rem; border-radius: 9px; } .btn--block { width: 100%; } .btn[disabled] { opacity: .5; cursor: not-allowed; } .btn .ico { flex: none; }
+a.btn { text-decoration: none; } .btn--sm { min-height: 2.25rem; padding: .25rem .85rem; font-size: .875rem; border-radius: 9px; } .btn--block { width: 100%; } .btn[disabled] { opacity: .5; cursor: not-allowed; } .btn .ico { flex: none; }
 .btn--primary { color: var(--accent-ink); font-weight: 600; border: 0; background: linear-gradient(120deg, #9da3aa 0%, #eef0f2 18%, #c2c7cc 34%, #fbfcfd 50%, #b3b8be 66%, #e9ecef 82%, #a1a7ae 100%) 30% 0 / 220% 100%; box-shadow: 0 8px 22px -12px rgba(0,0,0,.85); transition: transform .5s var(--spring), background-position .9s var(--ease), opacity .25s; } .btn--primary:not([disabled]):hover { background-position: 85% 0; }
 .spin { width: 1.05rem; height: 1.05rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; } @keyframes spin { to { transform: rotate(1turn); } }
 .textbtn { border: 0; background: none; padding: .5rem .25rem; margin: -.5rem -.25rem; color: var(--ink-2); font-weight: 500; font-size: .875rem; cursor: pointer; white-space: nowrap; transition: color .2s; } .textbtn:hover { color: #fff; }

@@ -45,6 +45,20 @@ From then on the extension is a device on your account: you see it in **Settings
 
 It locks by itself after the same time you chose for your account's auto-lock, and when the browser quits. To open it again you only need the master password. **Lock** at the top of the window locks it at once; **Disconnect from this server** (on the sign-in screen) also removes the local copy.
 
+## Opening it with your fingerprint
+
+In Chromium browsers (Chrome, Edge, Brave, Dia) you can reopen the extension with Touch ID or Windows Hello instead of the password.
+
+1. Open the extension with your password and press **Open with your fingerprint next time**, at the bottom of the window.
+2. Type your master password and confirm with your fingerprint in the system window.
+3. From then on, when Safe is locked, there is a **Use fingerprint** button. **Turn off fingerprint** turns it off.
+
+The button appears only if the computer has a reader set up. If the chip cannot give apps a secret (the WebAuthn PRF extension), Safe says so and you stay on the password. Firefox and Safari have only the password for now.
+
+## Away from home
+
+If your server can only be reached from your home network, away from it the extension works with the encrypted copy it keeps on the computer: it opens, fills, searches, generates and saves. Changes are sent by themselves when the server can be reached again, at home or over the VPN. Without the server you cannot connect it the first time, sign in again after signing out, or receive what you changed on other devices.
+
 ## Filling a form
 
 - **From the field**: the Safe keyhole appears in sign-in fields on websites. Click it and pick the item: Safe fills in the username and password.
@@ -68,6 +82,7 @@ The extension gets the same account notices as your other devices (see [Account 
 ## Security
 
 - **What it keeps**: the server address and the session in the extension's storage, and an encrypted copy of your items like the web app. The key that opens them lives only in the browser's memory and is gone when Safe locks.
+- **The fingerprint**: it is a passkey of the extension, which no site and no other extension can use. After recognising you, the chip gives a secret from which comes the key that opens the encrypted copy of your account key. That copy stays only on this computer and disappears when you sign out, disconnect the device or change all the keys. The server knows nothing about it.
 - **Who it gives passwords to**: the extension window, and a website's page only for that site's items, after a click from you. The script the extension puts into pages only sees the title and username of that site's items, never other sites' items.
 - **Lookalike sites**: an item is offered only on sites of the same owner (according to the Public Suffix List, the one browsers use) and, if saved with `https`, never on `http` pages. To use it elsewhere you pick it from the extension window, which shows both addresses and asks for confirmation. Frames from other sites inside a page receive nothing.
 - **Pages that trick clicks**: Safe fills only after a real click on a menu that is really visible. If the page covers or hides it, Safe asks for confirmation in a browser window.

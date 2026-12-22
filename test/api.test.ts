@@ -361,3 +361,16 @@ test("chiavi nuove per tutto l'account: tutto o niente, firma ancora l'identita'
   assert.equal(store.get("SELECT ended FROM sessions WHERE id = 'altra-sessione'")!.ended, "revocato"); assert.equal((await call(rita, "GET", "/sync")).status, 200, "chi cambia resta dentro");
   assert.equal((await call(rita, "POST", "/conferma", { auth: rita.auth })).status, 403, "la password vecchia non vale piu'"); assert.equal((await call(rita, "POST", "/conferma", { auth: neu.auth })).status, 200);
 });
+
+test("togliere le persone una a una non aggira la conferma di chi elimina una cassaforte", async () => {
+  const pia = await join2("pia9@casa.it"), leo = await join2("leo9@casa.it"), v = crypto.randomUUID(), hers = [{ id: pia.id, role: "owner" }, { id: leo.id, role: "editor" }];
+  assert.equal((await call(pia, "POST", "/casseforti", { id: v, meta: box(), box: box(), members: [{ id: leo.id, role: "editor", box: box() }], roster: roster(v, 1, pia.id, hers) })).status, 200);
+  store.run("UPDATE sessions SET reauth_until = 0 WHERE user_id IN (?, ?)", pia.id, leo.id);
+  assert.equal((await call(pia, "DELETE", `/casseforti/${v}/persone/${leo.id}`)).body.error, "conferma"); assert.equal((await call(leo, "DELETE", `/casseforti/${v}/persone/${leo.id}`)).status, 200, "uscire si puo' sempre");
+  assert.equal((await call(pia, "DELETE", `/casseforti/${v}/persone/${pia.id}`)).body.error, "conferma", "l'ultima che esce la elimina"); assert.ok(store.get("SELECT 1 FROM vaults WHERE id = ?", v));
+  assert.equal((await call(pia, "POST", "/conferma", { auth: pia.auth })).status, 200); assert.equal((await call(pia, "DELETE", `/casseforti/${v}/persone/${pia.id}`)).status, 200);
+});
+test("proposte: una persona sola non riempie i posti di un'altra", async () => {
+  const mel = await join2("mel@casa.it"), vic = await join2("vic@casa.it"), offer = (w: Who) => { const v = crypto.randomUUID(); return call(w, "POST", "/casseforti", { id: v, meta: box(), box: box(), members: [{ id: vic.id, role: "reader", box: box() }], roster: roster(v, 1, w.id, [{ id: w.id, role: "owner" }, { id: vic.id, role: "reader" }]) }); };
+  for (let i = 0; i < 10; i++) assert.equal((await offer(mel)).status, 200); assert.equal((await offer(mel)).body.error, "troppi_inviti"); assert.equal((await offer(anna)).status, 200);
+});

@@ -11,7 +11,7 @@ The code is in the [`windows/`](../../windows) folder of the repository. It is b
 There are two files. You build them as explained further down.
 
 - **`Safe-Installa-x64.exe`**: the installer. It installs Safe for the current user only, without administrator rights, in `%LOCALAPPDATA%\Programs\Safe`. It adds a shortcut to the Start menu and the desktop, and an entry in **Settings > Installed apps** to uninstall it.
-- **`Safe-Windows-x64.zip`**: the same app, to unzip and open (`Safe.exe`) without installing anything.
+- **`Safe-Windows-x64.zip`**: the same app, to unzip and open (`Safe.exe`) without installing anything. Keep it in a folder of your own: whoever can write to that folder can replace the program.
 
 The app is not signed with a Microsoft certificate. On first launch Windows SmartScreen shows "Windows protected your PC": choose **More info > Run anyway**.
 

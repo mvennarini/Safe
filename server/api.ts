@@ -7,7 +7,8 @@ import {
 import type { Row, Store } from "./db.ts";
 import { checkTotp, decrypt, encrypt, keyed, Limits, newTotp, same, sha, token } from "./secure.ts";
 import { Err, Raw, type Handler, type Limit, type Req, type Route } from "./http.ts";
-import { fetchIcon, pwnedRange, type Net } from "./fuori.ts";
+import { fetchIcon, pwnedRange, releases, type Net } from "./fuori.ts";
+import { updateRoute } from "./versioni.ts";
 
 const MIN = 60e3, DAY = 24 * 3600e3;
 const IDLE = 30 * DAY, ABSOLUTE = 90 * DAY, REAUTH = 5 * MIN;
@@ -215,8 +216,12 @@ export function api(o: Options): Route[] {
     s.run("UPDATE vaults SET seq = ? WHERE id = ?", r.seq, vault);
   }
   const membersNow = (v: string) => s.all("SELECT user_id id, role FROM members WHERE vault_id = ?", v).map((m) => ({ id: m.id as string, role: m.role as string }));
-  function addMember(vault: string, userId: string, role: string, box: unknown, accepted: boolean) {
-    if (!accepted && Number(s.get("SELECT count(*) n FROM members WHERE user_id = ? AND accepted = 0", userId)!.n) >= 50) throw new Err(413, "troppi_inviti");
+  function addMember(vault: string, userId: string, role: string, box: unknown, accepted: boolean, by = "") {
+    if (!accepted) {
+      // al massimo dieci proposte in attesa dalla stessa persona: una sola non deve poter occupare tutti i posti di un'altra
+      const n = (sql: string, ...a: string[]) => Number(s.get(`SELECT count(*) n FROM members m WHERE m.user_id = ? AND m.accepted = 0${sql}`, userId, ...a)!.n);
+      if (n("") >= 100 || n(" AND EXISTS (SELECT 1 FROM members o WHERE o.vault_id = m.vault_id AND o.user_id = ? AND o.role = 'owner' AND o.accepted = 1)", by) >= 10) throw new Err(413, "troppi_inviti");
+    }
     s.run("INSERT INTO members (vault_id, user_id, role, box, accepted) VALUES (?, ?, ?, ?, ?)", vault, userId, role, blob(box, "box", 4096), accepted ? 1 : 0);
   }
   /** Togliere una persona: le voci restano agli altri, e un proprietario ricifrera' tutto con una chiave nuova. */
@@ -420,7 +425,7 @@ export function api(o: Options): Route[] {
       addMember(b.id, user.id, "owner", b.box, true);
       for (const m of list(b.members ?? [], "members", 200)) {
         if (m.id === user.id || !s.get("SELECT 1 FROM users WHERE id = ? AND status = 'active'", id(m.id))) bad("members");
-        addMember(b.id, m.id, one(m.role, ["owner", "editor", "reader"], "role"), m.box, false);
+        addMember(b.id, m.id, one(m.role, ["owner", "editor", "reader"], "role"), m.box, false, user.id);
       }
       addRoster(b.id, user, b.roster, membersNow(b.id)); s.nextRev();
     });
@@ -455,14 +460,15 @@ export function api(o: Options): Route[] {
         s.run("UPDATE members SET role = ? WHERE vault_id = ? AND user_id = ?", role, v, who);
       } else {
         if (!s.get("SELECT 1 FROM users WHERE id = ? AND status = 'active'", who)) throw new Err(404, "non_trovato");
-        addMember(v, who, role, b.box, false);
+        addMember(v, who, role, b.box, false, user.id);
       }
       addRoster(v, user, b.roster, membersNow(v)); s.nextRev();
     });
     audit(r, "condivisione", user.id, who, role); ping(membersOf(v)); return {};
   };
   const removeMember: Handler = (r, [v, who]) => {
-    const { user } = me(r);
+    // togliere un altro, o uscire per ultimi (la cassaforte sparisce), distrugge dati come eliminarla: serve la stessa conferma
+    const last = !s.get("SELECT 1 FROM members WHERE vault_id = ? AND user_id <> ?", v, who), { user } = who !== me(r).user.id || last ? fresh(r) : me(r);
     if (who !== user.id) needRole(user.id, v, "owner"); else needRole(user.id, v, "owner", "editor", "reader");
     if (!roleIn(who, v)) throw new Err(404, "non_trovato");
     if (s.get("SELECT kind FROM vaults WHERE id = ?", v)!.kind === "personal") throw new Err(403, "permesso");
@@ -816,6 +822,7 @@ export function api(o: Options): Route[] {
     ["PUT", "/allegati/:id", putFile, fileBody], ["GET", "/allegati/:id", getFile], ["DELETE", "/allegati/:id", dropFile], ["POST", "/allegati/sposta", moveFiles],
     ["POST", "/link", addSend, itemBody], ["GET", "/link", listSends], ["DELETE", "/link/:id", (r, [sid]) => { const { user } = me(r); s.run("DELETE FROM sends WHERE id = ? AND user_id = ?", sid, user.id); return {}; }],
     ["GET", "/link/:id", sendInfo], ["POST", "/link/:id/apri", sendOpen],
+    ...(o.app ? [updateRoute(() => releases(o.fetch))] : []),
     ["GET", "/violate/:id", violate], ["GET", "/icona", icon],
     // account
     ["POST", "/conferma", (r) => {

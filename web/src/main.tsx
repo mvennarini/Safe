@@ -29,6 +29,7 @@ if (matchMedia("(display-mode: standalone)").matches || (navigator as { standalo
 import { Ambient, Btn, Icon, IconBtn, Notice, TipHost, Toasts, useAction, useSafe, Wordmark, type IconName } from "./ui.tsx";
 import { NoticeBanner, wireNotices } from "./notices.tsx";
 import { onOffer, takeOffer, wireAutofill } from "./autofill.ts";
+import { DOWNLOAD, later, useUpdate, watchUpdates } from "./update.ts";
 
 type Page = "home" | "items" | "gen" | "health" | "people" | "settings" | "admin";
 function App() {
@@ -64,6 +65,7 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
         <TopSearch go={go} page={page} />
         {s.link === "login" ? <div className="notice notice--info"><Icon name="warn" size={18} /><div>{t("La sessione è finita: puoi leggere e modificare, ma per sincronizzare devi accedere di nuovo.", "Your session has ended: you can read and edit, but you need to sign in again to sync.")}</div><Btn sm onClick={safe.signInAgain}>{t("Accedi", "Sign in")}</Btn></div> : null}
         {s.alerts.map((a) => <Notice key={a}>{a}</Notice>)}
+        <UpdateNotice />
         {LOCAL ? null : <NoticeBanner devices={() => go("settings")} />}
         {s.offers.map((o) => <OfferCard key={o.id} o={o} />)}
         {s.me!.resetAt && s.profile!.seenReset !== s.me!.resetAt ? <div className="notice notice--info"><Icon name="key" size={18} /><div>{t(`La tua password è stata reimpostata da ${s.me!.resetBy}. Se non eri presente, cambiala subito.`, `Your password was reset by ${s.me!.resetBy}. If you were not there, change it now.`)}</div><Btn sm onClick={() => void safe.saveProfile({ seenReset: s.me!.resetAt! })}>{t("Ero presente", "I was there")}</Btn></div> : null}
@@ -71,6 +73,13 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
       </main>
     </div>
   );
+}
+/** Nelle app: e' uscita una versione nuova. */
+function UpdateNotice() {
+  const u = useUpdate(); useEffect(watchUpdates, []);
+  if (!u.v || u.hidden) return null;
+  return <div className={`notice notice--info notices${u.security ? " is-warn" : ""}`} role="status"><Icon name={u.security ? "warn" : "refresh"} size={18} /><div><b>{t(`È uscita Safe ${u.v}`, `Safe ${u.v} is out`)}</b><p className="muted small">{u.security ? t("Corregge problemi di sicurezza: installala appena puoi. Si mette sopra questa e le tue voci restano dove sono.", "It fixes security problems: install it as soon as you can. It goes over this one and your items stay where they are.") : t("Si installa sopra questa: le tue voci restano dove sono.", "It installs over this one: your items stay where they are.")}</p></div>
+    <div className="row"><Btn sm onClick={later}>{t("Più tardi", "Later")}</Btn><a className="btn btn--primary btn--sm" href={DOWNLOAD} target="_blank" rel="noreferrer">{t("Scarica", "Download")}</a></div></div>;
 }
 function OfferCard({ o }: { o: Offer }) {
   const { busy, error, run } = useAction(), [no, setNo] = useState(false), me = safe.getState().me!.id;

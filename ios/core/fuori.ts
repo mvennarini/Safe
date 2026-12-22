@@ -2,6 +2,7 @@
 // Stesse regole del server: solo https verso nomi pubblici, risposte piccole, immagini vere.
 import { Buffer } from "buffer";
 import { Err } from "../../server/http.ts";
+import { MAX, RELEASES } from "../../server/versioni.ts";
 declare const N: any;
 export interface Net { isPublic?: (ip: string) => boolean; anyPort?: boolean }
 const get = (url: string, accept: string, max: number, extra: Record<string, string> = {}) => new Promise<{ url: string; type: string; status: number; body: Buffer }>((ok, no) =>
@@ -60,4 +61,9 @@ export async function pwnedRange(prefix: string, _f?: unknown): Promise<string> 
   const text = r.body.toString("utf8");
   if (!text.split(/\r?\n/).every((l) => !l || /^[0-9A-F]{35}:\d+$/.test(l))) throw new Err(502, "servizio_esterno");
   return text;
+}
+export async function releases(_f?: unknown): Promise<string> {
+  const r = await get(RELEASES, "application/vnd.github+json", MAX);
+  if (r.status !== 200) throw new Err(502, "servizio_esterno");
+  return r.body.toString("utf8");
 }

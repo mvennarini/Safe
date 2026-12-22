@@ -78,7 +78,7 @@ Chi entra nel tuo iCloud o nel tuo Google Drive trova blocchi che non può aprir
 - se manca o è rovinato il file di una voce, Safe lo riscrive (una voce eliminata lascia un file che lo dice);
 - una cassaforte eliminata su un altro dispositivo si toglie anche qui solo quando sono spariti tutti i suoi file, e prima Safe ne tiene una copia per 30 giorni in `backup/prima-di-eliminare.db`, nella cartella dei dati.
 
-Chi può scrivere nella cartella può comunque togliere un allegato, o una cassaforte intera se ne cancella ogni file: dai l'accesso solo ai tuoi dispositivi.
+Chi può scrivere nella cartella può comunque togliere un allegato, o una cassaforte intera se ne cancella ogni file. Può anche rimettere il file di una password principale precedente, o rovinarlo, e lasciarti chiuso fuori su quel dispositivo; le voci restano cifrate e l'app ne tiene una copia al giorno, per 7 giorni, nella cartella dei dati. Per questo dai l'accesso solo ai tuoi dispositivi.
 
 **Come si sincronizza.** Ogni Mac tiene il suo database e lo confronta con la cartella:
 

@@ -158,7 +158,8 @@ class MainActivity : Activity() {
   }
   private fun route(req: HttpRequest, reply: Reply) {
     val p = proxy
-    if (p != null && req.path.startsWith("/api/")) { if (!gate(req.headers["cookie"])) return reply.fail(403); return p.handle(req, reply) }
+    if (p != null && req.path.startsWith("/api/") && req.path != "/api/aggiornamento") { // quella e' dell'app: la sa il nucleo
+      if (!gate(req.headers["cookie"])) return reply.fail(403); return p.handle(req, reply) }
     val e = engine ?: return reply.fail(503)
     replies[req.id] = reply
     reply.onClose = { replies.remove(req.id); e.closed(req.id) }
@@ -426,7 +427,10 @@ class MainActivity : Activity() {
 }
 
 /** Mentre Safe e' davanti, nessun'altra app puo' disegnarci sopra per farti toccare qualcosa senza vederlo. */
-fun Activity.hideOverlays() { if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true) }
+fun Activity.hideOverlays() {
+  // Android 11 non sa nasconderle: li' un tocco passato sotto un'altra finestra si ignora
+  if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true) else window.decorView.filterTouchesWhenObscured = true
+}
 
 /** Indirizzo senza https nella scelta del server: si riconosce dal tipo, non dal testo, che cambia con la lingua. */
 private class NeedsHttps : Exception()

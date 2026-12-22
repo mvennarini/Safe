@@ -103,7 +103,7 @@ const deviceName = () => {
 
 // ---------- contesti: ogni blocco vale in un posto solo ----------
 const X = {
-  account: (u: string, how: "password" | "passkey" | "kit") => `conto|${u}|${how}`, secret: (u: string) => `segreta|${u}`, private: (u: string) => `privato|${u}`, profile: (u: string) => `profilo|${u}`,
+  account: (u: string, how: "password" | "passkey" | "kit" | "estensione") => `conto|${u}|${how}`, secret: (u: string) => `segreta|${u}`, private: (u: string) => `privato|${u}`, profile: (u: string) => `profilo|${u}`,
   recover: (u: string) => `recupero|${u}`, share: (u: string) => `quota|${u}`, item: (v: string, i: string) => `voce|${v}|${i}`, meta: (v: string) => `cassaforte-meta|${v}`, out: (i: string, v: string) => `uscita|${v}|${i}`, outOld: (i: string) => `uscita|${i}`,
   file: (f: string) => `allegato|${f}`, link: (l: string) => `link|${l}`, linkLabel: (u: string, l: string) => `link-etichetta|${u}|${l}`,
 };
@@ -242,6 +242,8 @@ export async function unlock(password: string) {
   if (!me || !d) throw new ApiError(401, { error: "accesso" });
   await openWith(me, await unwrap(me, password, c.unb64(d.secretKey)));
 }
+/** Le regole sono diventate piu' severe: chi ha una password principale che oggi non passerebbe lo viene a sapere. */
+export function weakMaster() { care.set("password", t("La tua password principale si può indovinare se qualcuno ruba questo dispositivo. Cambiala in Impostazioni con quattro o cinque parole a caso.", "Your master password could be guessed if someone steals this device. Change it in Settings to four or five random words.")); if (state.phase === "open") patch({ alerts: [...new Set([...state.alerts, care.get("password")!])] }); }
 export async function unlockPasskey() {
   const me = await db.get<RawMe>("me");
   const usable = me?.passkeys.filter((p) => p.accountBox) ?? [];
@@ -251,6 +253,28 @@ export async function unlockPasskey() {
   await openWith(me, await c.open((await c.secretKeys(a.prf, "passkey")).wrap, X.account(me.id, "passkey"), c.unb64(box)));
 }
 export const canUnlockPasskey = async () => pk.supported() && !!(await db.get<RawMe>("me"))?.passkeys.some((p) => p.accountBox);
+
+// ---------- impronta nell'estensione (extension/src/impronta.ts) ----------
+// Sta in "kv": sparisce con tutto il resto quando si esce, quando il dispositivo viene scollegato e quando si cambiano le chiavi.
+interface Bio { id: string; box: string }
+export const bioId = async () => (await db.get<Bio>("bio"))?.id ?? null;
+/** Attivarla chiede la password: chi trova Safe aperta non deve potersi preparare un ingresso per dopo. */
+export async function bioCheck(password: string) {
+  const me = await db.get<RawMe>("me"); if (!me || !keys || !state.device) throw new ApiError(401, { error: "accesso" });
+  const k = await unwrap(me, password, c.unb64(state.device.secretKey)); if (c.b64(k) !== c.b64(keys.account)) throw new ApiError(403, { error: "credenziali" });
+  return { me, account: k };
+}
+const bioSecret = (prf: string) => { const b = c.unb64(prf); if (b.length !== 32) throw fail(t("Questo dispositivo non può aprire Safe con l'impronta. Usa la password.", "This device cannot open Safe with your fingerprint. Use your password.")); return b; };
+export async function bioSave(password: string, id: string, prf: string) {
+  const s = bioSecret(prf), { me, account } = await bioCheck(password);
+  await db.set("bio", { id, box: c.b64(await c.seal((await c.secretKeys(s, "passkey")).wrap, X.account(me.id, "estensione"), account)) } satisfies Bio);
+}
+export const bioDrop = () => db.write((s) => { s("kv").delete("bio"); });
+export async function unlockBio(prf: string) {
+  const s = bioSecret(prf), me = await db.get<RawMe>("me"), b = await db.get<Bio>("bio"); if (!me || !b) throw new ApiError(401, { error: "accesso" });
+  let account: Bytes; try { account = await c.open((await c.secretKeys(s, "passkey")).wrap, X.account(me.id, "estensione"), c.unb64(b.box)); } catch { throw fail(t("L'impronta non apre più Safe qui. Usa la password e riattivala.", "Your fingerprint no longer opens Safe here. Use your password and turn it on again.")); }
+  await openWith(me, account);
+}
 
 async function openWith(me: RawMe, account: Bytes) {
   const id = await c.loadIdentity(c.text(await c.open(account, X.private(me.id), c.unb64(me.privateBox))));
@@ -790,7 +814,7 @@ export async function confirmPassword(password: string) {
   await call("POST", "/conferma", { auth: c.b64(k.auth) }, false);
 }
 export async function confirmPasskey() { const { options, token } = await call("POST", "/conferma/passkey", {}, false), a = await pk.request(options); await call("POST", "/conferma/passkey/fine", { token, response: a.response }, false); }
-export async function changePassword(password: string) { await call("POST", "/password", await makeCredentials(state.me!.id, password, c.unb64(state.device!.secretKey), keys!.account)); await sync(); }
+export async function changePassword(password: string) { care.delete("password"); await call("POST", "/password", await makeCredentials(state.me!.id, password, c.unb64(state.device!.secretKey), keys!.account)); await sync(); }
 // Chiavi nuove per tutto l'account: serve quando un dispositivo sbloccato puo' essere finito in mano ad altri. Cambiare la
 // password cambia solo la serratura; qui cambiano anche la chiave dell'account, l'identita' e le chiavi delle casseforti.
 // Prima si mostra il foglio con la chiave segreta e il kit nuovi, poi si cambia: se la rete cade a meta' nessuno resta fuori.

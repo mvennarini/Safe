@@ -36,6 +36,7 @@ export function b64(b: Uint8Array): string {
 }
 export function unb64(s: string): Bytes {
   if (!/^[A-Za-z0-9_-]*$/.test(s)) throw new CryptoError("base64url");
+  if (s.length % 4 === 1) throw new CryptoError("base64url"); // lunghezza impossibile: atob darebbe un errore suo
   const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);

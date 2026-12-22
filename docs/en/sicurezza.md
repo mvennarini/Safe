@@ -70,6 +70,12 @@ A tampered server, with the app on your device intact, can try to:
 
 What it can still do: not answer, hide updates, make items or vaults disappear, show old data to a new device (see below).
 
+Two limits to know about. A person's **name** and email are not signed: a hostile server can write them wrong, which is why the safety number is compared out loud. The **items** in a shared vault do not say who wrote them: a read-only member has the key, and if they also control the server they can make an item of their own reach the others. On their own they cannot: an honest server refuses their writes.
+
+### Stolen session
+
+Someone who copies a device's session (not the keys) reads nothing: the items stay encrypted. Nor can they change the password, the 2FA or delete vaults, which ask for a recent confirmation. But they can do damage: mark your items as deleted on the server, and see the names and emails of the people who use it. Lost items come back from the daily backups; the session is closed from **Settings > Devices**.
+
 ## What Safe does NOT protect
 
 - **A compromised server that changes the app.** In every web app the code comes from the server: someone who takes control of it can serve you a version that steals your password as you type it. The [Mac app](app-mac.md) removes this risk on the Mac, because the interface code is inside the signed app; on other devices the risk remains. Meanwhile: do not expose Safe to the Internet, use a VPN, keep the server up to date.
@@ -181,7 +187,7 @@ For the per-address limits to work behind a proxy, `TRUST_PROXY` must be set cor
 
 ## Breached passwords and icons
 
-These are the only requests the server makes to the Internet.
+These are the only requests the server makes to the Internet. The apps make one more: [new versions](#new-versions-of-the-apps).
 
 **Breached passwords.** The device computes the SHA-1 of the password and sends only the first 5 hexadecimal characters to your server. The server passes them to Have I Been Pwned with padding turned on (`Add-Padding`), so that not even the length of the response reveals anything, and sends the response back to the device, where the comparison happens. Have I Been Pwned sees the server's address, not yours, and a prefix that matches hundreds of passwords. The server keeps the responses in memory for 6 hours.
 
@@ -192,6 +198,17 @@ These are the only requests the server makes to the Internet.
 - accepts only raster images up to 1 MB, recognised by their first bytes (PNG, JPEG, GIF, WebP, ICO, AVIF, BMP; never SVG), and returns them as files to download.
 
 The chosen icon is saved encrypted inside the item.
+
+## New versions of the apps
+
+An app installed by hand does not update itself, and people who do not know that stay on an old version. So the Mac, Windows and Android apps (not the iPhone one) check once a day whether a new version is out.
+
+- **What is sent.** A request to `api.github.com` for the public list of releases. It contains nothing of yours, not even the version you have. GitHub sees the IP address it comes from, as with any visit.
+- **What is kept.** Only the version numbers and whether a release fixes security problems. Titles, texts and addresses in the response do not enter the app.
+- **What happens.** A notice appears with a **Download** button, which opens the releases page in the browser. Safe downloads and installs nothing by itself.
+- **How to turn it off.** Settings > Updates > Tell me about new versions. When off, the request is made only if you press **Check now**.
+
+The check is made by the app even when it uses a Safe server. The server does not do it.
 
 ## Attachments
 
@@ -249,7 +266,7 @@ The primitives are those of WebCrypto, `hash-wasm` (Argon2id) and `@noble/post-q
 
 Safe is not certified by any body. The algorithms are those of the CNSA 2.0 suite (plus the classical pairing and Argon2id), but the right algorithms and a certified product are two different things.
 
-**Review status:** no professional external security review to date. Version 0.1.3 comes from an internal review, done with AI tools, of the server, the apps, the extension, resistance to load and the cryptography. The repository has automated tests for the cryptography and the API (`npm test`), which redo the maths with another implementation (OpenSSL: `test/matematica.test.ts`), the attacks already fixed (`test/e2e-attacchi.mjs`) and a full run in a real browser, including against a server that lies (`test/e2e.mjs`); see [Architecture](architettura.md).
+**Review status:** no professional external security review to date. Versions 0.1.3 and 0.1.4 come from two internal reviews, done with AI tools, of the server, the apps, the extension, resistance to load and the cryptography. The repository has automated tests for the cryptography and the API (`npm test`), which redo the maths with another implementation (OpenSSL: `test/matematica.test.ts`), the attacks already fixed (`test/e2e-attacchi.mjs`) and a full run in a real browser, including against a server that lies (`test/e2e.mjs`); see [Architecture](architettura.md).
 
 ## Reporting a vulnerability
 

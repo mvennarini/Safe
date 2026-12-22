@@ -83,6 +83,12 @@ async function handle(m: Record<string, any>, f: From): Promise<unknown> {
     }
     case "codice": if (f.page) throw new Error("no"); await safe.loginCode(String(m.token), String(m.code)); return stato();
     case "sblocca": if (f.page) throw new Error("no"); await safe.unlock(String(m.password ?? "")); return stato();
+    // l'impronta (impronta.ts): qui arriva solo il segreto del chip, dalla finestra dell'estensione. Mai da una pagina.
+    case "impronta": if (f.page) throw new Error("no"); return await safe.bioId();
+    case "impronta-prova": if (f.page) throw new Error("no"); open(); await safe.bioCheck(String(m.password ?? "")); return null;
+    case "impronta-salva": if (f.page) throw new Error("no"); open(); await safe.bioSave(String(m.password ?? ""), String(m.id), String(m.prf)); return null;
+    case "impronta-togli": if (f.page) throw new Error("no"); open(); await safe.bioDrop(); return null;
+    case "impronta-apri": if (f.page) throw new Error("no"); await safe.unlockBio(String(m.prf ?? "")); return stato();
     case "blocca": safe.lock(); return stato();
     case "voci": {
       if (safe.getState().phase !== "open") return { locked: true, rows: [] };
