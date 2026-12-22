@@ -1,90 +1,76 @@
-# Safe
+<p align="center"><a href="https://safe.worldai.it"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo/safe-scritta-bianco.svg"><img src="docs/logo/safe-scritta-nero.svg" alt="Safe" width="340"></picture></a></p>
 
-*[Leggi in italiano](README.it.md)* · Website: [safe.worldai.it](https://safe.worldai.it)
+<p align="center"><b>A password manager you run yourself.</b><br>Everything is encrypted on your device. The server only keeps data it cannot read.</p>
 
-A password manager you host at home. Passwords are encrypted in the browser: the server only keeps blocks it cannot read. It works offline, can be shared with other people and uses cryptography that holds up against quantum computers.
+<p align="center"><a href="https://safe.worldai.it">Website</a> · <a href="https://safe.worldai.it/docs.html?l=en"><b>Documentation</b></a> · <a href="docs/en/crittografia.md">Cryptography</a> · <a href="SECURITY.md">Security and limits</a> · <a href="https://github.com/mvennarini/Safe/releases/latest">Download</a> · <a href="README.it.md">Italiano</a></p>
 
-**Status: 0.1, first release. It has not yet had an external professional security review.** Keep a copy of your important passwords somewhere else too until you trust it.
+![Safe home page: the vault with one dot per item, password health and recently used items](docs/img/home-en.jpg)
+
+> [!IMPORTANT]
+> **Safe is young and no human expert has audited it yet.** AI tools did a large part of the work, and the security reviews so far were done with AI tools too. Keep a copy of your important passwords somewhere else until you trust it. Technical criticism is welcome.
+
+Safe is a personal project, free and open source (AGPL-3.0). There is no company, no paid plan and no hosted service: you run it on your own machine, or use the apps without any server.
+
+| | |
+|---|---|
+| ![An item with username, hidden password and 2FA code](docs/img/password-en.jpg) | ![The password generator](docs/img/generatore-en.jpg) |
+| Items, folders and 2FA codes | Password generator |
 
 ## What it does
 
-- Logins, cards, notes and Wi-Fi networks (with a QR code for guests), 2FA codes, password history, trash
-- Several people, shared vaults with permissions, sharing a single item
-- Sign in with a main password and mandatory 2FA, or with a passkey (Face ID, fingerprint, security key)
-- Installable app (PWA) that opens, reads and edits without a network, then syncs
-- Apps for Mac, Windows, iPhone and Android that also work without a server: on the device only, with a synced folder (Syncthing, iCloud Drive, Google Drive, OneDrive, Dropbox) or connected to your server; with Touch ID, Face ID or fingerprint; on Android, iPhone and Mac they fill passwords in other apps and sites, after your fingerprint
-- Browser extension for Chrome and other Chromium browsers, Firefox and Safari: fills sign-in forms on the right site after a click, offers to save new passwords
-- Account notices on every device: new sign-ins, failed attempts, password and 2FA changes, devices signed out
-- Generator and a check for weak and reused passwords, all on the device
-- Import from 1Password, Apple, Bitwarden, Vaultwarden, Chrome, Dashlane, Edge, Enpass, Firefox, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm or any CSV; export to an encrypted file
-- English and Italian
+- **Stores** logins, cards, notes, documents and Wi-Fi networks, with 2FA codes, attachments and password history
+- **Works offline:** opens, reads and edits without a network, then syncs
+- **Shares** a single item or a whole vault, with permissions for each person
+- **Fills** sign-in forms with the browser extension, only on the right site and only after a click
+- **Checks** for weak, reused and breached passwords
+- **Signs in** with a master password and mandatory 2FA, or with a passkey
+- **Imports** from 1Password, Apple, Bitwarden, Chrome, Dashlane, Edge, Enpass, Firefox, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm, Vaultwarden or any CSV
+- In **English and Italian**
 
-## Installation
+[All the features](https://safe.worldai.it/docs.html?p=uso&l=en)
+
+## How it protects your data
+
+1. Your **master password** (Argon2id, 128 MiB) and a random 256-bit **secret key**, created on your device, are combined to open your account. Whoever steals the database cannot even start guessing the password.
+2. Every item is encrypted with **AES-256-GCM**, using a fresh key each time, before it leaves the device.
+3. Vault keys are locked with **P-384 and ML-KEM-1024 together**: both the classical and the post-quantum algorithm would have to be broken.
+
+The main limit, as in every web app: whoever controls the server can serve a modified page that steals the password as you type it. The desktop and phone apps carry their own interface code, so they do not have this problem.
+
+The core is short and meant to be read: [`core/crypto.ts`](core/crypto.ts). Then: [how the cryptography works](docs/en/crittografia.md), [threat model](docs/en/sicurezza.md), [what Safe does not protect against](SECURITY.md#what-it-does-not-protect-against).
+
+## Get it
+
+<img src="docs/img/telefono-en.jpg" alt="Safe on a phone" width="210" align="right">
+
+**With a server**, for several devices or people:
 
 ```sh
-git clone <repository address> safe && cd safe
-echo 'SAFE_URL=https://safe.example.com' > .env
-echo 'TRUST_PROXY=1' >> .env
+git clone https://github.com/mvennarini/Safe.git safe && cd safe
 docker compose up -d --build
 docker compose logs safe      # shows the setup code
 ```
 
-Open the address, enter the code and create the first account, which is the administrator. Everyone else joins with an invitation.
+Open `http://localhost:7233`, enter the code and create the first account. To reach it from other devices you need HTTPS and two settings: see [Installation](https://safe.worldai.it/docs.html?p=installazione&l=en).
 
-To try it on the computer it runs on, `docker compose up -d --build` and `http://localhost:7233` are enough.
+**Without a server:** the apps also work on their own, with the vault on the device or in a folder you sync yourself (iCloud Drive, Google Drive, Syncthing and others).
 
-### HTTPS
-
-Away from `localhost` you need HTTPS, otherwise browsers block encryption, passkeys and offline use. Any reverse proxy works, including one with a name pointing to a home address. With Caddy:
-
-```
-safe.example.com {
-    reverse_proxy 127.0.0.1:7233
-}
-```
-
-With Nginx Proxy Manager: forward to `http`, port `7233`, SSL certificate and "Force SSL". If the proxy runs in another container, put it on the same Docker network and remove `ports`. The proxy must pass `X-Forwarded-For`.
-
-`SAFE_URL` must be the exact address. Passkeys are tied to the name: if you change it, they have to be registered again.
-
-| Variable | Default | |
+| | Download | Good to know |
 |---|---|---|
-| `SAFE_URL` | `http://localhost:7233` | Address Safe is opened at |
-| `TRUST_PROXY` | `0` | `1` only behind a proxy you run |
-| `SAFE_BIND` | `127.0.0.1` | Interface Docker listens on |
-| `SAFE_SETUP_CODE` | random | Code for the first account |
+| **Mac** | [Safe.dmg](https://github.com/mvennarini/Safe/releases/latest/download/Safe.dmg) | Apple silicon, macOS 13 or later. Not notarised yet: [first launch](docs/en/app-mac.md) |
+| **Windows** | [Installer](https://github.com/mvennarini/Safe/releases/latest/download/Safe-Installa-x64.exe) | Not signed yet, so SmartScreen warns you: [details](docs/en/app-windows.md) |
+| **Android** | [Safe.apk](https://github.com/mvennarini/Safe/releases/latest/download/Safe.apk) | Android 11 or later. Fills passwords in other apps: [details](docs/en/app-android.md) |
+| **iPhone, iPad** | Not in the App Store yet | [Build it with Xcode](docs/en/app-iphone.md) |
+| **Browsers** | [Chromium](https://github.com/mvennarini/Safe/releases/latest/download/Safe-chrome.zip) · [Firefox](https://github.com/mvennarini/Safe/releases/latest/download/Safe-firefox.xpi) · [Safari](https://github.com/mvennarini/Safe/releases/latest/download/Safe-safari.zip) | Installed by hand, needs a server: [how to](docs/en/estensione.md) |
 
-## Apps
+<br clear="right">
 
-For people who only want the app, without a server. On first launch you choose where the vault lives.
+## Before you rely on it
 
-| App | Built with | Details |
-|---|---|---|
-| Mac | `./mac/build.sh --installa` (Xcode tools, Node 22.18) | [The Mac app](docs/en/app-mac.md) |
-| Windows | `./windows/build.sh` (Node 22.18; `makensis` for the installer) | [The Windows app](docs/en/app-windows.md) |
-| iPhone and iPad | `./ios/build.sh` (Xcode, XcodeGen) | [The iPhone and iPad app](docs/en/app-iphone.md) |
-| Android | `./android/build.sh` (Android SDK, Java 21) | [The Android app](docs/en/app-android.md) |
-
-The browser extension connects to your server: `node extension/build.mjs` builds the Chromium and Firefox versions, `./extension/safari.sh` the Safari one. See [The browser extension](docs/en/estensione.md).
-
-## Backups
-
-The `/data` volume holds everything:
-
-- `safe.db`, and in `backup/` one copy a day for 7 days;
-- `server.key`, which protects the 2FA secrets. Without this file the database will not start again: **keep a copy off the server too**, in a different place from the database.
-
-To restore: stop the container, put back `server.key` and a copy as `safe.db` (removing `safe.db-wal` and `safe.db-shm`), restart. Devices send back on their own the items created after the copy. If the members of a shared vault changed in the meantime, devices flag it and keep their own version: create a new vault and move the items into it.
-
-## If something goes wrong
-
-| | |
-|---|---|
-| Forgotten password | An administrator resets it with you beside them: your 2FA code is needed |
-| Sole administrator forgets it | Recovery kit printed on first launch, plus 2FA |
-| Lost phone | Backup codes |
-| Stolen device | Settings, Devices, Disconnect: it wipes the data as soon as it is back online |
-| Password, kit and passkeys all lost | The data cannot be recovered. Nobody can do it |
+- **Save the sheet** Safe shows when you create the account: it holds the secret key and the recovery kit.
+- **Back up `/data`**, and keep a copy of `server.key` in a different place from the database: without it the database will not start again. [Backups and restore](docs/en/copie-e-ripristino.md)
+- **If the password, the kit and the passkeys are all lost, the data cannot be recovered.** Nobody can do it. On a server with several people, an administrator can reset an account with its owner present.
+- **Prefer a VPN** to exposing the server to the Internet. [Advice for people who install Safe](docs/en/sicurezza.md#advice-for-people-who-install-safe)
 
 ## Development
 
@@ -97,10 +83,10 @@ npm test                       # cryptography and API
 npx playwright install chromium && node test/e2e.mjs   # the full path in a browser, also against a lying server
 ```
 
-`core/` cryptography, `server/` API and storage, `web/` app. In production the server uses a single external library, `@simplewebauthn/server`.
+`core/` cryptography, `server/` API and storage, `web/` app, `extension/` browser extension, `mac/` `windows/` `ios/` `android/` apps. In production the server uses a single external library, `@simplewebauthn/server`. More in [Architecture and API](docs/en/architettura.md).
 
-[How the cryptography works](docs/en/crittografia.md) · [Security and limits](SECURITY.md) · Licence [AGPL-3.0](LICENSE)
+**Found a vulnerability?** Please do not open a public issue: [report it privately](https://github.com/mvennarini/Safe/security/advisories/new). For anything else, [open an issue](https://github.com/mvennarini/Safe/issues).
 
-Designed and built by Michele Vennarini with the help of AI tools. English passphrases use the [EFF Large Wordlist](https://www.eff.org/dice) (CC BY 3.0 US).
+---
 
-Full documentation in English: [docs/en/README.md](docs/en/README.md). In Italian: [docs/README.md](docs/README.md).
+Designed and built by Michele Vennarini with the help of AI tools. Licence [AGPL-3.0](LICENSE). English passphrases use the [EFF Large Wordlist](https://www.eff.org/dice) (CC BY 3.0 US).
