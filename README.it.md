@@ -18,6 +18,8 @@ Safe è un progetto personale, gratuito e open source (AGPL-3.0). Non c'è un'az
 
 ## Cosa fa
 
+<img src="docs/img/telefono-it.jpg" alt="Safe su un telefono" width="170" align="right">
+
 - **Conserva** accessi, carte, note, documenti e reti Wi-Fi, con codici 2FA, allegati e cronologia delle password
 - **Funziona offline:** si apre, si legge e si modifica senza rete, poi si sincronizza
 - **Condivide** una voce sola o una cassaforte intera, con permessi per ogni persona
@@ -41,8 +43,6 @@ Il cuore è breve e fatto per essere letto: [`core/crypto.ts`](core/crypto.ts). 
 
 ## Come averla
 
-<img src="docs/img/telefono-it.jpg" alt="Safe su un telefono" width="210" align="right">
-
 **Con un server**, per più dispositivi o più persone:
 
 ```sh
@@ -62,8 +62,6 @@ Apri `http://localhost:7233`, scrivi il codice e crea il primo account. Per ragg
 | **Android** | [Safe.apk](https://github.com/mvennarini/Safe/releases/latest/download/Safe.apk) | Android 11 o successivo. Riempie le password nelle altre app: [dettagli](docs/app-android.md) |
 | **iPhone, iPad** | Non è ancora nell'App Store | [Si costruisce con Xcode](docs/app-iphone.md) |
 | **Browser** | [Chromium](https://github.com/mvennarini/Safe/releases/latest/download/Safe-chrome.zip) · [Firefox](https://github.com/mvennarini/Safe/releases/latest/download/Safe-firefox.xpi) · [Safari](https://github.com/mvennarini/Safe/releases/latest/download/Safe-safari.zip) | Si installa a mano, serve un server: [come si fa](docs/estensione.md) |
-
-<br clear="right">
 
 ## Prima di affidarle le tue password
 

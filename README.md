@@ -18,6 +18,8 @@ Safe is a personal project, free and open source (AGPL-3.0). There is no company
 
 ## What it does
 
+<img src="docs/img/telefono-en.jpg" alt="Safe on a phone" width="170" align="right">
+
 - **Stores** logins, cards, notes, documents and Wi-Fi networks, with 2FA codes, attachments and password history
 - **Works offline:** opens, reads and edits without a network, then syncs
 - **Shares** a single item or a whole vault, with permissions for each person
@@ -41,8 +43,6 @@ The core is short and meant to be read: [`core/crypto.ts`](core/crypto.ts). Then
 
 ## Get it
 
-<img src="docs/img/telefono-en.jpg" alt="Safe on a phone" width="210" align="right">
-
 **With a server**, for several devices or people:
 
 ```sh
@@ -62,8 +62,6 @@ Open `http://localhost:7233`, enter the code and create the first account. To re
 | **Android** | [Safe.apk](https://github.com/mvennarini/Safe/releases/latest/download/Safe.apk) | Android 11 or later. Fills passwords in other apps: [details](docs/en/app-android.md) |
 | **iPhone, iPad** | Not in the App Store yet | [Build it with Xcode](docs/en/app-iphone.md) |
 | **Browsers** | [Chromium](https://github.com/mvennarini/Safe/releases/latest/download/Safe-chrome.zip) · [Firefox](https://github.com/mvennarini/Safe/releases/latest/download/Safe-firefox.xpi) · [Safari](https://github.com/mvennarini/Safe/releases/latest/download/Safe-safari.zip) | Installed by hand, needs a server: [how to](docs/en/estensione.md) |
-
-<br clear="right">
 
 ## Before you rely on it
 
