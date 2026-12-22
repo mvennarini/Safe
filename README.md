@@ -83,7 +83,7 @@ npx playwright install chromium && node test/e2e.mjs   # the full path in a brow
 
 `core/` cryptography, `server/` API and storage, `web/` app, `extension/` browser extension, `mac/` `windows/` `ios/` `android/` apps. In production the server uses a single external library, `@simplewebauthn/server`. More in [Architecture and API](docs/en/architettura.md).
 
-**Found a vulnerability?** Please do not open a public issue: [report it privately](https://github.com/mvennarini/Safe/security/advisories/new). For anything else, [open an issue](https://github.com/mvennarini/Safe/issues).
+**Found a vulnerability?** Please do not open a public issue: [report it privately](https://github.com/mvennarini/Safe/security/advisories/new). For bugs, [open an issue](https://github.com/mvennarini/Safe/issues); for questions, ideas and opinions there are the [Discussions](https://github.com/mvennarini/Safe/discussions).
 
 ---
 
