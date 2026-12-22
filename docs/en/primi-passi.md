@@ -14,7 +14,7 @@ Safe uses three different things. It helps to understand them before you start.
 | **Secret key** | 256 random bits created by your device, written as 56 characters in 8 groups of 7 (`XXXXXXX-XXXXXXX-...`) | On the sheet you save when you create the account, and on every device already connected | Read it again from a device already connected (Settings, Devices) |
 | **Two-step verification (2FA)** | A 6-digit code from an authenticator app | On your phone | Backup codes |
 
-The password and the secret key are needed **together** to decrypt your data. The secret key never goes through the server: this is why someone who steals the database cannot try to guess your password, because they are still missing 256 random bits. 2FA, on the other hand, is a check the server makes before letting you in.
+The password and the secret key are needed **together** to decrypt your data. The secret key never reaches the server in plaintext, and the server only keeps an encrypted copy it cannot open: this is why someone who steals the database cannot try to guess your password, because they are still missing 256 random bits. 2FA, on the other hand, is a check the server makes before letting you in.
 
 On a device that is already connected, the secret key is remembered: to unlock Safe you only need the master password, or a passkey. You need the secret key again only on a new device.
 

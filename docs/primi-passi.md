@@ -14,7 +14,7 @@ Safe usa tre elementi diversi. Conviene capirli prima di cominciare.
 | **Chiave segreta** | 256 bit casuali creati dal tuo dispositivo, scritti come 56 caratteri in 8 gruppi da 7 (`XXXXXXX-XXXXXXX-...`) | Nel foglio che salvi alla creazione dell'account e su ogni dispositivo già collegato | La rileggi da un dispositivo già collegato (Impostazioni, Dispositivi) |
 | **Verifica in due passaggi (2FA)** | Codice a 6 cifre di un'app di autenticazione | Nel telefono | Codici di riserva |
 
-La password e la chiave segreta servono **insieme** per decifrare i tuoi dati. La chiave segreta non passa mai dal server: per questo chi ruba il database non può provare a indovinare la tua password, perché gli mancano comunque 256 bit casuali. La 2FA invece è un controllo del server per farti entrare.
+La password e la chiave segreta servono **insieme** per decifrare i tuoi dati. La chiave segreta non arriva mai in chiaro al server, che ne tiene solo una copia cifrata che non può aprire: per questo chi ruba il database non può provare a indovinare la tua password, perché gli mancano comunque 256 bit casuali. La 2FA invece è un controllo del server per farti entrare.
 
 Su un dispositivo già collegato la chiave segreta è ricordata: per sbloccare Safe basta la password principale, oppure una passkey. La chiave segreta serve di nuovo solo su un dispositivo nuovo.
 

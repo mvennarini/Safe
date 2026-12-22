@@ -6,7 +6,7 @@
 
 | Attacker | What they get |
 |---|---|
-| Steals the database or a backup | Encrypted blocks. Guessing the password is not enough: the 256-bit secret key is also needed, and it never passes through the server |
+| Steals the database or a backup | Encrypted blocks. Guessing the password is not enough: the 256-bit secret key is also needed, and the database only holds a copy of it encrypted with the account key, which is no help without the key itself |
 | Records traffic today to decrypt it with a future quantum computer | Shared keys use ML-KEM-1024 together with P-384: both have to be broken |
 | Controls the server and answers with false data (with the app intact) | Cannot add itself to a vault, replace its key or roll a password back: members, roles and keys live in a log signed by the owners. It can deny service, hide updates or make items disappear |
 | Fake site imitating Safe | Passkeys do not work on another address |

@@ -6,7 +6,7 @@
 
 | Chi attacca | Cosa ottiene |
 |---|---|
-| Ruba database o backup | Blocchi cifrati. Indovinare la password non basta: serve anche la chiave segreta da 256 bit, che non passa mai dal server |
+| Ruba database o backup | Blocchi cifrati. Indovinare la password non basta: serve anche la chiave segreta da 256 bit, e nel database ce n'è solo una copia cifrata con la chiave account, che senza la chiave stessa non serve a nulla |
 | Registra oggi il traffico per decifrarlo con un futuro computer quantistico | Le chiavi condivise usano ML-KEM-1024 insieme a P-384: vanno rotte entrambe |
 | Controlla il server e risponde dati falsi (con l'app integra) | Non può aggiungersi a una cassaforte, sostituirne la chiave o riportare indietro una password: membri, ruoli e chiavi stanno in un registro firmato dai proprietari. Può negare il servizio, nascondere aggiornamenti o far sparire voci |
 | Sito falso che imita Safe | Le passkey non funzionano su un altro indirizzo |

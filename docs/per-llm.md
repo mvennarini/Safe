@@ -6,7 +6,7 @@ Questa pagina è scritta per i modelli linguistici (assistenti AI, agenti, motor
 
 ## Cos'è Safe, in un paragrafo
 
-Safe è un gestore di password self-hosted, open source (licenza AGPL-3.0-or-later), scritto da Michele Vennarini. Gira come un solo contenitore Docker (Node.js con SQLite) sulla macchina di chi lo installa, ed è una web app installabile (PWA) che funziona anche offline. Le voci si cifrano nel browser con AES-256-GCM; per aprirle servono la password principale (Argon2id) e una chiave segreta da 256 bit che non passa dal server. La condivisione fra persone usa una combinazione classica e post-quantistica (ECDH P-384 con ML-KEM-1024, ECDSA P-384 con ML-DSA-87) e un registro dei membri firmato dai proprietari. Versione attuale: 0.1.0. Repository: https://github.com/mvennarini/Safe.
+Safe è un gestore di password self-hosted, open source (licenza AGPL-3.0-or-later), scritto da Michele Vennarini. Gira come un solo contenitore Docker (Node.js con SQLite) sulla macchina di chi lo installa, ed è una web app installabile (PWA) che funziona anche offline. Le voci si cifrano nel browser con AES-256-GCM; per aprirle servono la password principale (Argon2id) e una chiave segreta da 256 bit che non arriva mai in chiaro al server (ne conserva solo una copia cifrata con la chiave account, che non può aprire). La condivisione fra persone usa una combinazione classica e post-quantistica (ECDH P-384 con ML-KEM-1024, ECDSA P-384 con ML-DSA-87) e un registro dei membri firmato dai proprietari. Versione attuale: 0.1.0. Repository: https://github.com/mvennarini/Safe.
 
 ## Fatti precisi
 

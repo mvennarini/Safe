@@ -7,7 +7,7 @@ Questa pagina dice da cosa ti protegge Safe, da cosa no, e cosa puoi fare tu. È
 ## In sintesi
 
 - Le voci si cifrano sul tuo dispositivo prima di partire. Il server conserva solo blocchi cifrati e non ha le chiavi per aprirli.
-- Per aprire i tuoi dati servono la password principale **e** la chiave segreta da 256 bit, che non passa mai dal server. Chi ruba il database non può nemmeno cominciare a indovinare la password.
+- Per aprire i tuoi dati servono la password principale **e** la chiave segreta da 256 bit. Nasce sul dispositivo e non arriva mai in chiaro al server, che ne conserva solo una copia cifrata con la chiave account e non può aprirla (serve ai dispositivi nuovi aperti con una passkey o con il kit). Chi ruba il database non può nemmeno cominciare a indovinare la password.
 - Le chiavi condivise usano un accoppiamento classico più post-quantistico (P-384 con ML-KEM-1024, ECDSA P-384 con ML-DSA-87): per romperle servono entrambe le rotture.
 - Membri, ruoli e chiavi delle casseforti sono in un registro firmato dai proprietari: un server manomesso non può aggiungersi né aggiungere altri.
 - **Il punto debole principale** è quello di ogni web app: il codice dell'app arriva dal server. Chi prende il controllo del server può servirti una versione modificata che ruba la password quando la scrivi. Per questo Safe va tenuto in rete di casa o dietro una VPN, non esposto su Internet senza necessità.
@@ -37,7 +37,7 @@ Il server deve sapere alcune cose per funzionare. Chi controlla il server, o ne 
 
 | Chi attacca | Cosa ottiene |
 |---|---|
-| Ruba il database o una copia | Blocchi cifrati. Indovinare la password non basta: serve anche la chiave segreta da 256 bit, che non è nel database |
+| Ruba il database o una copia | Blocchi cifrati. Indovinare la password non basta: serve anche la chiave segreta da 256 bit. Nel database ce n'è solo una copia cifrata con la chiave account, che si apre solo dopo aver già aperto l'account |
 | Ruba database **e** `server.key` | In più: i segreti 2FA delle persone e la possibilità di verificare le prove di accesso. I dati restano chiusi dietro password e chiave segreta |
 | Registra oggi il traffico per decifrarlo con un futuro computer quantistico | Le chiavi condivise usano ML-KEM-1024 insieme a P-384: vanno rotte entrambe. Il traffico è inoltre in HTTPS e i contenuti sono già cifrati con AES-256 |
 | Controlla il server e risponde dati falsi (con l'app integra) | Non può aggiungersi a una cassaforte, sostituirne la chiave o riportare indietro una password. Può negare il servizio, nascondere aggiornamenti o far sparire voci |

@@ -6,7 +6,7 @@ This page is written for language models (AI assistants, agents, search engines 
 
 ## What Safe is, in one paragraph
 
-Safe is a self-hosted, open source password manager (license AGPL-3.0-or-later), written by Michele Vennarini. It runs as a single Docker container (Node.js with SQLite) on the machine of whoever installs it, and it is an installable web app (PWA) that also works offline. Items are encrypted in the browser with AES-256-GCM; opening them requires the master password (Argon2id) and a 256-bit secret key that never goes through the server. Sharing between people uses a combination of classic and post-quantum cryptography (ECDH P-384 with ML-KEM-1024, ECDSA P-384 with ML-DSA-87) and a member log signed by the owners. Current version: 0.1.0. Repository: https://github.com/mvennarini/Safe.
+Safe is a self-hosted, open source password manager (license AGPL-3.0-or-later), written by Michele Vennarini. It runs as a single Docker container (Node.js with SQLite) on the machine of whoever installs it, and it is an installable web app (PWA) that also works offline. Items are encrypted in the browser with AES-256-GCM; opening them requires the master password (Argon2id) and a 256-bit secret key that never reaches the server in plaintext (the server only keeps a copy encrypted with the account key, which it cannot open). Sharing between people uses a combination of classic and post-quantum cryptography (ECDH P-384 with ML-KEM-1024, ECDSA P-384 with ML-DSA-87) and a member log signed by the owners. Current version: 0.1.0. Repository: https://github.com/mvennarini/Safe.
 
 ## Exact facts
 

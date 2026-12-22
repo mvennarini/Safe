@@ -7,7 +7,7 @@ This page explains what Safe protects you from, what it does not, and what you c
 ## In short
 
 - Items are encrypted on your device before they leave it. The server stores only encrypted blocks and does not have the keys to open them.
-- To open your data you need the master password **and** the 256-bit secret key, which never passes through the server. Someone who steals the database cannot even start guessing the password.
+- To open your data you need the master password **and** the 256-bit secret key. It is created on the device and never reaches the server in plaintext: the server only keeps a copy encrypted with the account key, which it cannot open (new devices opened with a passkey or the kit use it). Someone who steals the database cannot even start guessing the password.
 - Shared keys use a classical plus post-quantum pairing (P-384 with ML-KEM-1024, ECDSA P-384 with ML-DSA-87): breaking them requires breaking both.
 - Members, roles and vault keys are kept in a log signed by the owners: a tampered server cannot add itself or anyone else.
 - **The main weak point** is the one every web app has: the app's code comes from the server. Someone who takes control of the server can serve you a modified version that steals your password as you type it. This is why Safe should be kept on your home network or behind a VPN, and not exposed to the Internet unless you need to.
@@ -37,7 +37,7 @@ The server needs to know a few things to work. Someone who controls the server, 
 
 | The attacker | What they get |
 |---|---|
-| Steals the database or a backup | Encrypted blocks. Guessing the password is not enough: they also need the 256-bit secret key, which is not in the database |
+| Steals the database or a backup | Encrypted blocks. Guessing the password is not enough: they also need the 256-bit secret key. The database only holds a copy encrypted with the account key, which opens only once the account is already open |
 | Steals the database **and** `server.key` | In addition: people's 2FA secrets and the ability to check sign-in proofs. The data stays locked behind the password and secret key |
 | Records traffic today to decrypt it with a future quantum computer | Shared keys use ML-KEM-1024 together with P-384: both have to be broken. The traffic is also over HTTPS and the content is already encrypted with AES-256 |
 | Controls the server and sends back false data (with the app intact) | Cannot add itself to a vault, replace its key or roll a password back. Can deny service, hide updates or make items disappear |

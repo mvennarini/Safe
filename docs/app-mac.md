@@ -67,7 +67,7 @@ Nei file c'è solo ciò che vedrebbe un server ([Sicurezza](sicurezza.md#cosa-ve
 
 - **blocchi cifrati sul Mac:** nomi delle voci, password, siti, note e allegati restano illeggibili;
 - **pochi metadati in chiaro:** quante voci ci sono, quando cambiano, quanto pesano;
-- **chiavi:** mai. Per aprire il caveau servono sempre la password principale **e** la chiave segreta da 256 bit, che non sta nella cartella.
+- **chiavi:** mai in chiaro. Per aprire il caveau servono sempre la password principale **e** la chiave segreta da 256 bit: nella cartella ce n'è solo una copia cifrata, che si apre solo dopo aver già aperto l'account.
 
 Chi entra nel tuo iCloud o nel tuo Google Drive trova blocchi che non può aprire.
 

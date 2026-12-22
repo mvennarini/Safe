@@ -67,7 +67,7 @@ The files contain only what a server would see ([Security](sicurezza.md#what-the
 
 - **blocks encrypted on the Mac:** item names, passwords, sites, notes and attachments stay unreadable;
 - **a few metadata in plain text:** how many items there are, when they change, how large they are;
-- **keys:** never. To open the vault you always need the master password **and** the 256-bit secret key, which is not in the folder.
+- **keys:** never in plain text. To open the vault you always need the master password **and** the 256-bit secret key: the folder only holds an encrypted copy of it, which opens only once the account is already open.
 
 Someone who gets into your iCloud or Google Drive finds blocks they cannot open.
 
