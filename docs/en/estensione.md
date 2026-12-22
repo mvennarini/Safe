@@ -69,6 +69,8 @@ The extension gets the same account notices as your other devices (see [Account 
 
 - **What it keeps**: the server address and the session in the extension's storage, and an encrypted copy of your items like the web app. The key that opens them lives only in the browser's memory and is gone when Safe locks.
 - **Who it gives passwords to**: the extension window, and a website's page only for that site's items, after a click from you. The script the extension puts into pages only sees the title and username of that site's items, never other sites' items.
+- **Lookalike sites**: an item is offered only on sites of the same owner (according to the Public Suffix List, the one browsers use) and, if saved with `https`, never on `http` pages. To use it elsewhere you pick it from the extension window, which shows both addresses and asks for confirmation. Frames from other sites inside a page receive nothing.
+- **Pages that trick clicks**: Safe fills only after a real click on a menu that is really visible. If the page covers or hides it, Safe asks for confirmation in a browser window.
 - **How it talks to the server**: the session travels in a header (`X-Safe-Sessione`), not in a cookie, and the server accepts it only from an extension or with no `Origin`. An ordinary page can neither add it to its requests nor read the answers.
 - **Access to all websites**: it is needed to put the keyhole in the sign-in fields of any site. The extension sends nothing to anyone except your server.
 

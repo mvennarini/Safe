@@ -8,6 +8,13 @@ import { Readable } from "node:stream";
 import { appGate, headers, loadStatic } from "./http.ts";
 
 const MAX = 30 * 1024 * 1024;
+/** Dal server di casa arrivano solo dati. Qualsiasi altro tipo (pagine, programmi, stili) diventa byte senza significato, da
+ *  scaricare e basta: servito da qui avrebbe la stessa origine delle pagine di Safe. Uguale in Proxy.swift e Proxy.kt. */
+export function onlyData(type: string | null): { "Content-Type": string; "Content-Disposition"?: string } {
+  const t = (type ?? "").split(";")[0]!.trim().toLowerCase();
+  if (t === "application/json" || t === "text/event-stream") return { "Content-Type": `${t}; charset=utf-8` };
+  return { "Content-Type": /^image\/(png|jpeg|gif|webp|x-icon|vnd\.microsoft\.icon)$/.test(t) ? t : "application/octet-stream", "Content-Disposition": "attachment" };
+}
 export function bridge(o: { url: URL; dist: string; token: string; remote: URL; data: string }) {
   const files = loadStatic(o.dist), base = headers(false), jarFile = join(o.data, "sessione"), name = o.remote.protocol === "https:" ? "__Host-safe" : "safe";
   let jar = existsSync(jarFile) ? readFileSync(jarFile, "utf8").trim() : "";
@@ -34,8 +41,8 @@ export function bridge(o: { url: URL; dist: string; token: string; remote: URL; 
         const m = new RegExp(`^${name}=([^;]*)`).exec(c); if (!m) continue;
         keep(/max-age=0\b/i.test(c) || !m[1] ? "" : m[1]);
       }
-      const out: Record<string, string> = { ...base };
-      for (const k of ["content-type", "content-disposition", "cache-control", "content-length"]) { const v = r.headers.get(k); if (v) out[k] = v; }
+      const out: Record<string, string> = { ...base, ...onlyData(r.headers.get("content-type")) };
+      for (const k of ["cache-control", "content-length"]) { const v = r.headers.get(k); if (v) out[k] = v; }
       res.writeHead(r.status, out);
       if (!r.body) return res.end();
       const body = Readable.fromWeb(r.body as never); req.on("close", () => body.destroy()); body.on("error", () => res.end()); body.pipe(res);

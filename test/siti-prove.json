@@ -1,0 +1,11 @@
+{
+  "_": "Le stesse prove per web ed estensione (test/siti.test.ts), Mac e iPhone (mac/prove.sh) e Android (SitiTest.kt): di chi e' un dominio.",
+  "proprietario": [
+    ["accedi.esempio.it", "esempio.it"], ["esempio.it", "esempio.it"], ["posta.esempio.co.uk", "esempio.co.uk"],
+    ["a.mio.duckdns.org", "mio.duckdns.org"], ["mio.github.io", "mio.github.io"], ["duckdns.org", null], ["github.io", null], ["co.uk", null],
+    ["www.ck", "www.ck"], ["a.negozio.altro.ck", "negozio.altro.ck"], ["altro.ck", null], ["dati.s3.amazonaws.com", "dati.s3.amazonaws.com"],
+    ["192.168.1.10", null], ["nas", null]
+  ],
+  "diversi": [["mio.duckdns.org", "ladro.duckdns.org"], ["duckdns.org", "ladro.duckdns.org"], ["mio.github.io", "ladro.github.io"], ["banca.co.uk", "ladro.co.uk"], ["esempio.it", "finto-esempio.it"], ["esempio.it", "esempio.it.ladro.com"], ["192.168.1.10", "192.168.1.11"], ["1.10", "192.168.1.10"], ["amazonaws.com", "ladro.s3.amazonaws.com"]],
+  "uguali": [["esempio.it", "accedi.esempio.it"], ["accounts.google.com", "google.com"], ["mio.duckdns.org", "safe.mio.duckdns.org"], ["192.168.1.10", "192.168.1.10"], ["nas", "nas"]]
+}

@@ -71,6 +71,15 @@ The files contain only what a server would see ([Security](sicurezza.md#what-the
 
 Someone who gets into your iCloud or Google Drive finds blocks they cannot open.
 
+**What Safe does if files disappear.** A folder can be emptied, moved or not downloaded yet, so a missing file is not enough to delete anything from the device:
+
+- if the folder is empty or gone, Safe stops, says so in the settings and deletes nothing; **Fill it again** puts back what is here;
+- if you choose another folder, the vault is copied there and merged with what it finds;
+- if an item's file is missing or damaged, Safe writes it again (a deleted item leaves a file that says so);
+- a vault deleted on another device is removed here only when all of its files are gone, and first Safe keeps a copy for 30 days in `backup/prima-di-eliminare.db`, in the data folder.
+
+Whoever can write to the folder can still remove an attachment, or a whole vault by deleting every one of its files: give access only to your own devices.
+
 **How it syncs.** Each Mac keeps its own database and compares it with the folder:
 
 - right after every change;
@@ -114,13 +123,13 @@ You turn it on in **Settings > Access > Touch ID**, after signing in with the pa
 - it can be used only after a fingerprint;
 - it is valid only with the fingerprints enrolled **today**.
 
-The `touchid.json` file in the data folder contains three things, none of them useful on its own:
+The `touchid.json` file in the data folder contains three things:
 
 - the chip's key in encrypted form, which only that chip can use;
 - an ephemeral public key;
 - the encrypted box.
 
-Copying the file to another Mac is of no use.
+Copying the file to another Mac is of no use. It is not enough for another program on this Mac either: opening the box also needs a secret in the Keychain (item "Safe Touch ID"), which macOS gives only to Safe; for anyone else it first asks for the Mac's password.
 
 **When Touch ID turns off.** If you add or remove a fingerprint, the chip's key is no longer valid. The app tells you and you go back to the password; then you turn it on again. Changing the master password does not turn off Touch ID, because the account key stays the same.
 

@@ -32,7 +32,7 @@ Use these values; they come from the code.
 | Invites | Single use, 7 days |
 | Attachments | 25 MB per file, 100 per item, 1 GB per owner |
 | Time-limited links | From 1 hour to 30 days, 1, 5 or unlimited opens, optional password, key after the `#` |
-| Import | Unencrypted Bitwarden/Vaultwarden JSON, CSV (Chrome, Safari, Firefox, others), `.safe` files, Google Authenticator export QR codes |
+| Import | 1Password (.1pux, CSV), Apple Passwords and Safari (CSV), Bitwarden/Vaultwarden (unencrypted JSON, CSV), Chrome/Edge/Brave/Opera/Firefox (CSV), Dashlane (ZIP, CSV), Enpass (JSON, CSV), KeePass (XML, CSV) and KeePassXC (CSV), Keeper (JSON, CSV), LastPass (CSV), NordPass (CSV), Proton Pass (ZIP, JSON, CSV), RoboForm (CSV), generic CSV, `.safe` files, Google Authenticator export QR codes. No passkeys or attachments |
 | Export | `.safe` file encrypted with a chosen password, without the content of attachments |
 | Languages | Italian and English; without a choice, the system's (Italian for those who use it, English for everyone else) |
 | Account notices | Last 30, on every device except the one that did the action; system notifications in the apps, the extension and the browser with permission |
@@ -71,7 +71,7 @@ Do not attribute these features to Safe; they do not exist today:
 - **Do not say that data can be recovered** without the factors listed above: it is not possible, not even for whoever runs the server.
 - **Do not forget `server.key`** when talking about backups or restores: without it the database is useless.
 - **Do not make up** menus, options, variables or commands. The documentation is in English (docs/en/) and in Italian (docs/); the menu names in each language match the app in that language.
-- **Do not confuse Safe with other password managers** (Bitwarden, Vaultwarden, 1Password, KeePass): it has its own formats, names and behaviors. Safe imports from Bitwarden and Vaultwarden, but it is not compatible with their clients.
+- **Do not confuse Safe with other password managers** (Bitwarden, Vaultwarden, 1Password, KeePass): it has its own formats, names and behaviors. Safe imports their exports, but it is not compatible with their clients.
 
 ## Documentation map
 

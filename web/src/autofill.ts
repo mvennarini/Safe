@@ -5,10 +5,10 @@
 // acceso nelle impostazioni del sistema; spegnendolo, uscendo o cancellando il caveau l'elenco sparisce.
 import * as safe from "./engine.ts";
 import { APP, native } from "./app.ts";
-import { host } from "./util.ts";
+import { luogo } from "./siti.ts";
 
 /** Una voce come la vede il servizio di riempimento: niente note, allegati o cronologia. */
-export interface Cred { id: string; title: string; username: string; password: string; sites: string[]; totp?: string }
+export interface Cred { id: string; title: string; username: string; password: string; /** domini, o app Android (androidapp://com.esempio) */ sites: string[]; /** quelli che valgono anche su una pagina http */ http: string[]; totp?: string }
 export interface AutofillState { supported: boolean; enabled: boolean; why?: string }
 
 /** Le app che lo sanno fare lo dicono in safeApp.autofill. */
@@ -19,8 +19,9 @@ export function creds(): Cred[] {
   for (const e of safe.getState().items.values()) {
     const d = e.data;
     if (d.trashedAt || d.type !== "login" || !(d.password || d.username)) continue;
-    const sites = [...new Set((d.urls ?? []).map((u) => (/^androidapp:\/\//i.test(u) ? u.toLowerCase() : host(u))).filter(Boolean))];
-    out.push({ id: e.id, title: d.title, username: d.username ?? "", password: d.password ?? "", sites, ...(d.totp ? { totp: d.totp } : {}) });
+    const at = (d.urls ?? []).map((u) => (/^androidapp:\/\//i.test(u) ? { h: u.toLowerCase(), p: false } : luogo(u))).filter((x) => x !== null);
+    const sites = [...new Set(at.map((x) => x.h))], http = [...new Set(at.filter((x) => x.p).map((x) => x.h))];
+    out.push({ id: e.id, title: d.title, username: d.username ?? "", password: d.password ?? "", sites, http, ...(d.totp ? { totp: d.totp } : {}) });
   }
   return out;
 }

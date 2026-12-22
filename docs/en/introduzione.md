@@ -34,7 +34,7 @@ Today it is not meant for large organizations: there are no groups, no central p
 - **Browser extension** (Chrome and the other Chromium browsers, Firefox, Safari): fills sign-in forms on the right sites and offers to save new passwords. See [The browser extension](estensione.md).
 - **Account notices** on all devices: new sign-ins, failed attempts, password and 2FA changes, devices signed out.
 - **Travel mode**: removes the vaults you choose from your devices, for border checks.
-- **Import** from Bitwarden and Vaultwarden (unencrypted JSON), from CSV (Chrome, Safari, Firefox and others) and from a Safe file; **export** to a file encrypted with a password of your choice.
+- **Import** from 1Password, Apple, Bitwarden, Vaultwarden, Chrome and the other browsers, Dashlane, Enpass, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm, any CSV and a Safe file ([list of formats](primi-passi.md#importing-passwords-from-other-managers)); **export** to a file encrypted with a password of your choice.
 - **Automatic backups** of the database every day, keeping the last 7.
 - **Italian and English**.
 
@@ -47,7 +47,7 @@ These things do not exist today. If you need them, Safe is not the right tool ye
 - **No professional external security review.** The code has automated tests, but no outside party has examined it yet. Keep a copy of your important passwords somewhere else too until you trust it.
 - **No certification** from any body.
 - No user groups, no SSO, no documented public API for outside integrations (the API exists, but it is the app's internal one, described in [Architecture](architettura.md)).
-- No import from encrypted files of other managers: Bitwarden's encrypted export, for example, cannot be read.
+- No import from encrypted files of other managers (Bitwarden's encrypted export, Proton Pass's PGP one, KeePass's `.kdbx` database): Safe recognises them and tells you how to export again. Passkeys and attachments from other managers are not imported.
 - Passkeys stored in items (for signing in to sites) are not supported: Safe uses passkeys only to sign in to Safe.
 
 ## Project status

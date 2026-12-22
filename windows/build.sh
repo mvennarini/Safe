@@ -36,6 +36,9 @@ for A in $ARCHS; do
     --extra-resource="$RES" --icon="$OUT/icona.ico" --app-version="$VERSION" --build-version="$VERSION" \
     --app-copyright="Safe, AGPL-3.0-or-later" --win32metadata.ProductName=Safe --win32metadata.FileDescription=Safe \
     --win32metadata.CompanyName="Safe" --win32metadata.OriginalFilename=Safe.exe >/dev/null
+  # Electron accetta di suo opzioni e debugger dall'esterno, e un'app al posto di quella firmata: tutto spento.
+  # RunAsNode resta acceso: e' il modo in cui parte il server.
+  windows/node_modules/.bin/electron-fuses write --app "$OUT/Safe-win32-$A/Safe.exe" EnableNodeOptionsEnvironmentVariable=off EnableNodeCliInspectArguments=off OnlyLoadAppFromAsar=on >/dev/null
   rm -f "$OUT/Safe-Windows-$A.zip"; (cd "$OUT" && ditto -c -k --keepParent "Safe-win32-$A" "Safe-Windows-$A.zip")
   du -sh "$OUT/Safe-Windows-$A.zip" | awk '{print "Pronto: " $2 " (" $1 ")"}'
   if command -v makensis >/dev/null; then

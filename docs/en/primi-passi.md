@@ -116,11 +116,26 @@ Settings, Your data, "Import". Choose the file or drag it into the box. The file
 
 Supported formats:
 
-| From | Format | What comes in |
-|---|---|---|
-| Bitwarden, Vaultwarden | **Unencrypted JSON** export (`.json`). An encrypted export is refused | Logins (username, password, sites, 2FA key, password history), cards, secure notes. Folders (or collections) become folders, favourites stay favourites, custom fields stay fields (hidden ones stay secret). Identities and SSH keys become notes with one field per piece of data, so nothing is lost |
-| Chrome, Safari (including iPhone passwords), Firefox, 1Password and others | **CSV** with a `password` (or `login_password`) column | Each row becomes a login: name (`name`, `title`, `titolo`), site (`url`, `website`, `login_uri`, `urls`), username (`username`, `login_username`, `user`, `email`), notes (`note`, `notes`, `extra`), 2FA key (`otpauth`, `totp`, `login_totp`, `otp`). Other columns are ignored |
-| Safe | `.safe` file created by "Export" | All items, after you enter the file's password |
+| From | What to export |
+|---|---|
+| 1Password | **.1pux** (brings everything: fields, tags, history, archived items) or CSV |
+| Apple (Passwords app, iPhone, Safari) | **CSV** |
+| Bitwarden, Vaultwarden | **Unencrypted JSON** (brings everything) or CSV |
+| Chrome, Edge, Brave, Opera, Firefox | **CSV** |
+| Dashlane | The **ZIP** or the single CSV files |
+| Enpass | **JSON** (brings everything) or CSV |
+| KeePass, KeePassXC | KeePass 2 **XML** (brings everything) or CSV. Not the `.kdbx` database |
+| Keeper | **JSON** (brings everything) or CSV |
+| LastPass | **CSV**, including cards, servers and other form notes |
+| NordPass | **CSV** |
+| Proton Pass | **ZIP** or **JSON** without PGP encryption (they bring everything), or CSV |
+| RoboForm | **CSV** |
+| Another manager | Any **CSV** (separated by comma, semicolon or tab) with a header row and a password column |
+| Safe | The `.safe` file created by "Export": its password is needed |
+
+The manager is recognised from the content of the file, not from its name. Logins, 2FA keys, cards, notes, identities, documents, bank accounts, servers, licences, Wi-Fi and SSH keys come in when the format tells them apart, with folders, favourites, tags, password history and trash. Data with no place in Safe becomes a field of the item, and hidden data stays secret.
+
+**What does not come in**: passkeys (create them again on each site) and attachments, which Safe counts and points out; encrypted files, which Safe recognises, explaining how to export again.
 
 Before importing, Safe tells you how many items it found and how many are already there (same type, name, username and password): those are skipped. If you can write to more than one vault, you choose where to put them.
 

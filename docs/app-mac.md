@@ -71,6 +71,15 @@ Nei file c'è solo ciò che vedrebbe un server ([Sicurezza](sicurezza.md#cosa-ve
 
 Chi entra nel tuo iCloud o nel tuo Google Drive trova blocchi che non può aprire.
 
+**Cosa fa Safe se spariscono dei file.** Una cartella può essere svuotata, spostata o non ancora scaricata, quindi un file che manca non basta a eliminare qualcosa dal dispositivo:
+
+- se la cartella è vuota o sparita, Safe si ferma, lo dice nelle impostazioni e non cancella niente; **Riempila di nuovo** ci rimette quello che c'è qui;
+- se scegli un'altra cartella, il caveau viene copiato lì e unito a quello che trova;
+- se manca o è rovinato il file di una voce, Safe lo riscrive (una voce eliminata lascia un file che lo dice);
+- una cassaforte eliminata su un altro dispositivo si toglie anche qui solo quando sono spariti tutti i suoi file, e prima Safe ne tiene una copia per 30 giorni in `backup/prima-di-eliminare.db`, nella cartella dei dati.
+
+Chi può scrivere nella cartella può comunque togliere un allegato, o una cassaforte intera se ne cancella ogni file: dai l'accesso solo ai tuoi dispositivi.
+
 **Come si sincronizza.** Ogni Mac tiene il suo database e lo confronta con la cartella:
 
 - subito dopo ogni modifica;
@@ -114,13 +123,13 @@ Si attiva in **Impostazioni > Accesso > Touch ID**, dopo essere entrati con la p
 - si usa solo dopo l'impronta;
 - vale solo con le impronte registrate **oggi**.
 
-Il file `touchid.json` nella cartella dei dati contiene tre cose, nessuna utile da sola:
+Il file `touchid.json` nella cartella dei dati contiene tre cose:
 
 - la chiave del chip in forma cifrata, che solo quel chip sa usare;
 - una chiave pubblica effimera;
 - la scatola cifrata.
 
-Copiare il file su un altro Mac non serve a niente.
+Copiare il file su un altro Mac non serve a niente. E non basta nemmeno a un altro programma di questo Mac: per aprire la scatola serve anche un segreto nel Portachiavi (voce "Safe Touch ID"), che macOS consegna solo a Safe; a chiunque altro chiede prima la password del Mac.
 
 **Quando Touch ID si spegne.** Se aggiungi o togli un'impronta, la chiave del chip non vale più. L'app lo dice e torni alla password; poi lo riattivi. Cambiare la password principale non spegne Touch ID, perché la chiave dell'account resta la stessa.
 

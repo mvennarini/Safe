@@ -4,6 +4,7 @@
 package io.github.mvennarini.safe
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -33,12 +34,14 @@ class SceltaRiempimento : Activity() {
   private var all: List<Credenziale> = emptyList()
   private lateinit var list: LinearLayout
   private var domain: String? = null
+  private var plain = false
   private var pkg: String? = null
   private var label: String? = null
 
   override fun onCreate(b: Bundle?) {
     super.onCreate(b)
     if (!BuildConfig.DEBUG) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    hideOverlays(); Riempimento.load(this); plain = intent.getBooleanExtra(CHIARO, false)
     domain = intent.getStringExtra(SITO); pkg = intent.getStringExtra(APP)
     label = pkg?.let { p -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull() }
     val store = Riempimento(this)
@@ -104,7 +107,7 @@ class SceltaRiempimento : Activity() {
   private fun fill(q: String) {
     list.removeAllViews()
     val needle = q.trim().lowercase()
-    val scored = all.map { it to Riempimento.score(it, domain, pkg) }
+    val scored = all.map { it to Riempimento.score(it, domain, pkg, plain) }
     val here = scored.filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
     val found = if (needle.isEmpty()) emptyList() else all.filter { c -> c.title.lowercase().contains(needle) || c.username.lowercase().contains(needle) || c.sites.any { it.contains(needle) } }
     fun section(title: String, items: List<Credenziale>) {
@@ -128,7 +131,15 @@ class SceltaRiempimento : Activity() {
     val sub = listOf(c.username, c.sites.firstOrNull { !it.startsWith("androidapp://") } ?: "").filter { it.isNotBlank() }.joinToString("  ·  ")
     if (sub.isNotEmpty()) addView(text(sub, 13f, MUTED).apply { setPadding(0, dp(2), 0, 0) })
     layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
-    setOnClickListener { done(c) }
+    setOnClickListener { if (Riempimento.score(c, domain, pkg, plain) == 2) done(c) else ask(c) }
+  }
+
+  /** La voce non e' di questo sito o di questa app (o non si puo' sapere): prima di darla si chiede. */
+  private fun ask(c: Credenziale) {
+    val from = c.sites.firstOrNull { !it.startsWith("androidapp://") } ?: getString(R.string.af_no_site)
+    AlertDialog.Builder(this).setTitle(R.string.af_other_title)
+      .setMessage(getString(R.string.af_other_text, c.title.ifBlank { from }, from, (if (plain) "http://" else "") + who()))
+      .setNegativeButton(R.string.af_cancel, null).setPositiveButton(R.string.af_other_fill) { _, _ -> done(c) }.show()
   }
 
   // ---------- la risposta ad Android ----------
@@ -158,7 +169,7 @@ class SceltaRiempimento : Activity() {
   }
 
   companion object {
-    const val UTENTE = "utente"; const val PASSWORD = "password"; const val SITO = "sito"; const val APP = "app"
+    const val UTENTE = "utente"; const val PASSWORD = "password"; const val SITO = "sito"; const val APP = "app"; const val CHIARO = "chiaro"
     private const val BG = 0xFF0A0B0B.toInt(); private const val SURFACE = 0xFF161818.toInt(); private const val LINE = 0xFF2A2D2D.toInt()
     private const val INK = 0xFFECEEED.toInt(); private const val MUTED = 0xFF9BA1A0.toInt()
   }

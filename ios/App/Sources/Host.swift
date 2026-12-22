@@ -111,6 +111,7 @@ final class Host: NSObject, ObservableObject {
   }
 
   private func makeWeb(_ base: String) {
+    Settings.protectBackup()
     if let w = web, w.url?.absoluteString.hasPrefix(base) == true {
       phase = .ready; return
     }
@@ -182,6 +183,7 @@ extension Host: WKNavigationDelegate, WKUIDelegate {
   func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void) {
     if a.shouldPerformDownload { return decisionHandler(.download) }
     guard let u = a.request.url else { return decisionHandler(.cancel) }
+    if local(u) && u.path.hasPrefix("/api/") { return decisionHandler(.cancel) } // i dati non sono pagine
     if local(u) || u.scheme == "blob" || u.scheme == "about" || u.scheme == "data" { return decisionHandler(.allow) }
     // i siti delle voci si aprono in Safari, mai dentro Safe
     if ["https", "http", "mailto", "tel"].contains(u.scheme ?? "") { UIApplication.shared.open(u) }
@@ -192,7 +194,10 @@ extension Host: WKNavigationDelegate, WKUIDelegate {
   }
   func webView(_ w: WKWebView, navigationAction: WKNavigationAction, didBecome d: WKDownload) { d.delegate = bridge }
   func webView(_ w: WKWebView, navigationResponse: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = bridge }
-  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+  /** Si ricarica solo se a rispondere e' ancora Safe: con la porta chiusa potrebbe averla presa un'altra app. */
+  func webViewWebContentProcessDidTerminate(_ w: WKWebView) {
+    if listener?.running == true { w.reload() } else { active(); if listener?.running == true { w.reload() } }
+  }
   func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
     #if DEBUG
     if !provaAvviata { provaAvviata = true; Prova.run(w) }

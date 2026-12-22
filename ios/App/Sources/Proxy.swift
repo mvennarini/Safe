@@ -9,7 +9,13 @@ final class Proxy: NSObject, URLSessionDataDelegate {
   private var session: URLSession!
   private var open: [Int: Reply] = [:]
   private let lock = NSLock()
-  private static let KEEP = ["content-type", "content-disposition", "cache-control"]
+  /** Dal server solo dati, mai pagine o programmi: avrebbero la stessa origine delle pagine di Safe (come onlyData in server/ponte.ts). */
+  private static func onlyData(_ type: String?) -> [String: String] {
+    let t = (type ?? "").split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+    if t == "application/json" || t == "text/event-stream" { return ["Content-Type": t + "; charset=utf-8"] }
+    let image = ["image/png", "image/jpeg", "image/gif", "image/webp", "image/x-icon", "image/vnd.microsoft.icon"].contains(t)
+    return ["Content-Type": image ? t : "application/octet-stream", "Content-Disposition": "attachment"]
+  }
 
   init(remote: URL, data: URL) {
     self.remote = remote; jarFile = data.appendingPathComponent("sessione"); name = remote.scheme == "https" ? "__Host-safe" : "safe"
@@ -50,7 +56,8 @@ final class Proxy: NSObject, URLSessionDataDelegate {
       }
     }
     var out = Host.baseHeaders
-    for (k, v) in h.allHeaderFields { if let k = k as? String, Proxy.KEEP.contains(k.lowercased()) { out[k] = "\(v)" } }
+    out.merge(Proxy.onlyData(h.value(forHTTPHeaderField: "Content-Type"))) { $1 }
+    if let c = h.value(forHTTPHeaderField: "Cache-Control") { out["Cache-Control"] = c }
     reply(dataTask)?.head(h.statusCode, out)
     completionHandler(.allow)
   }

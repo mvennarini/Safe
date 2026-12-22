@@ -34,7 +34,7 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 - **Estensione per i browser** (Chrome e gli altri Chromium, Firefox, Safari): riempie i moduli di accesso dei siti giusti e propone di salvare le password nuove. Vedi [L'estensione per i browser](estensione.md).
 - **Avvisi sull'account** su tutti i dispositivi: nuovi accessi, tentativi falliti, password e 2FA cambiati, dispositivi scollegati.
 - **Modalità viaggio**: fa sparire dai dispositivi le casseforti scelte, per i controlli alla frontiera.
-- **Importa** da Bitwarden e Vaultwarden (JSON non cifrato), da CSV (Chrome, Safari, Firefox e altri) e da un file di Safe; **esporta** in un file cifrato con una password a tua scelta.
+- **Importa** da 1Password, Apple, Bitwarden, Vaultwarden, Chrome e gli altri browser, Dashlane, Enpass, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm, da un CSV qualsiasi e da un file di Safe ([elenco dei formati](primi-passi.md#importare-le-password-da-altri-gestori)); **esporta** in un file cifrato con una password a tua scelta.
 - **Copie automatiche** del database ogni giorno, le ultime 7.
 - **Italiano e inglese**.
 
@@ -47,7 +47,7 @@ Queste cose oggi non ci sono. Se ti servono, Safe non è ancora lo strumento giu
 - **Nessuna revisione di sicurezza professionale esterna.** Il codice ha test automatici, ma nessuno esterno lo ha ancora esaminato. Tieni una copia delle password importanti anche altrove finché non ti fidi.
 - **Nessuna certificazione** di alcun ente.
 - Nessun gruppo di utenti, nessun SSO, nessuna API pubblica documentata per integrazioni esterne (l'API esiste ma è quella interna dell'app, descritta in [Architettura](architettura.md)).
-- Nessuna importazione da file cifrati di altri gestori: l'esportazione cifrata di Bitwarden, per esempio, non si legge.
+- Nessuna importazione da file cifrati di altri gestori (l'esportazione cifrata di Bitwarden, quella PGP di Proton Pass, il database `.kdbx` di KeePass): Safe li riconosce e dice come rifare l'esportazione. Le passkey e gli allegati degli altri gestori non si importano.
 - Le passkey salvate nelle voci (per entrare nei siti) non sono gestite: Safe usa le passkey solo per entrare in Safe.
 
 ## Stato del progetto

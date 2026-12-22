@@ -15,6 +15,8 @@ struct Credenziale: Codable, Identifiable, Hashable {
   let username: String
   let password: String
   let sites: [String]
+  /** I siti che valgono anche su una pagina http (gli elenchi scritti da versioni vecchie non ce l'hanno). */
+  var http: [String]? = nil
 }
 
 enum Riempimento {
@@ -64,8 +66,9 @@ enum Riempimento {
   /** I suggerimenti sopra la tastiera (iPhone) e nei campi (Mac): sito e nome utente, mai la password. */
   private static func identities(_ list: [Credenziale]) {
     let ids = list.flatMap { c in
-      Set(c.sites.compactMap(siteHost)).map { h in
-        ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: h, type: .domain), user: c.username, recordIdentifier: c.id)
+      (Set(c.sites.compactMap(siteHost)).map { "https://" + $0 } + Set((c.http ?? []).compactMap(siteHost)).map { "http://" + $0 }).map { h in
+        // con lo schema: una password di un sito https non si suggerisce sulla copia http dello stesso indirizzo
+        ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: h, type: .URL), user: c.username, recordIdentifier: c.id)
       }
     }
     ASCredentialIdentityStore.shared.getState { s in
@@ -108,19 +111,34 @@ enum Riempimento {
     let h = (t.contains("://") ? URL(string: t)?.host : URL(string: "https://" + t)?.host) ?? t
     return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
   }
-  static func host(_ s: ASCredentialServiceIdentifier) -> String? { siteHost(s.identifier) }
-
-  /** Il dominio che conta: "accedi.esempio.it" -> "esempio.it", "posta.esempio.co.uk" -> "esempio.co.uk". */
-  static func base(_ h: String) -> String {
-    let p = h.split(separator: ".").map(String.init)
-    guard p.count > 2 else { return h }
-    let second = p[p.count - 2], tld = p[p.count - 1]
-    let take = tld.count == 2 && ["co", "com", "org", "net", "gov", "ac", "edu", "ne", "or"].contains(second) ? 3 : 2
-    return p.suffix(take).joined(separator: ".")
+  static func host(_ s: ASCredentialServiceIdentifier) -> String? {
+    siteHost(s.identifier).map { s.type == .URL && s.identifier.lowercased().hasPrefix("http://") ? "http://" + $0 : $0 }
   }
+
+  /** La Public Suffix List (nativa/suffissi.txt, la stessa di web ed estensione): dice dove finisce il dominio di un proprietario. */
+  static var suffixes: Set<String> = {
+    guard let u = Bundle.main.url(forResource: "suffissi", withExtension: "txt"), let s = try? String(contentsOf: u, encoding: .utf8) else { return [] }
+    return Set(s.split(separator: "\n").map(String.init))
+  }()
+  /** Il dominio di un solo proprietario: "accedi.esempio.it" -> "esempio.it", "a.mio.duckdns.org" -> "mio.duckdns.org".
+   *  Per tutto il resto (indirizzi IP, "nas", "duckdns.org" stesso, elenco mancante) il nome intero: vale solo se e' identico. */
+  static func base(_ h: String) -> String {
+    let p = h.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
+    guard p.count > 1, !suffixes.isEmpty, !h.contains(":"), p.last.map({ Int($0) == nil }) == true else { return h }
+    // il suffisso piu' lungo: si parte dal nome intero e si toglie un pezzo alla volta
+    for i in 0..<p.count {
+      let s = p[i...].joined(separator: "."), up = p[(i + 1)...].joined(separator: ".")
+      if suffixes.contains("!" + s) { return s }
+      if suffixes.contains(s) || (!up.isEmpty && suffixes.contains("*." + up)) { return i == 0 ? h : p[(i - 1)...].joined(separator: ".") }
+    }
+    return h
+  }
+  /** `hosts`: i nomi chiesti; quelli che iniziano per "http://" sono pagine non cifrate, dove una voce https non si propone. */
   static func matches(_ c: Credenziale, hosts: [String]) -> Bool {
-    let want = Set(hosts.map(base))
-    return c.sites.compactMap(siteHost).contains { want.contains(base($0)) }
+    hosts.contains { raw in
+      let plain = raw.hasPrefix("http://"), want = base(siteHost(raw) ?? raw)
+      return (plain ? c.http ?? [] : c.sites).compactMap(siteHost).contains { base($0) == want }
+    }
   }
 
   private static func key(_ s: SharedSecret) -> SymmetricKey {

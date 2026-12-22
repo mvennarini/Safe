@@ -36,7 +36,7 @@ VIAddVersionKey "LegalCopyright" "Safe, AGPL-3.0-or-later"
 
 Section "Safe"
   ; Safe aperto tiene occupati i suoi file: si chiude prima di sostituirli
-  nsExec::Exec 'taskkill /IM Safe.exe /F'
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /IM Safe.exe /F'
   Sleep 800
   RMDir /r "$INSTDIR"
   SetOutPath "$INSTDIR"
@@ -55,7 +55,7 @@ Section "Safe"
 SectionEnd
 
 Section "Uninstall"
-  nsExec::Exec 'taskkill /IM Safe.exe /F'
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /IM Safe.exe /F'
   Sleep 800
   Delete "$SMPROGRAMS\Safe.lnk"
   Delete "$DESKTOP\Safe.lnk"

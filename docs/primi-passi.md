@@ -116,11 +116,26 @@ Impostazioni, I tuoi dati, "Importa". Scegli il file o trascinalo nel riquadro. 
 
 Formati riconosciuti:
 
-| Da | Formato | Cosa arriva |
-|---|---|---|
-| Bitwarden, Vaultwarden | Esportazione **JSON non cifrata** (`.json`). L'esportazione cifrata viene rifiutata | Accessi (utente, password, siti, chiave 2FA, cronologia delle password), carte, note sicure. Cartelle (o raccolte) diventano cartelle, preferiti restano preferiti, campi personalizzati restano campi (quelli nascosti restano segreti). Identità e chiavi SSH diventano note con un campo per ogni dato, così non si perde niente |
-| Chrome, Safari (anche le password di iPhone), Firefox, 1Password e altri | **CSV** con una colonna `password` (o `login_password`) | Ogni riga diventa un accesso: nome (`name`, `title`, `titolo`), sito (`url`, `website`, `login_uri`, `urls`), utente (`username`, `login_username`, `user`, `email`), note (`note`, `notes`, `extra`), chiave 2FA (`otpauth`, `totp`, `login_totp`, `otp`). Le altre colonne si ignorano |
-| Safe | File `.safe` creato da "Esporta" | Tutte le voci, dopo aver scritto la password del file |
+| Da | Cosa esportare |
+|---|---|
+| 1Password | **.1pux** (porta tutto: campi, etichette, cronologia, archiviate) o CSV |
+| Apple (app Password, iPhone, Safari) | **CSV** |
+| Bitwarden, Vaultwarden | **JSON non cifrato** (porta tutto) o CSV |
+| Chrome, Edge, Brave, Opera, Firefox | **CSV** |
+| Dashlane | Lo **ZIP** o i singoli CSV |
+| Enpass | **JSON** (porta tutto) o CSV |
+| KeePass, KeePassXC | **XML** di KeePass 2 (porta tutto) o CSV. Il database `.kdbx` no |
+| Keeper | **JSON** (porta tutto) o CSV |
+| LastPass | **CSV**, con carte, server e altre note a moduli |
+| NordPass | **CSV** |
+| Proton Pass | **ZIP** o **JSON** senza cifratura PGP (portano tutto), o CSV |
+| RoboForm | **CSV** |
+| Un altro gestore | Qualsiasi **CSV** (separato da virgola, punto e virgola o tabulazione) con una riga di intestazione e una colonna per la password |
+| Safe | Il file `.safe` creato da "Esporta": serve la sua password |
+
+Il gestore si riconosce dal contenuto del file, non dal nome. Arrivano accessi, chiavi 2FA, carte, note, identità, documenti, conti, server, licenze, Wi-Fi e chiavi SSH quando il formato li distingue; cartelle, preferiti, etichette, cronologia delle password e cestino. I dati che non hanno un posto in Safe diventano campi della voce, quelli nascosti restano segreti.
+
+**Cosa non arriva**: le passkey (si creano di nuovo su ogni sito) e gli allegati, che Safe conta e ti segnala; i file cifrati, che Safe riconosce spiegando come rifare l'esportazione.
 
 Prima di importare Safe dice quante voci ha trovato e quante ci sono già (stesso tipo, nome, utente e password): quelle si saltano. Se puoi scrivere in più casseforti, scegli dove metterle.
 

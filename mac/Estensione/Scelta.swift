@@ -8,6 +8,8 @@ struct Scelta: View {
   let pick: (Credenziale) -> Void
   let cancel: () -> Void
   @State private var query = ""
+  /** Una voce di un altro sito: prima di darla si chiede. */
+  @State private var other: Credenziale?
 
   private static let bg = Color(red: 0.039, green: 0.043, blue: 0.043)
   private static let surface = Color(red: 0.086, green: 0.094, blue: 0.094)
@@ -58,6 +60,13 @@ struct Scelta: View {
     .frame(minWidth: 360, minHeight: 420)
     .background(Self.bg)
     .preferredColorScheme(.dark)
+    .alert(say("Questa voce non è di questo sito", "This item is not for this site"), isPresented: Binding(get: { other != nil }, set: { if !$0 { other = nil } }), presenting: other) { c in
+      Button(say("Annulla", "Cancel"), role: .cancel) {}
+      Button(say("Riempi lo stesso", "Fill anyway"), role: .destructive) { pick(c) }
+    } message: { c in
+      let site = c.sites.first ?? say("nessun sito", "no site"), here = hosts.first ?? say("un'app", "an app")
+      Text(say("\"\(c.title)\" è per \(site), ma la password andrebbe a \(here). Se non sei sicuro, potrebbe essere una truffa.", "\"\(c.title)\" is for \(site), but the password would go to \(here). If you are not sure, it could be a scam."))
+    }
   }
 
   private func header(_ s: String) -> some View {
@@ -65,7 +74,7 @@ struct Scelta: View {
   }
   private func note(_ s: String) -> some View { Text(s).font(.callout).foregroundStyle(Self.muted).padding(.top, 8) }
   private func row(_ c: Credenziale) -> some View {
-    Button { pick(c) } label: {
+    Button { if Riempimento.matches(c, hosts: hosts) { pick(c) } else { other = c } } label: {
       VStack(alignment: .leading, spacing: 3) {
         Text(c.title.isEmpty ? (c.sites.first ?? "Safe") : c.title).font(.body.weight(.semibold)).foregroundStyle(Self.ink).lineLimit(1)
         if !c.username.isEmpty { Text(c.username).font(.callout).foregroundStyle(Self.muted).lineLimit(1) }

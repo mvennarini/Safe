@@ -4,7 +4,7 @@ import { t } from "./i18n.ts";
 import type { IconName } from "./ui.tsx";
 
 /** Quelli da guardare subito: qualcuno ha provato a entrare, o e' entrato in un modo insolito. */
-export const WARN = new Set(["accesso_fallito", "codice_errato", "kit_usato", "password_reimpostata", "sospensione"]);
+export const WARN = new Set(["accesso_fallito", "codice_errato", "kit_usato", "chiavi_cambiate", "password_reimpostata", "sospensione"]);
 
 export function noticeText(n: N): { title: string; body: string; icon: IconName } {
   const dev = n.device || t("un dispositivo", "a device"), where = `${n.device ? `${n.device} · ` : ""}IP ${n.ip}`;
@@ -16,6 +16,7 @@ export function noticeText(n: N): { title: string; body: string; icon: IconName 
     case "password_cambiata": return { title: t("Password principale cambiata", "Master password changed"), body: where, icon: "key" };
     case "2fa_cambiata": return { title: t("Verifica in due passaggi spostata", "Two-step verification moved"), body: where, icon: "shield" };
     case "codici_nuovi": return { title: t("Nuovi codici di riserva", "New backup codes"), body: where, icon: "shield" };
+    case "chiavi_cambiate": return { title: t("Tutte le chiavi dell'account cambiate", "All account keys changed"), body: where, icon: "key" };
     case "kit_nuovo": return { title: t("Nuovo kit di recupero", "New recovery kit"), body: where, icon: "shield" };
     case "passkey_aggiunta": return { title: t("Passkey aggiunta", "Passkey added"), body: where, icon: "finger" };
     case "passkey_tolta": return { title: t("Passkey tolta", "Passkey removed"), body: where, icon: "finger" };

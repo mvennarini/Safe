@@ -10,9 +10,17 @@ export class Err extends Error {
   status: number; code: string; extra?: object;
   constructor(status: number, code: string, extra?: object) { super(code); this.status = status; this.code = code; this.extra = extra; }
 }
+/** Chi chiede, per contare i tentativi. Con IPv6 una casa ha una rete /64 intera (miliardi di indirizzi): conta la rete, non l'indirizzo. */
+export function net(ip: string): string {
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip); if (v4) return v4[1]!;
+  if (!ip.includes(":")) return ip;
+  const [a, b] = ip.split("%")[0]!.toLowerCase().split("::") as [string, string?], head = a ? a.split(":") : [], tail = b ? b.split(":") : [];
+  const all = b === undefined ? head : [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill("0"), ...tail];
+  return `${all.slice(0, 4).map((x) => (parseInt(x, 16) || 0).toString(16)).join(":")}::/64`;
+}
 /** Le origini delle estensioni per i browser (Chrome, Edge e Brave; Firefox; Safari). */
 const EXT = /^(chrome|moz|safari-web)-extension:\/\/[\w.-]+$/i;
-export interface Req { method: string; path: string; query: URLSearchParams; body: any; ip: string; ua: string; cookie: string | null; raw: http.IncomingMessage; res: http.ServerResponse; setCookie: string | null; /** la sessione di chi chiede, se si sa: finisce nel registro */ sid?: string }
+export interface Req { method: string; path: string; query: URLSearchParams; body: any; ip: string; /** la rete di `ip`, per i limiti ai tentativi */ net: string; ua: string; cookie: string | null; raw: http.IncomingMessage; res: http.ServerResponse; setCookie: string | null; /** la sessione di chi chiede, se si sa: finisce nel registro */ sid?: string }
 export type Handler = (r: Req, params: string[]) => unknown;
 /** Quanto puo' essere grande il corpo, e un controllo da fare prima di leggerlo. Torna una funzione da chiamare alla fine.
  * `raw`: il corpo sono byte (application/octet-stream) e arriva come Buffer, senza passare da JSON. */
@@ -56,7 +64,9 @@ async function readBody(req: http.IncomingMessage, max: number, raw = false): Pr
   if (Number(req.headers["content-length"] ?? 0) > max) throw new Err(413, "troppo_grande");
   if (!(req.headers["content-type"] ?? "").startsWith(raw ? "application/octet-stream" : "application/json")) throw new Err(415, raw ? "byte" : "json");
   const parts: Buffer[] = []; let n = 0;
-  for await (const c of req) { n += c.length; if (n > max) throw new Err(413, "troppo_grande"); parts.push(c); }
+  try { for await (const c of req) { n += c.length; if (n > max) throw new Err(413, "troppo_grande"); parts.push(c); } }
+  // chi se ne va a meta' non e' un errore del server: niente righe nel registro, che altrimenti chiunque potrebbe riempire
+  catch (e) { throw e instanceof Err ? e : new Err(400, "interrotta"); }
   if (raw) return Buffer.concat(parts);
   let v; try { v = JSON.parse(Buffer.concat(parts).toString("utf8")); } catch { throw new Err(400, "json"); }
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new Err(400, "json");
@@ -75,7 +85,8 @@ export function serve(cfg: Config, routes: Route[]) {
     let after: (() => void) | void = undefined;
     try {
       if (gate && !appGate(req, gate)) { res.writeHead(403, { ...base, "Content-Type": "text/plain" }); res.end(); return; }
-      const u = new URL(req.url ?? "/", cfg.url), method = req.method ?? "GET";
+      let u: URL; try { u = new URL(req.url ?? "/", cfg.url); } catch { throw new Err(400, "indirizzo"); } // per esempio "//"
+      const method = req.method ?? "GET";
       if (!u.pathname.startsWith("/api/")) {
         if (method !== "GET" && method !== "HEAD") return json(405, { error: "metodo" });
         // le pagine dell'app sono tutte index.html; un file con estensione che non c'e' resta un 404
@@ -102,8 +113,9 @@ export function serve(cfg: Config, routes: Route[]) {
       // l'indirizzo dichiarato dal proxy vale solo se la richiesta arriva davvero da un proxy della rete locale o della macchina
       const peer = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, ""), near = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|f[cd])/i.test(peer);
       const fwd = cfg.trustProxy && near ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()!.trim() : "";
+      const ip = isIP(fwd) ? fwd : req.socket.remoteAddress ?? "";
       const r: Req = {
-        method, path, query: u.searchParams, body: {}, ip: isIP(fwd) ? fwd : req.socket.remoteAddress ?? "", ua: String(req.headers["user-agent"] ?? "").slice(0, 300),
+        method, path, query: u.searchParams, body: {}, ip, net: net(ip), ua: String(req.headers["user-agent"] ?? "").slice(0, 300),
         cookie: ext ? hdr : (req.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(name + "="))?.slice(name.length + 1) ?? null, raw: req, res, setCookie: null,
       };
       after = route.l?.before?.(r);

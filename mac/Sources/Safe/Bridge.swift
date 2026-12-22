@@ -60,10 +60,10 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
       }
       replyHandler(true, nil)
     case "appunti":
-      // segnato come nascosto: i gestori degli appunti (e Handoff) non lo tengono
+      // un segreto resta su questo Mac (niente appunti condivisi con iPhone e altri Mac) ed e' segnato come nascosto per i gestori degli appunti
       let text = body["text"] as? String ?? "", secret = body["secret"] as? Bool ?? false, after = body["after"] as? Double ?? 0
       let pb = NSPasteboard.general
-      pb.clearContents()
+      if secret { pb.prepareForNewContents(with: .currentHostOnly) } else { pb.clearContents() }
       pb.setString(text, forType: .string)
       if secret { pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")); pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType")) }
       clipCount = secret ? pb.changeCount : -1

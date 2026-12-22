@@ -78,6 +78,7 @@ What it can still do: not answer, hide updates, make items or vaults disappear, 
 - **A dishonest administrator.** Assisted reset exists because administrators hold a recovery key. The person's 2FA code is required by the server, not by the maths: an administrator who also controls the server can get around it with their own password. Give that role only to people you really trust.
 - **A former administrator.** Removing the role does not change the recovery key. Someone who kept it and also gets a copy of the database can open the accounts.
 - **Someone who has already seen a shared password.** Removing a person changes the key, but what they read stays read: change the password on the site. Attachments are not re-encrypted.
+- **What a compromised device has already read.** If you think someone used one of your devices with Safe open, changing the password is not enough: use **Settings > Account keys > Change all** ([how it works](#changing-all-the-keys)). Passwords already seen stay seen: change them on the sites, starting with the most important.
 - **A disconnected device that stays offline.** It does not receive the order to erase itself. It remains protected by the master password.
 - **The first meeting.** A person's key is remembered the first time it is seen. Between the person who invites and the person invited, the invite link protects it; between two invited people, a malicious server could swap it exactly that first time. Compare the safety number in Shared.
 - **A new device and a server that lies.** Devices already in use reject data older than what they have seen. A newly connected one has no memory: a malicious server could show it a past state.
@@ -86,6 +87,24 @@ What it can still do: not answer, hide updates, make items or vaults disappear, 
 - **Backups.** A deleted attachment, link or item stays in the daily backups for up to 7 days. They are encrypted like everything else, but they are there.
 - **The browser closed abruptly with Safe open.** The key for resuming after a reload is in the tab's `sessionStorage`, encrypted with a browser key kept in IndexedDB. Some browsers also save `sessionStorage` to disk to restore tabs: if the browser closes without Safe having been locked, that data can stay in the browser's files until you reopen Safe, which deletes it. Someone with access to your browser profile files already has a lot of power; locking before closing removes this too.
 - **The information the server sees**, listed above.
+
+## Changing all the keys
+
+**Settings > Account keys > Change all** is for when someone may have taken the keys from an unlocked device. In one go it changes the master password, the secret key, the account key, the identity (encryption and signing), the kit, the backup codes and the key of every vault you own, with its items encrypted again.
+
+- **The sheet comes first.** Safe shows the new secret key and kit and changes the keys only after you have saved them. The server applies everything or nothing.
+- **The handover is signed.** The old identity signs the last page of each vault's log, which replaces it with the new one. From then on the old one can sign nothing.
+- **Other devices are wiped** and passkeys are removed. Offline changes never synced from those devices are lost.
+- **You leave other people's vaults**, because only an owner can sign your new key. Their key is renewed automatically, because whoever stole yours knew it; then an owner invites you again.
+- **Other people see a warning** and compare safety numbers with you before sharing again.
+
+What it does not cover:
+
+- server backups made earlier, which the old keys still open (daily ones last 7 days);
+- attachments, which are not re-encrypted: their key is inside the item, and whoever had it can use it only if they also get the file from the server;
+- the administrators' recovery key, if there are other people on the server. If you are alone, that changes too. Otherwise someone who stole an administrator's keys and also gets the database can open the accounts: in that case a new server is the better choice.
+
+With a synced folder the change does not start, because a device left behind would put the old keys back: stop using the folder everywhere, change the keys, then choose a new folder.
 
 ## Data on the device
 
@@ -154,7 +173,9 @@ Failures are counted in the database, so they still apply after a restart. After
 | Link proof | Link | 5 |
 | Link proof | IP address | 20 |
 
-Other limits, kept in memory: 20 failures on the same link delete its content; 30 link openings and 60 link information requests per minute per IP address; 60 new links per hour, 200 attachment uploads and 600 downloads per hour per person; 120 icons and 3000 breached-password checks per hour per person.
+Other limits, kept in memory: 20 failures on the same link delete its content; 30 link openings and 60 link information requests per minute per IP address; 60 new links per hour, 200 attachment uploads and 600 downloads per hour per person; 120 icons and 3000 breached-password checks per hour per person; 300 pages of full vault re-reads per minute per person.
+
+With IPv6 the `/64` network is counted, not the single address: a home has billions of them. Mass failed attempts on an account are written to the log at most 10 times an hour, and have a few places of their own in the notices: they can neither fill the log nor hide a successful sign-in. `test/resistenza.mjs` measures how the server holds up under load.
 
 For the per-address limits to work behind a proxy, `TRUST_PROXY` must be set correctly: see [Installation](installazione.md).
 
@@ -228,7 +249,7 @@ The primitives are those of WebCrypto, `hash-wasm` (Argon2id) and `@noble/post-q
 
 Safe is not certified by any body. The algorithms are those of the CNSA 2.0 suite (plus the classical pairing and Argon2id), but the right algorithms and a certified product are two different things.
 
-**Review status:** no professional external security review to date. The repository has automated tests for the cryptography and the API (`npm test`) and a full run in a real browser, including against a server that lies (`test/e2e.mjs`); see [Architecture](architettura.md).
+**Review status:** no professional external security review to date. Version 0.1.3 comes from an internal review, done with AI tools, of the server, the apps, the extension, resistance to load and the cryptography. The repository has automated tests for the cryptography and the API (`npm test`), which redo the maths with another implementation (OpenSSL: `test/matematica.test.ts`), the attacks already fixed (`test/e2e-attacchi.mjs`) and a full run in a real browser, including against a server that lies (`test/e2e.mjs`); see [Architecture](architettura.md).
 
 ## Reporting a vulnerability
 

@@ -111,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   @objc func lockNow() { web?.evaluateJavaScript("dispatchEvent(new Event('safe-blocca'))") }
-  @objc func reload() { web?.reload() }
+  @objc func reload() { if server?.alive == true { web?.reload() } }
   @objc func changeMode() {
     let a = NSAlert()
     a.messageText = say("Cambiare modalità?", "Change mode?")
@@ -176,7 +176,8 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
   func webView(_ w: WKWebView, decidePolicyFor a: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     if a.shouldPerformDownload { return decisionHandler(.download) }
     guard let u = a.request.url else { return decisionHandler(.cancel) }
-    if ours(u) || u.scheme == "blob" || u.scheme == "about" { return decisionHandler(.allow) }
+    if ours(u) { return decisionHandler(server?.alive == true && !u.path.hasPrefix("/api/") ? .allow : .cancel) } // /api/ sono dati, non pagine
+    if u.scheme == "blob" || u.scheme == "about" { return decisionHandler(.allow) }
     // ogni altro indirizzo si apre nel browser, mai dentro Safe
     if ["http", "https", "mailto"].contains(u.scheme ?? "") { NSWorkspace.shared.open(u) }
     decisionHandler(.cancel)
@@ -211,5 +212,6 @@ extension AppDelegate: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
   func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage m: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
     let a = NSAlert(); a.messageText = m; a.addButton(withTitle: "OK"); a.addButton(withTitle: say("Annulla", "Cancel")); completionHandler(a.runModal() == .alertFirstButtonReturn)
   }
-  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { w.reload() }
+  /** Solo se il server di Safe e' vivo: altrimenti a rispondere sulla porta potrebbe essere un altro programma. Se e' caduto, ricarica launch(). */
+  func webViewWebContentProcessDidTerminate(_ w: WKWebView) { reload() }
 }

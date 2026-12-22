@@ -14,7 +14,7 @@ echo "Interfaccia..."; npm run build >/dev/null
 echo "Nucleo..."
 rm -rf "$ASSETS"; mkdir -p "$ASSETS/scelta/fonts"
 node ios/core/build.mjs "$ASSETS/core.js" >/dev/null
-cp -R dist "$ASSETS/dist"
+cp -R dist "$ASSETS/dist"; cp nativa/suffissi.txt nativa/browser-android.txt "$ASSETS/"
 cp nativa/scelta.html "$ASSETS/scelta/"; cp dist/fonts/red-hat-*-latin.woff2 "$ASSETS/scelta/fonts/"; cp dist/icon-192.png "$ASSETS/scelta/icona.png"
 [ -f "$A/local.properties" ] || echo "sdk.dir=$ANDROID_HOME" > "$A/local.properties"
 TASK=assembleRelease; KIND=release

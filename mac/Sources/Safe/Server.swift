@@ -10,6 +10,8 @@ final class Server {
   var onExit: ((String) -> Void)?
   /** Quando ha detto di essere pronto: un'uscita dopo l'avvio si ripara riavviando, una all'avvio no. */
   private(set) var readyAt: Date?
+  /** Pronto e ancora in piedi: solo allora chi risponde sulla porta e' lui. */
+  var alive: Bool { readyAt != nil && proc?.isRunning == true }
 
   init(mode: Mode) {
     self.mode = mode

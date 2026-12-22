@@ -186,7 +186,7 @@ Solo su `localhost`, per provarlo. In rete serve HTTPS con un certificato che i 
 Con l'estensione per i browser sì, dopo un tuo clic sulla serratura nel campo o nella finestra dell'estensione: vedi [L'estensione per i browser](estensione.md). Senza estensione si copia e incolla, aiutati dalla ricerca rapida (Cmd+K o Ctrl+K) e dallo svuotamento automatico degli appunti.
 
 **L'estensione non mi propone la voce su un sito.**
-Safe la offre solo se l'indirizzo salvato nella voce è lo stesso sito o un suo sottodominio. Apri la voce e aggiungi l'indirizzo del sito dove accedi; intanto puoi cercarla nella finestra dell'estensione.
+Safe la offre solo se l'indirizzo salvato nella voce appartiene allo stesso proprietario del sito: `accedi.esempio.it` vale per `esempio.it`, ma `anna.github.io` non vale per `luca.github.io`, che è di un'altra persona. Una voce salvata con `https` non si offre su una pagina `http`: se il sito è davvero solo `http` (un apparecchio di casa), scrivi nella voce l'indirizzo con `http://`. Apri la voce e aggiungi l'indirizzo dove accedi; intanto puoi cercarla nella finestra dell'estensione, che prima di riempirla su un altro sito ti chiede conferma.
 
 **C'è un'app per iPhone o Android?**
 Sì, e anche per Mac e Windows: vedi [L'app per iPhone e iPad](app-iphone.md), [L'app per Android](app-android.md), [L'app per Mac](app-mac.md) e [L'app per Windows](app-windows.md). Altrimenti Safe si installa come app web dal browser (vedi [Primi passi](primi-passi.md)) e funziona anche offline.

@@ -61,11 +61,11 @@ if (!app && !store.get("SELECT 1 FROM users LIMIT 1")) {
   setupCode = (env.SAFE_SETUP_CODE || Array.from(crypto.randomBytes(8), (b) => A[b & 31]).join("").replace(/(.{4})/, "$1-")).toUpperCase();
   console.log(`\n  ${say("Safe e' pronto per il primo account.", "Safe is ready for the first account.")}\n  ${say(`Apri ${url.origin} e inserisci questo codice: ${setupCode}`, `Open ${url.origin} and enter this code: ${setupCode}`, "\n  ")}\n`);
 }
-const bus: { notify?: () => void; folder?: () => unknown } = {};
+const bus: { notify?: () => void; folder?: () => unknown; again?: () => void } = {};
 const server = serve({ url, trustProxy: !app && env.TRUST_PROXY === "1", dist: join(root, "dist"), app }, api({ store, url, setupCode, version, app: !!app, bus }));
 // la cartella sincronizzata (iCloud Drive, Google Drive, Dropbox...) esiste solo nell'app
 const folder = app && env.SAFE_FOLDER ? (await import("./cartella.ts")).replicate(store, env.SAFE_FOLDER, () => bus.notify?.()) : null;
-if (folder) bus.folder = folder.state;
+if (folder) { bus.folder = folder.state; bus.again = folder.again; }
 server.on("request", (req, res) => { if (folder && req.method !== "GET") res.once("finish", () => folder.soon()); });
 server.listen(port, app ? "127.0.0.1" : env.HOST ?? (local && !env.SAFE_DATA ? "127.0.0.1" : "0.0.0.0"), () => console.log(app ? "SAFE_PRONTO" : say(`Safe ${version} in ascolto sulla porta ${port} (${url.origin})`, `Safe ${version} listening on port ${port} (${url.origin})`)));
 server.on("error", (e) => { console.error(say("Il server non parte:", "The server cannot start:"), e.message); process.exit(1); });

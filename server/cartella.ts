@@ -8,7 +8,11 @@
 // - cambiato solo nella cartella: si legge qui;
 // - cambiato in entrambi: vince la versione piu' recente, e se e' una voce l'altra non si perde: va in `lost`,
 //   e il dispositivo la rimette accanto come "copia in conflitto".
-// Un file sparito vale come eliminazione solo se qui nel frattempo non e' cambiato niente.
+// Un file sparito non basta a eliminare: la cartella puo' essere stata svuotata, spostata, cambiata o non ancora scaricata.
+// - manca il segno della cartella (safe.json) o la persona: ci si ferma senza toccare niente, e lo si dice;
+// - una voce eliminata lascia sempre un file che lo dice: se il file non c'e' piu', si rimette;
+// - una cassaforte sparita si elimina solo quando sono sparite anche tutte le sue voci, e prima si fa una copia;
+// - un file che non si legge (a meta' scaricamento, rovinato) non vale come sparito, e non ferma gli altri.
 import { say } from "./lingua.ts";
 import crypto from "node:crypto";
 import { execFile } from "node:child_process";
@@ -19,7 +23,9 @@ import type { Row, Store } from "./db.ts";
 const KINDS = ["persona", "casseforti", "voci", "allegati"] as const;
 type Kind = (typeof KINDS)[number];
 interface Entry { kind: Kind; id: string; data: any; hash: string; stamp: number; file?: string }
-export interface Folder { soon(): void; now(): void; stop(): void; state(): { path: string; error: string | null; at: number } }
+export interface Folder { soon(): void; now(): void; /** Dimentica gli accordi presi e ricomincia: quello che c'e' qui torna nella cartella. */ again(): void; stop(): void; state(): { path: string; error: string | null; at: number; bad: number } }
+/** Dopo quanto si smette di aspettare un file rovinato o una cassaforte sparita a meta', e si riscrive quello che c'e' qui. */
+const PATIENCE = 10 * 60e3;
 
 const hashOf = (data: unknown) => crypto.createHash("sha256").update(JSON.stringify(data)).digest("base64url");
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
@@ -32,11 +38,11 @@ export function resolve(chosen: string): string {
   return visible.length ? join(chosen, "Safe") : chosen;
 }
 
-export function replicate(s: Store, chosen: string, notify: () => void): Folder {
+export function replicate(s: Store, chosen: string, notify: () => void, patience = PATIENCE): Folder {
   const dir = resolve(chosen);
   s.run("CREATE TABLE IF NOT EXISTS replica (path TEXT PRIMARY KEY, hash TEXT NOT NULL) STRICT");
   s.run("CREATE TABLE IF NOT EXISTS lost (id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, key_version INTEGER NOT NULL, blob TEXT NOT NULL, at INTEGER NOT NULL) STRICT");
-  let error: string | null = null, at = 0, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
+  let error: string | null = null, at = 0, bad = 0, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
   const seen = new Map<string, { mtime: number; size: number; e: Entry | null }>();
 
   // ---------- com'e' qui ----------
@@ -69,15 +75,18 @@ export function replicate(s: Store, chosen: string, notify: () => void): Folder 
   /** I file in conflitto che creano i servizi ("abc 2.json", "abc (1).json") si riconoscono dall'id scritto dentro. */
   const folder = () => {
     const m = new Map<string, Entry[]>(), clouds: string[] = [];
+    // ci sono ma adesso non si leggono: da quando
+    const dim = new Map<string, number>(), hazy = (kind: Kind, name: string, since: number) => { const id = /^\.?([A-Za-z0-9_-]{1,200})/.exec(name)?.[1]; if (id) dim.set(`${kind}/${id}`, since); };
     for (const kind of KINDS) {
       const d = join(dir, kind); if (!existsSync(d)) continue;
       for (const name of readdirSync(d)) {
         const p = join(d, name);
-        if (name.endsWith(".icloud")) { clouds.push(p); continue; } // iCloud non l'ha ancora scaricato
+        if (name.endsWith(".icloud")) { clouds.push(p); hazy(kind, name, Date.now()); continue; } // iCloud non l'ha ancora scaricato
         if (name.startsWith(".") || !name.endsWith(".json")) continue;
-        let st; try { st = statSync(p); } catch { continue; }
+        let st; try { st = statSync(p); } catch { hazy(kind, name, Date.now()); continue; }
         const was = seen.get(p); let e = was && was.mtime === st.mtimeMs && was.size === st.size ? was.e : null;
         if (!was || was.mtime !== st.mtimeMs || was.size !== st.size) {
+          e = null;
           try {
             const raw = JSON.parse(readFileSync(p, "utf8"));
             if (raw?.v === 1 && raw.data && typeof raw.data.id === "string" && ID.test(raw.data.id) && Number.isFinite(raw.stamp)) {
@@ -87,11 +96,11 @@ export function replicate(s: Store, chosen: string, notify: () => void): Folder 
           } catch { e = null; } // a meta' scaricamento: si riprova al giro dopo
           seen.set(p, { mtime: st.mtimeMs, size: st.size, e });
         }
-        if (e) { const k = `${kind}/${e.id}`, l = m.get(k) ?? []; l.push(e); m.set(k, l); }
+        if (e) { const k = `${kind}/${e.id}`, l = m.get(k) ?? []; l.push(e); m.set(k, l); } else hazy(kind, name, st.mtimeMs);
       }
     }
     if (clouds.length) execFile("brctl", ["download", ...clouds.slice(0, 50)], () => {});
-    return m;
+    return { F: m, dim };
   };
   const write = (e: Entry) => {
     const d = join(dir, e.kind); mkdirSync(d, { recursive: true });
@@ -145,22 +154,43 @@ export function replicate(s: Store, chosen: string, notify: () => void): Folder 
   /** La versione che perde, se e' una voce leggibile, torna al dispositivo come copia in conflitto. */
   const lose = (e: Entry) => { if (e.kind === "voci" && e.data.blob && !e.data.deleted) s.run("INSERT OR REPLACE INTO lost VALUES (?, ?, ?, ?, ?)", `${e.id}_${e.hash.slice(0, 12)}`, e.data.vault, e.data.key_version, e.data.blob, Date.now()); };
 
+  /** La copia di com'era qui prima di eliminare una cassaforte: una sola, per un mese. */
+  const copy = join(s.dir, "backup", "prima-di-eliminare.db");
+  const keep = () => { try { mkdirSync(join(s.dir, "backup"), { recursive: true, mode: 0o700 }); rmSync(copy, { force: true }); s.run("VACUUM INTO ?", copy); } catch (e) { console.error(say("Copia non riuscita:", "Copy failed:"), (e as Error).message); } };
+  try { if (existsSync(copy) && Date.now() - statSync(copy).mtimeMs > 30 * 86400e3) rmSync(copy); } catch { /* la prossima volta */ }
+
   // ---------- un giro ----------
+  const PLACE = "@cartella", limbo = new Map<string, number>();
   const cycle = () => {
     if (stopped) return;
     try {
+      const mark = join(dir, "safe.json"), here = existsSync(mark), base = new Map(s.all("SELECT path, hash FROM replica").map((r) => [r.path as string, r.hash as string]));
+      let tag = ""; if (here) try { tag = String(JSON.parse(readFileSync(mark, "utf8")).id ?? ""); } catch { /* a meta' scaricamento */ }
+      let was: { dir?: string; id?: string } = {}; try { was = JSON.parse(base.get(PLACE) ?? "{}"); } catch { /* come se fosse nuova */ } base.delete(PLACE);
+      // una cartella diversa da quella di prima: gli accordi presi con l'altra non dicono niente di questa
+      if (base.size && was.dir !== undefined && (was.dir !== dir || (!!tag && !!was.id && tag !== was.id))) { s.run("DELETE FROM replica"); base.clear(); }
+      if (!here && base.size) throw new Error("vuota");
       mkdirSync(dir, { recursive: true });
-      if (!existsSync(join(dir, "safe.json"))) writeFileSync(join(dir, "safe.json"), JSON.stringify({ app: "Safe", formato: 1, nota: "Cartella sincronizzata di Safe: contiene solo dati cifrati. Non modificare i file a mano." }, null, 2));
+      if (!here) writeFileSync(mark, JSON.stringify({ app: "Safe", formato: 1, id: (tag = crypto.randomBytes(12).toString("base64url")), nota: "Cartella sincronizzata di Safe: contiene solo dati cifrati. Non modificare i file a mano." }, null, 2));
       changed = false;
-      const L = local(), F = folder(), base = new Map(s.all("SELECT path, hash FROM replica").map((r) => [r.path as string, r.hash as string]));
+      const L = local(), { F, dim } = folder();
       // una cartella di un altro caveau: non si scrive e non si legge niente, prima ancora di cominciare
       const who = (m: Map<string, unknown>) => [...m.keys()].filter((k) => k.startsWith("persona/"));
       if (who(L).length && who(F).some((k) => !L.has(k))) throw new Error("altro");
+      if ([...base.keys()].some((k) => k.startsWith("persona/")) && !who(F).length && !who(dim).length) throw new Error("vuota");
+      s.run("INSERT INTO replica VALUES (?, ?) ON CONFLICT (path) DO UPDATE SET hash = excluded.hash", PLACE, JSON.stringify({ dir, id: tag || was.id || "" }));
+      // le casseforti che spariscono davvero: niente file, nessuna voce rimasta nella cartella, niente di nuovo qui
+      const peopled = new Set([...F.entries()].filter(([k]) => k.startsWith("voci/")).flatMap(([, l]) => l.map((e) => `casseforti/${e.data.vault}`)));
+      const gone = new Set([...L.values()].filter((e) => { const k = `${e.kind}/${e.id}`; return e.kind === "casseforti" && !F.has(k) && !dim.has(k) && base.get(k) === e.hash && !peopled.has(k) && ![...L.values()].some((i) => i.kind === "voci" && i.data.vault === e.id && (dim.has(`voci/${i.id}`) || base.get(`voci/${i.id}`) !== i.hash)); }).map((e) => `casseforti/${e.id}`));
+      if (gone.size) keep();
+      const files = existsSync(join(dir, "allegati")); let failed = 0;
       const keys = [...new Set([...L.keys(), ...F.keys()])].sort((a, b) => KINDS.indexOf(a.split("/")[0] as Kind) - KINDS.indexOf(b.split("/")[0] as Kind));
       const agree = (k: string, h: string | undefined) => { if (h) s.run("INSERT INTO replica VALUES (?, ?) ON CONFLICT (path) DO UPDATE SET hash = excluded.hash", k, h); else s.run("DELETE FROM replica WHERE path = ?", k); };
-      for (const k of keys) {
+      for (const k of keys) try {
         s.tx(() => {
           const l = L.get(k), all = F.get(k) ?? [], b = base.get(k);
+          const back = () => { write(l!); agree(k, l!.hash); };
+          if (!all.length && dim.has(k)) { failed++; if (l && Date.now() - dim.get(k)! > patience) back(); return; }
           // piu' copie dello stesso file nella cartella: resta la piu' recente, le altre si leggono come perse
           all.sort((x, y) => y.stamp - x.stamp || (x.hash < y.hash ? -1 : 1));
           const f = all[0];
@@ -171,18 +201,27 @@ export function replicate(s: Store, chosen: string, notify: () => void): Folder 
           for (const x of all.slice(1)) { if (x.hash !== f.hash && x.hash !== l?.hash && x.hash !== b) lose(x); if (x.file !== f.file) remove(x); }
           if (l?.hash === f?.hash) return agree(k, l?.hash);
           if (f?.hash === b) { if (l) write(l); else if (f) remove(f); return agree(k, l?.hash); }
-          if (l?.hash === b) { if (f) { if (take(f)) agree(k, f.hash); } else if (l) { drop(l); agree(k, undefined); } return; }
+          if (l?.hash === b) { if (f) { if (take(f)) agree(k, f.hash); } else if (l) {
+            const v = `casseforti/${l.data.vault}`;
+            if (l.kind === "persona" || (l.kind === "voci" && F.has(v)) || (l.kind === "allegati" && !files && !gone.has(v))) return back();
+            if (l.kind === "voci" && !gone.has(v)) return; // la sua cassaforte e' in sospeso, e lei con quella
+            if (l.kind === "casseforti" && !gone.has(k)) { const since = limbo.get(k) ?? Date.now(); limbo.set(k, since); if (Date.now() - since > patience) { limbo.delete(k); back(); } return; }
+            drop(l); agree(k, undefined);
+          } return; }
           // cambiato da entrambe le parti
           if (!l && f) { if (take(f)) agree(k, f.hash); return; }
           if (l && !f) { write(l); return agree(k, l.hash); }
           if (l!.stamp > f!.stamp || (l!.stamp === f!.stamp && l!.hash < f!.hash)) { lose(f!); write(l!); agree(k, l!.hash); }
           else if (take(f!)) { lose(l!); agree(k, f!.hash); }
         });
+      } catch (e) {
+        // un file scritto male non ferma gli altri; un disco pieno o una cartella chiusa si'
+        if ((e as Error).message === "altro" || /^E[A-Z]+$/.test(String((e as { code?: unknown }).code ?? ""))) throw e;
+        failed++;
       }
-      error = null; at = Date.now();
+      error = null; at = Date.now(); bad = failed;
     } catch (e) {
-      error = (e as Error).message === "altro" ? "altro" : (e as Error).message;
-      console.error(say("Cartella sincronizzata:", "Synced folder:"), error);
+      const now = (e as Error).message; if (now !== error) console.error(say("Cartella sincronizzata:", "Synced folder:"), now); error = now;
     }
     if (changed) notify();
   };
@@ -191,5 +230,5 @@ export function replicate(s: Store, chosen: string, notify: () => void): Folder 
   let w: FSWatcher | null = null;
   try { w = watch(dir, { recursive: true }, (_ev, name) => { if (name && !String(name).split("/").pop()!.startsWith(".")) soon(1000); }); } catch { /* si controlla comunque a intervalli */ }
   const every = setInterval(() => cycle(), 30e3); every.unref();
-  return { soon: () => soon(), now: cycle, stop: () => { stopped = true; w?.close(); clearInterval(every); if (timer) clearTimeout(timer); }, state: () => ({ path: dir, error, at }) };
+  return { soon: () => soon(), now: cycle, again: () => { s.run("DELETE FROM replica"); limbo.clear(); cycle(); }, stop: () => { stopped = true; w?.close(); clearInterval(every); if (timer) clearTimeout(timer); }, state: () => ({ path: dir, error, at, bad }) };
 }

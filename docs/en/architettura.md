@@ -39,6 +39,8 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `server/secure.ts` | TOTP, HMAC, encryption of 2FA secrets, attempt limits |
 | `server/cartella.ts` | Mac app only: copies the vault to a synced folder and reads it back, with three-way merge and conflicting copies |
 | `server/ponte.ts` | Mac app only, server mode: serves the app's interface and forwards `/api` to the chosen server |
+| `web/src/import.ts` | Import from other managers: recognises the format from the content and turns it into items |
+| `web/src/siti.ts` | When an item is valid for a site: same owner, `https` and `http` |
 | `server/fuori.ts` | The only requests to the Internet: icons and breached passwords, with defences against SSRF |
 | `web/src/engine.ts` | The heart of the app: sign-in, keys in memory, sync, offline queue, conflicts, sharing, key renewal |
 | `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
@@ -267,5 +269,8 @@ Locally (`SAFE_URL` not set or `http://localhost:7233`) the server accepts HTTP 
 - `test/tools.test.ts`: SSH keys, imports, QR codes.
 - `test/e2e.mjs`: a full run in a real browser with Playwright, from sign-up to sharing to offline use, including against a server that lies.
 - `test/e2e-estensione.mjs`: notices between two devices and the Chrome extension, from connecting to filling, against a real server.
+- `test/e2e-attacchi.mjs`: the attacks already fixed, tried against the real app and extension.
+- `test/e2e-chiavi.mjs`: changing all the keys, with two people, three devices and someone who stole the old keys.
+- `test/resistenza.mjs`: the server under load, with broken requests and connections left halfway.
 
 The first three run with `npm test` (Node's test runner). The end-to-end runs are started separately with `node test/e2e.mjs` after `npm run build`, and with `node test/e2e-estensione.mjs` after `node extension/build.mjs` as well.

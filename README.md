@@ -16,7 +16,7 @@ A password manager you host at home. Passwords are encrypted in the browser: the
 - Browser extension for Chrome and other Chromium browsers, Firefox and Safari: fills sign-in forms on the right site after a click, offers to save new passwords
 - Account notices on every device: new sign-ins, failed attempts, password and 2FA changes, devices signed out
 - Generator and a check for weak and reused passwords, all on the device
-- Import from Bitwarden, Vaultwarden, Chrome, Safari, Firefox; export to an encrypted file
+- Import from 1Password, Apple, Bitwarden, Vaultwarden, Chrome, Dashlane, Edge, Enpass, Firefox, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm or any CSV; export to an encrypted file
 - English and Italian
 
 ## Installation

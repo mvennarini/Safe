@@ -3,13 +3,15 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import type { AddressInfo } from "node:net";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "../server/db.ts";
 import { api } from "../server/api.ts";
 import { serve } from "../server/http.ts";
 import { replicate, resolve, type Folder } from "../server/cartella.ts";
+import { bridge, onlyData } from "../server/ponte.ts";
+import http from "node:http";
 
 const box = (n = 100) => crypto.randomBytes(n).toString("base64url"), key = () => crypto.randomBytes(32).toString("base64url");
 const pub = () => ({ ecdh: box(97), kem: box(1568), ecdsa: box(97), dsa: box(2592) });
@@ -46,7 +48,7 @@ const items = async (m: Awaited<ReturnType<typeof mac>>) => new Map(((await m.ca
 
 test("senza il gettone dell'app non risponde niente, nemmeno le pagine", async () => {
   const m = await mac();
-  for (const c of ["", "safe-app=", `safe-app=${m.token.slice(0, -1)}x`, `safe=${m.token}`]) {
+  for (const c of ["", "safe-app=", `safe-app=${m.token.slice(0, -1)}${m.token.endsWith("x") ? "y" : "x"}`, `safe=${m.token}`]) {
     assert.equal((await m.call("GET", "/stato", undefined, c)).status, 403);
     assert.equal((await fetch(m.base.replace("/api", "/"), { headers: { Cookie: c } })).status, 403);
   }
@@ -133,4 +135,74 @@ test("la cartella scelta: vuota o gia' di Safe si usa com'e', altrimenti dentro 
   const d = mkdtempSync(join(tmpdir(), "safe-scelta-")); cleanup.push(() => rmSync(d, { recursive: true, force: true }));
   assert.equal(resolve(d), d);
   writeFileSync(join(d, "foto.jpg"), "x"); assert.equal(resolve(d), join(d, "Safe"));
+});
+
+/** Due Mac con lo stesso caveau, una voce, un allegato e una cassaforte in piu' con la sua voce. */
+async function pair() {
+  const shared = mkdtempSync(join(tmpdir(), "safe-cartella-")); cleanup.push(() => rmSync(shared, { recursive: true, force: true }));
+  const a = await mac(shared), me = await register(a), x = crypto.randomUUID(), y = crypto.randomUUID(), two = crypto.randomUUID(), fid = crypto.randomUUID();
+  await put(a, me.vault, x, 0, pad("xxx")); assert.equal((await a.call("POST", "/casseforti", { id: two, meta: box(), box: box(), members: [], roster: roster(two, 1, me.id, [{ id: me.id, role: "owner" }]) })).status, 200); await put(a, two, y, 0, pad("yyy"));
+  assert.equal((await fetch(`${a.base}/allegati/${fid}?vault=${me.vault}&item=${x}`, { method: "PUT", headers: { Origin: "http://127.0.0.1:1", "Content-Type": "application/octet-stream", Cookie: `safe-app=${a.token}` }, body: crypto.randomBytes(500) })).status, 200);
+  a.folder!.now(); const b = await mac(shared); assert.equal((await items(b)).size, 2);
+  const all = async (m: typeof a) => { const s = (await m.call("GET", "/sync")).body; return [s.vaults.length, s.items.filter((i: any) => !i.deleted).length, Number(m.store.get("SELECT count(*) n FROM files")!.n)]; };
+  return { shared, a, b, me, x, y, two, fid, all, voce: (id: string) => join(shared, "voci", `${id}.json`) };
+}
+const quiet = async (f: () => void | Promise<void>) => { const e = console.error; console.error = () => {}; try { await f(); } finally { console.error = e; } };
+
+test("cartella svuotata, sparita o senza segno: qui non si cancella niente, e si riempie di nuovo solo a richiesta", async () => {
+  const p = await pair();
+  await quiet(async () => {
+    for (const f of readdirSync(p.shared)) rmSync(join(p.shared, f), { recursive: true }); p.a.folder!.now(); p.b.folder!.now();
+    assert.equal(p.a.folder!.state().error, "vuota"); assert.deepEqual(await p.all(p.a), [2, 2, 1]); assert.deepEqual(await p.all(p.b), [2, 2, 1]); assert.deepEqual(readdirSync(p.shared), []);
+    rmSync(p.shared, { recursive: true }); p.a.folder!.now(); assert.equal(p.a.folder!.state().error, "vuota"); assert.ok(!existsSync(p.shared), "una cartella sparita non si ricrea");
+    p.a.folder!.again(); assert.equal(p.a.folder!.state().error, null); p.b.folder!.now(); assert.equal(p.b.folder!.state().error, null); assert.deepEqual(await p.all(p.b), [2, 2, 1]);
+    // resta solo il segno: come vuota
+    for (const k of ["persona", "casseforti", "voci", "allegati"]) rmSync(join(p.shared, k), { recursive: true }); p.b.folder!.now(); assert.equal(p.b.folder!.state().error, "vuota"); assert.deepEqual(await p.all(p.b), [2, 2, 1]);
+  });
+});
+
+test("scegliere un'altra cartella, vuota o con una copia vecchia, non elimina niente", async () => {
+  const p = await pair(), old = mkdtempSync(join(tmpdir(), "safe-cartella-")), empty = mkdtempSync(join(tmpdir(), "safe-cartella-")); cleanup.push(() => { rmSync(old, { recursive: true, force: true }); rmSync(empty, { recursive: true, force: true }); });
+  cpSync(p.shared, old, { recursive: true }); const z = crypto.randomUUID(); await put(p.a, p.me.vault, z, 0, pad("zzz")); p.a.folder!.now(); p.a.folder!.stop();
+  const f = replicate(p.a.store, empty, () => {}); f.stop(); assert.equal(f.state().error, null); assert.deepEqual(await p.all(p.a), [2, 3, 1]); assert.ok(existsSync(join(empty, "voci", `${z}.json`)));
+  const g = replicate(p.a.store, old, () => {}); g.stop(); assert.deepEqual(await p.all(p.a), [2, 3, 1]); assert.ok(existsSync(join(old, "voci", `${z}.json`)));
+});
+
+test("file spariti, rovinati o non ancora scaricati: le voci tornano, e gli altri file continuano ad arrivare", async () => {
+  const p = await pair();
+  rmSync(p.voce(p.x)); p.b.folder!.now(); assert.ok(existsSync(p.voce(p.x)), "una voce eliminata lascia un file: se manca, si rimette"); assert.deepEqual(await p.all(p.b), [2, 2, 1]);
+  rmSync(join(p.shared, "allegati"), { recursive: true }); p.b.folder!.now(); assert.deepEqual(await p.all(p.b), [2, 2, 1]); assert.ok(existsSync(join(p.shared, "allegati", `${p.fid}.json`)));
+  // iCloud ha tolto il file dal disco e lasciato il segnaposto
+  renameSync(p.voce(p.x), join(p.shared, "voci", `.${p.x}.json.icloud`)); p.b.folder!.now(); assert.deepEqual(await p.all(p.b), [2, 2, 1]); assert.equal(p.b.folder!.state().bad, 1); renameSync(join(p.shared, "voci", `.${p.x}.json.icloud`), p.voce(p.x));
+  // file a meta' e cassaforte senza la forma giusta: gli altri passano lo stesso
+  writeFileSync(p.voce(p.x), "{\"v\":1,"); const vf = join(p.shared, "casseforti", `${p.two}.json`), raw = JSON.parse(readFileSync(vf, "utf8")); writeFileSync(vf, JSON.stringify({ ...raw, stamp: Date.now(), data: { ...raw.data, members: undefined } }));
+  const z = crypto.randomUUID(); await put(p.b, p.me.vault, z, 0, pad("zzz")); p.b.folder!.now(); assert.equal(p.b.folder!.state().error, null); assert.equal(p.b.folder!.state().bad, 2); assert.ok(existsSync(p.voce(z))); assert.deepEqual(await p.all(p.b), [2, 3, 1]);
+  // un file rovinato da tempo si riscrive con quello che c'e' qui
+  utimesSync(p.voce(p.x), new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3)); p.b.folder!.now(); assert.equal(JSON.parse(readFileSync(p.voce(p.x), "utf8")).data.blob, pad("xxx"));
+});
+
+test("eliminare una cassaforte arriva sugli altri Mac, ma solo quando e' sparita per intero, e resta una copia", async () => {
+  const p = await pair(), vf = join(p.shared, "casseforti", `${p.two}.json`), raw = readFileSync(vf);
+  rmSync(vf); p.b.folder!.now(); assert.deepEqual(await p.all(p.b), [2, 2, 1], "le sue voci sono ancora nella cartella: si aspetta"); writeFileSync(vf, raw);
+  assert.equal((await p.a.call("DELETE", `/casseforti/${p.two}`)).status, 200); p.a.folder!.now(); assert.ok(!existsSync(vf) && !existsSync(p.voce(p.y)));
+  p.b.folder!.now(); assert.deepEqual(await p.all(p.b), [1, 1, 1]); assert.ok(existsSync(join(p.b.store.dir, "backup", "prima-di-eliminare.db"))); p.a.folder!.now(); assert.deepEqual(await p.all(p.a), [1, 1, 1]);
+  // togliere un allegato arriva come prima
+  assert.equal((await p.a.call("DELETE", `/allegati/${p.fid}`)).status, 200); p.a.folder!.now(); p.b.folder!.now(); assert.deepEqual(await p.all(p.b), [1, 1, 0]);
+});
+
+test("cassaforte sparita a meta' da troppo tempo: si rimette nella cartella", async () => {
+  const p = await pair(); p.b.folder!.stop(); const f = replicate(p.b.store, p.shared, () => {}, 0), vf = join(p.shared, "casseforti", `${p.two}.json`); f.stop();
+  const g = replicate(p.b.store, p.shared, () => {}, 0); cleanup.push(() => g.stop()); rmSync(vf); g.now(); await new Promise((r) => setTimeout(r, 10)); g.now(); assert.ok(existsSync(vf)); assert.deepEqual(await p.all(p.b), [2, 2, 1]);
+});
+
+test("ponte: dal server di casa passano solo dati, mai pagine o programmi, e nessun redirect", async () => {
+  const kinds: Record<string, string> = { "/api/js": "text/javascript", "/api/html": "text/html; charset=utf-8", "/api/svg": "image/svg+xml", "/api/css": "text/css", "/api/x": "", "/api/json": "application/json", "/api/png": "image/png" };
+  const evil = http.createServer((q, r) => { if (q.url === "/api/via") { r.writeHead(302, { Location: "/api/js" }); return r.end(); } r.writeHead(200, { ...(kinds[q.url!] ? { "Content-Type": kinds[q.url!] } : {}), "Content-Disposition": "inline", "Content-Security-Policy": "script-src *" }); r.end("alert(1)"); });
+  await new Promise<void>((ok) => evil.listen(0, "127.0.0.1", ok)); const dir = mkdtempSync(join(tmpdir(), "safe-ponte-")), token = "t".repeat(40);
+  const b = bridge({ url: new URL("http://127.0.0.1:1"), dist: join(dir, "niente"), token, remote: new URL(`http://127.0.0.1:${(evil.address() as AddressInfo).port}`), data: dir }); await new Promise<void>((ok) => b.listen(0, "127.0.0.1", ok));
+  cleanup.push(() => { evil.closeAllConnections(); evil.close(); b.closeAllConnections(); b.close(); rmSync(dir, { recursive: true, force: true }); });
+  const get = (p: string) => fetch(`http://127.0.0.1:${(b.address() as AddressInfo).port}${p}`, { headers: { Cookie: `safe-app=${token}` } });
+  for (const p of ["/api/js", "/api/html", "/api/svg", "/api/css", "/api/x"]) { const r = await get(p); assert.equal(r.headers.get("content-type"), "application/octet-stream", p); assert.equal(r.headers.get("content-disposition"), "attachment", p); assert.match(r.headers.get("content-security-policy")!, /default-src 'none'/); }
+  assert.equal((await get("/api/json")).headers.get("content-type"), "application/json; charset=utf-8"); assert.equal((await get("/api/png")).headers.get("content-type"), "image/png"); assert.equal((await get("/api/via")).status, 502);
+  assert.deepEqual(onlyData("TEXT/Event-Stream; x"), { "Content-Type": "text/event-stream; charset=utf-8" });
 });

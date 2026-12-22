@@ -186,7 +186,7 @@ Only on `localhost`, to try it out. On a network you need HTTPS with a certifica
 With the browser extension yes, after you click the keyhole in the field or in the extension window: see [The browser extension](estensione.md). Without the extension you copy and paste, helped by quick search (Cmd+K or Ctrl+K) and automatic clipboard clearing.
 
 **The extension does not offer the item on a site.**
-Safe only offers it if the address saved in the item is the same site or one of its subdomains. Open the item and add the address of the site where you sign in; meanwhile you can search for it in the extension window.
+Safe only offers it if the address saved in the item belongs to the same owner as the site: `login.example.com` works for `example.com`, but `anna.github.io` does not work for `luke.github.io`, which belongs to someone else. An item saved with `https` is not offered on an `http` page: if the site really is `http` only (a device at home), write the address with `http://` in the item. Open the item and add the address where you sign in; meanwhile you can search for it in the extension window, which asks for confirmation before filling it on another site.
 
 **Is there an app for iPhone or Android?**
 Yes, and for Mac and Windows too: see [The iPhone and iPad app](app-iphone.md), [The Android app](app-android.md), [The Mac app](app-mac.md) and [The Windows app](app-windows.md). Otherwise Safe installs as a web app from the browser (see [Getting started](primi-passi.md)) and also works offline.

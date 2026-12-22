@@ -25,6 +25,8 @@ targets:
       - path: ../mac/Sources/Safe/Riempimento.swift
       - path: ../mac/Estensione
       - path: App/Sources/Lingua.swift
+      - path: ../nativa/suffissi.txt
+        buildPhase: resources
       - path: Riempimento/Lingue
         buildPhase: resources
     info:

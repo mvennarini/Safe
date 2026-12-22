@@ -43,10 +43,13 @@ export const remote: { base: string; token: string | null; keep: (t: string | nu
 const net = (headers: Record<string, string> = {}): RequestInit => (remote.base ? { credentials: "omit", headers: { ...headers, ...(remote.token ? { "X-Safe-Sessione": remote.token } : {}) } } : { credentials: "same-origin", headers });
 const took = (data: any) => { if (remote.base && data && "sessione" in data) { remote.token = data.sessione; remote.keep(remote.token); } };
 
+/** Un percorso fatto anche con id letti da dati altrui: niente "..", "%2e" o "\\", che il browser risolverebbe in un'altra operazione. */
+const plainPath = (path: string) => { if (!/^(\/[\w-]+)+(\?|$)/.test(path)) throw new ApiError(400, { error: "id" }); return path; };
 export async function call<T = any>(method: string, path: string, body?: unknown, again = true): Promise<T> {
+  plainPath(path);
   let r: Response;
   try {
-    r = await fetch(`${remote.base}/api${path}`, { method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(path.startsWith("/sync") || path.endsWith("/chiave") ? 120000 : 15000), ...(method === "GET" ? net() : { ...net({ "Content-Type": "application/json" }), body: JSON.stringify(body ?? {}) }) });
+    r = await fetch(`${remote.base}/api${path}`, { method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(path.startsWith("/sync") || /\/chiav[ei]$/.test(path) ? 120000 : 15000), ...(method === "GET" ? net() : { ...net({ "Content-Type": "application/json" }), body: JSON.stringify(body ?? {}) }) });
   } catch { throw new ApiError(0, { error: "rete" }); }
   // un proxy o una pagina di accesso Wi-Fi possono rispondere al posto del server: senza JSON e' come essere offline
   if (!(r.headers.get("content-type") ?? "").includes("application/json")) throw new ApiError(0, { error: "rete" });
@@ -69,6 +72,7 @@ export function message(e: unknown): string {
     chiave: t("La cassaforte si sta aggiornando. Riprova fra poco.", "The vault is updating. Try again shortly."), conflitto: t("Qualcosa è cambiato nel frattempo. Riprova.", "Something changed in the meantime. Try again."), accesso: t("Devi accedere di nuovo.", "You need to sign in again."),
     spazio: t("Lo spazio della cassaforte è finito.", "The vault is out of space."), troppi_inviti: t("Questa persona ha troppe condivisioni in attesa.", "This person has too many pending shares."), occupato: t("Il server è occupato. Riprova fra poco.", "The server is busy. Try again shortly."),
     troppe_passkey: t("Hai già 30 passkey: togline una.", "You already have 30 passkeys: remove one."), troppe_casseforti: t("Hai raggiunto il numero massimo di casseforti.", "You have reached the maximum number of vaults."),
+    cartella: t("Prima smetti di usare la cartella sincronizzata.", "Stop using the synced folder first."),
     ultimo_proprietario: t("Prima nomina un altro proprietario.", "Name another owner first."),
     troppo_grande: t("Contenuto troppo grande.", "Content too large."), te_stesso: t("Per la tua password usa le Impostazioni.", "For your own password, use Settings."),
     voce_assente: t("La voce non è ancora arrivata al server. Riprova fra poco.", "The item has not reached the server yet. Try again shortly."), spazio_file: t("Lo spazio per gli allegati è finito.", "There is no more room for attachments."),
@@ -356,13 +360,15 @@ async function openOut(account: Bytes, o: { id: string; vault: string; box: stri
 }
 /** Una voce decifrata e' scritta da chi ha la chiave, non necessariamente da Safe: si mette in forma prima di mostrarla. */
 const KINDS = new Set(["login","card","note","wifi","identity","document","bank","server","database","ssh","api","license"]), str = (x: unknown) => (typeof x === "string" ? x : undefined), strs = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === "string") : undefined);
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 function fit(d: any): Item {
   if (!d || typeof d !== "object" || Array.isArray(d)) throw new c.CryptoError("voce non valida");
   const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : undefined);
   return { ...d, type: KINDS.has(d.type) ? d.type : "note", title: str(d.title) ?? "", username: str(d.username), password: str(d.password), notes: str(d.notes), totp: str(d.totp), folder: str(d.folder), icon: str(d.icon), expires: str(d.expires),
     urls: strs(d.urls), tags: strs(d.tags), fields: Array.isArray(d.fields) ? d.fields.filter((f: any) => f && typeof f === "object").map((f: any) => ({ label: String(f.label ?? ""), value: String(f.value ?? ""), hidden: !!f.hidden })) : undefined,
     extra: d.extra && typeof d.extra === "object" && !Array.isArray(d.extra) ? Object.fromEntries(Object.entries(d.extra).filter(([, v]) => typeof v === "string")) as Record<string, string> : undefined,
-    files: Array.isArray(d.files) ? d.files.filter((f: any) => f && typeof f.id === "string" && typeof f.key === "string") : undefined,
+    // l'id di un allegato finisce in un indirizzo: solo quelli fatti da Safe (UUID), non qualsiasi testo scritto da chi condivide
+    files: Array.isArray(d.files) ? d.files.filter((f: any) => f && typeof f.id === "string" && UUID.test(f.id) && typeof f.key === "string").map((f: any) => ({ id: f.id, key: f.key, name: String(f.name ?? "file").slice(0, 255), type: String(f.type ?? "").slice(0, 120), size: num(f.size) ?? 0 })) : undefined,
     history: Array.isArray(d.history) ? d.history.filter((h: any) => h && typeof h.password === "string") : undefined,
     createdAt: num(d.createdAt) ?? 0, updatedAt: num(d.updatedAt) ?? 0, passwordAt: num(d.passwordAt), trashedAt: num(d.trashedAt), rotate: num(d.rotate), n: num(d.n), fav: !!d.fav };
 }
@@ -414,7 +420,7 @@ export function lock() {
   drop(); shut();
 }
 /** Toglie subito chiavi, ripresa e sessione: l'animazione della porta e' solo grafica e non tiene aperto niente. */
-function drop() { dispatchEvent(new Event("safe-chiusa")); for (const d of document.querySelectorAll("dialog[open]")) (d as HTMLDialogElement).close(); if (keys) void call("POST", "/blocco").catch(() => {}); tabs.postMessage("blocca"); forget(); keys = null; prepared = null; pendingOpen = null; stopLive(); }
+function drop() { dispatchEvent(new Event("safe-chiusa")); for (const d of document.querySelectorAll("dialog[open]")) (d as HTMLDialogElement).close(); if (keys) void call("POST", "/blocco").catch(() => {}); tabs.postMessage("blocca"); forget(); keys = null; prepared = null; pendingOpen = null; newKeys = null; stopLive(); }
 function shut() {
   dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; pubs.clear(); care.clear(); stopLive(); loginWrap = null; half = null;
   patch({ ...CLOSED, phase: state.device ? "locked" : "login", syncing: false });
@@ -439,7 +445,7 @@ export async function logout(force = false) {
 }
 /** Prima si tolgono le chiavi, poi si cancella: una sincronizzazione a meta', qui o in un'altra scheda, non riscrive niente. */
 async function erase() {
-  left(); tabs.postMessage("esci"); await db.wipe();
+  left(); newKeys = null; tabs.postMessage("esci"); await db.wipe();
   // anche l'elenco per il riempimento automatico del sistema (vedi autofill.ts)
   if (APP) { await native("touchid-togli").catch(() => {}); await native("riempimento-togli").catch(() => {}); }
   // anche cio' che dice qualcosa delle voci: recenti e cartelle aperte
@@ -760,16 +766,21 @@ export async function acceptOffer(id: string) {
 export async function deleteVault(id: string) { await call("DELETE", `/casseforti/${id}`); await sync(); }
 async function rotate(id: string) {
   await sync(); const k = keys, v = state.vaults.find((x) => x.id === id), cur = k?.vaults.get(id); if (!k || !v || !cur || !v.stale || v.frozen) return;
-  const body = state.profile!.vaults[id], r = readRoster(body), key = c.random(32), next = cur.version + 1, raw = (await db.all<RawItem>("items")).filter((i) => i.vault === id && i.blob), here = new Set(v.members.map((m) => m.id));
+  await call("POST", `/casseforti/${id}/chiave`, await renewal(id, k.id.pub)); await sync();
+}
+/** Una cassaforte con la chiave nuova: voci ricifrate, chiave chiusa per ogni membro, pagina del registro firmata da me adesso.
+ *  `pub` e' la mia chiave pubblica da qui in poi: di solito la stessa, diversa quando cambio identita' (changeKeys). */
+async function renewal(id: string, pub: c.PublicId) {
+  const k = keys!, v = state.vaults.find((x) => x.id === id)!, cur = k.vaults.get(id)!, me = state.me!.id;
+  const body = state.profile!.vaults[id], r = readRoster(body), key = c.random(32), next = cur.version + 1, raw = (await db.all<RawItem>("items")).filter((i) => i.vault === id && i.blob), here = new Set(v.members.map((m) => m.id)), myHash = await hashOf(pub);
   // solo persone gia' nel registro firmato, con la chiave che il registro dice: un nome aggiunto dal server non riceve niente
-  const members = r.members.filter((m) => here.has(m.id));
-  await call("POST", `/casseforti/${id}/chiave`, {
+  const members = r.members.filter((m) => here.has(m.id)).map((m) => (m.id === me ? { ...m, hash: myHash } : m));
+  return {
     keyVersion: cur.version, meta: await c.sealJson(key, X.meta(id), { name: v.name, color: v.color }),
-    members: await Promise.all(members.map(async (m) => { const pub = m.id === state.me!.id ? k.id.pub : pubs.get(m.id); if (!pub || (await hashOf(pub)) !== m.hash) throw new c.CryptoError("chiave di un membro"); return { id: m.id, box: await c.grantKey(id, next, m.id, pub, key) }; })),
-    roster: await writeRoster(k.id, state.me!.id, body, { vault: id, version: next, key: await c.keyTag(id, key), members }),
+    members: await Promise.all(members.map(async (m) => { const p = m.id === me ? pub : pubs.get(m.id); if (!p || (await hashOf(p)) !== m.hash) throw new c.CryptoError("chiave di un membro"); return { id: m.id, box: await c.grantKey(id, next, m.id, p, key) }; })),
+    roster: await writeRoster(k.id, me, body, { vault: id, version: next, key: await c.keyTag(id, key), members }),
     items: await Promise.all(raw.map(async (i) => { let blob: string | null = null; try { blob = c.b64(await c.seal(key, X.item(id, i.id), await c.open(cur.key, X.item(id, i.id), c.unb64(i.blob!)))); } catch { /* illeggibile da tutti: resta com'e' */ } return { id: i.id, rev: i.rev, blob }; })),
-  });
-  await sync();
+  };
 }
 
 // ---------- account ----------
@@ -780,6 +791,64 @@ export async function confirmPassword(password: string) {
 }
 export async function confirmPasskey() { const { options, token } = await call("POST", "/conferma/passkey", {}, false), a = await pk.request(options); await call("POST", "/conferma/passkey/fine", { token, response: a.response }, false); }
 export async function changePassword(password: string) { await call("POST", "/password", await makeCredentials(state.me!.id, password, c.unb64(state.device!.secretKey), keys!.account)); await sync(); }
+// Chiavi nuove per tutto l'account: serve quando un dispositivo sbloccato puo' essere finito in mano ad altri. Cambiare la
+// password cambia solo la serratura; qui cambiano anche la chiave dell'account, l'identita' e le chiavi delle casseforti.
+// Prima si mostra il foglio con la chiave segreta e il kit nuovi, poi si cambia: se la rete cade a meta' nessuno resta fuori.
+interface NewKeys { account: Bytes; id: c.Identity; creds: Awaited<ReturnType<typeof makeCredentials>>; kit: { auth: string; box: string }; rec: c.Identity | null }
+let newKeys: NewKeys | null = null;
+/** Le casseforti da cui si esce cambiando le chiavi: solo un proprietario puo' firmare la propria chiave nuova. */
+export const leaving = () => state.vaults.filter((v) => v.role !== "owner");
+export async function prepareKeys(password: string): Promise<{ secretKey: string; kit: string }> {
+  const me = state.me!, account = c.random(32), secret = c.random(32), kit = c.random(32), k = await c.secretKeys(kit, "kit");
+  newKeys = {
+    account, id: await c.newIdentity(), creds: await makeCredentials(me.id, password, secret, account),
+    kit: { auth: c.b64(k.auth), box: c.b64(await c.seal(k.wrap, X.account(me.id, "kit"), account)) },
+    // la chiave di recupero apre gli account di tutti: si rifa' solo se non c'e' nessun altro
+    rec: me.recoveryShare && ((await db.get<RawPerson[]>("people")) ?? []).length <= 1 ? await c.newIdentity() : null,
+  };
+  return { secretKey: await c.toCode(secret), kit: await c.toCode(kit) };
+}
+export const forgetKeys = () => { newKeys = null; };
+/** Torna i codici di riserva nuovi (null nell'app, che non li ha). */
+export async function changeKeys(): Promise<string[] | null> {
+  const f = newKeys; if (!f) throw new ApiError(410, { error: "scaduto" });
+  await sync();
+  if (state.link !== "online") throw new ApiError(0, { error: "rete" });
+    const done = await navigator.locks.request("safe-sync", async () => {
+    const k = keys, me = state.me, profile = state.profile; if (!k || !me || !profile) throw new ApiError(401, { error: "accesso" });
+    if ((await db.all("outbox")).length) throw fail(t("Ci sono modifiche non ancora sincronizzate. Aspetta che arrivino al server e riprova.", "Some changes have not been synced yet. Wait for them to reach the server and try again."));
+    const raw = (await db.get<RawVault[]>("vaults")) ?? [];
+    if (raw.length !== state.vaults.length || state.vaults.some((v) => v.frozen)) throw fail(t("Una cassaforte non si apre o non è aggiornata: prima va sistemata, altrimenti le sue voci andrebbero perse.", "A vault does not open or is not up to date: fix that first, or its items would be lost."));
+    const own = state.vaults.filter((v) => v.role === "owner"), vaults = [];
+    for (const v of own) vaults.push({ id: v.id, ...(await renewal(v.id, f.id.pub)) });
+    const rec = me.recoveryShare ? (f.rec ?? (await recoveryIdentity())) : null, recPub = f.rec?.pub ?? me.recoveryPub;
+    if (!f.rec && (await hashOf(recPub)) !== profile.recovery) throw fail(t("La chiave di recupero del server è cambiata. Avvisa l'amministratore.", "The server's recovery key has changed. Tell the administrator."));
+    const next: Profile = { ...profile, n: profile.n + 1, recovery: await hashOf(recPub), vaults: Object.fromEntries(vaults.map((v) => [v.id, v.roster.body])) };
+    const links = LOCAL ? [] : (await call("GET", "/link")).sends as { id: string; label: string }[];
+    const body = {
+      ...f.creds, profileRev: me.profileRev, vaults, publicId: f.id.pub, kit: f.kit,
+      privateBox: c.b64(await c.seal(f.account, X.private(me.id), c.utf8(f.id.stored))), recoveryBox: await c.sealTo(recPub, X.recover(me.id), f.account),
+      profileBox: await c.sealJson(f.account, X.profile(me.id), next), recovery: f.rec?.pub ?? null, share: rec ? await c.sealTo(f.id.pub, X.share(me.id), c.utf8(rec.stored)) : null,
+      links: (await Promise.all(links.map(async (l) => { try { return [{ id: l.id, label: await c.sealJson(f.account, X.linkLabel(me.id, l.id), await c.openJson<string>(k.account, X.linkLabel(me.id, l.id), l.label)) }]; } catch { return []; } }))).flat(),
+    };
+    let r: { me: RawMe; codes: string[] | null };
+    try { r = await call("POST", "/chiavi", body); } catch (e) {
+      if (!(e instanceof ApiError) || e.status) throw e;
+      // la risposta si e' persa: il cambio puo' essere riuscito. Lo dice la chiave pubblica che il server ha adesso
+      const now = await call("GET", "/sync?since=0&epoca=").catch(() => null);
+      if (!now) throw fail(t("La rete è caduta durante il cambio e non so se è riuscito. Tieni sia il foglio nuovo sia quello vecchio, poi riprova: se non funziona, esci e rientra con il foglio nuovo.", "The network dropped during the change and I cannot tell if it worked. Keep both the new sheet and the old one, then try again: if that fails, sign out and back in with the new sheet."));
+      if ((await hashOf(now.me.publicId)) !== (await hashOf(f.id.pub))) throw e;
+      r = { me: now.me, codes: null };
+    }
+    // cio' che c'e' qui e' chiuso con le chiavi vecchie: si riparte da vuoto, come su un dispositivo nuovo
+    // (le chiavi vecchie si tolgono prima di lasciare il posto a una sincronizzazione in attesa, che le userebbe sui dati nuovi)
+    keys = null; tabs.postMessage("esci"); stopLive(); care.clear(); forget(); await db.wipe();
+    if (APP) await native("touchid-togli").catch(() => {});
+    newKeys = null; return r;
+  });
+  try { await openWith(done.me, f.account); } catch (e) { left(); throw e; } // le chiavi sono cambiate: si rientra con il foglio nuovo
+  await sync(); return done.codes;
+}
 export async function addPasskey(): Promise<boolean> {
   const k = keys!, me = state.me!, { options, token } = await call("POST", "/passkey"), a = await pk.create(options);
   const accountBox = a.prf ? c.b64(await c.seal((await c.secretKeys(a.prf, "passkey")).wrap, X.account(me.id, "passkey"), k.account)) : null;
@@ -846,6 +915,7 @@ export async function kitFinish(r: Reset, password: string): Promise<string> {
 const FILE_MAX = 25 * 1024 * 1024;
 /** Byte verso e dal server, fuori da JSON (25 MB in base64 sarebbero un terzo in piu'). Gli errori arrivano comunque in JSON. */
 async function bytes(method: string, path: string, body?: Bytes): Promise<Response> {
+  plainPath(path);
   let r: Response;
   try { r = await fetch(`${remote.base}/api${path}`, { method, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(300000), ...(body ? { ...net({ "Content-Type": "application/octet-stream" }), body } : net()) }); }
   catch { throw new ApiError(0, { error: "rete" }); }
@@ -921,7 +991,7 @@ export async function openSend(fragment: string, password?: string): Promise<{ i
   if (info.locked && !password) return { needPassword: true };
   const lk = await c.linkKeys(info.locked ? argon : null, c.unb64(k), info.locked ? password! : null, info.locked ? c.unb64(info.salt) : undefined, info.locked ? info.kdf : undefined);
   const r = await call("POST", `/link/${id}/apri`, { gate: c.b64(lk.gate) });
-  return { item: (await c.openJson<{ item: Item }>(lk.content, X.link(id), r.blob)).item, expiresAt: r.expiresAt, left: r.maxViews === null ? null : Math.max(0, r.maxViews - r.views) };
+  return { item: fit((await c.openJson<{ item: Item }>(lk.content, X.link(id), r.blob)).item), expiresAt: r.expiresAt, left: r.maxViews === null ? null : Math.max(0, r.maxViews - r.views) };
 }
 
 // ---------- password violate ----------
@@ -977,5 +1047,5 @@ export async function exportFile(password: string): Promise<string> {
   return JSON.stringify({ app: "Safe", v: 1, salt: c.b64(salt), kdf: c.KDF, box: await c.sealJson(await exportKey(password, salt, c.KDF), "esportazione", { items }) } satisfies ExportFile);
 }
 export async function readExport(f: ExportFile, password: string): Promise<Item[]> {
-  try { return (await c.openJson<{ items: (Item & { vault?: string })[] }>(await exportKey(password, c.unb64(f.salt), f.kdf), "esportazione", f.box)).items.map(({ vault: _, ...i }) => i); } catch { throw fail(t("Password del file non corretta.", "Wrong file password.")); }
+  try { return (await c.openJson<{ items: (Item & { vault?: string })[] }>(await exportKey(password, c.unb64(f.salt), f.kdf), "esportazione", f.box)).items.map(({ vault: _, files: _f, ...i }) => fit(i)); } catch { throw fail(t("Password del file non corretta.", "Wrong file password.")); }
 }

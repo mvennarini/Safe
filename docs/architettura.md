@@ -37,6 +37,8 @@ browser (app React, PWA)                       server (Node.js)                 
 | `server/secure.ts` | TOTP, HMAC, cifratura dei segreti 2FA, limiti ai tentativi |
 | `server/cartella.ts` | Solo nell'app per Mac: copia il caveau in una cartella sincronizzata e lo rilegge, con fusione a tre vie e copie in conflitto |
 | `server/ponte.ts` | Solo nell'app per Mac, modalità server: serve l'interfaccia dell'app e inoltra `/api` al server scelto |
+| `web/src/import.ts` | Importazione dagli altri gestori: riconosce il formato dal contenuto e lo traduce in voci |
+| `web/src/siti.ts` | Quando una voce vale per un sito: stesso proprietario, `https` e `http` |
 | `server/fuori.ts` | Le sole richieste verso Internet: icone e password violate, con le difese contro SSRF |
 | `web/src/engine.ts` | Il cuore dell'app: accesso, chiavi in memoria, sincronizzazione, coda offline, conflitti, condivisione, rinnovo delle chiavi |
 | `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
@@ -265,5 +267,8 @@ In locale (`SAFE_URL` non impostato o `http://localhost:7233`) il server accetta
 - `test/tools.test.ts`: chiavi SSH, importazioni, QR.
 - `test/e2e.mjs`: una prova completa in un browser vero con Playwright, dalla registrazione alla condivisione, all'uso offline, anche contro un server che mente.
 - `test/e2e-estensione.mjs`: gli avvisi fra due dispositivi e l'estensione per Chrome, dal collegamento al riempimento, contro un server vero.
+- `test/e2e-attacchi.mjs`: gli attacchi già corretti, provati contro app ed estensione vere.
+- `test/e2e-chiavi.mjs`: il cambio di tutte le chiavi, con due persone, tre dispositivi e chi ha rubato le chiavi vecchie.
+- `test/resistenza.mjs`: il server sotto carico, con richieste rotte e connessioni lasciate a metà.
 
 I primi tre girano con `npm test` (il test runner di Node). Le prove end-to-end si lanciano a parte con `node test/e2e.mjs` dopo `npm run build`, e con `node test/e2e-estensione.mjs` dopo anche `node extension/build.mjs`.

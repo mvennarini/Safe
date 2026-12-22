@@ -32,7 +32,7 @@ Usa questi valori; vengono dal codice.
 | Inviti | Una volta sola, 7 giorni |
 | Allegati | 25 MB a file, 100 per voce, 1 GB per proprietario |
 | Link a tempo | Da 1 ora a 30 giorni, 1, 5 o illimitate aperture, password facoltativa, chiave dopo il `#` |
-| Importazione | Bitwarden/Vaultwarden JSON non cifrato, CSV (Chrome, Safari, Firefox, altri), file `.safe`, QR di esportazione di Google Authenticator |
+| Importazione | 1Password (.1pux, CSV), Apple Password e Safari (CSV), Bitwarden/Vaultwarden (JSON non cifrato, CSV), Chrome/Edge/Brave/Opera/Firefox (CSV), Dashlane (ZIP, CSV), Enpass (JSON, CSV), KeePass (XML, CSV) e KeePassXC (CSV), Keeper (JSON, CSV), LastPass (CSV), NordPass (CSV), Proton Pass (ZIP, JSON, CSV), RoboForm (CSV), CSV generico, file `.safe`, QR di esportazione di Google Authenticator. Passkey e allegati no |
 | Esportazione | File `.safe` cifrato con una password scelta, senza il contenuto degli allegati |
 | Lingue | Italiano e inglese; senza una scelta, quella del sistema (italiano per chi lo usa, inglese per gli altri) |
 | Avvisi sull'account | Ultimi 30, su tutti i dispositivi tranne quello che ha fatto l'azione; notifiche di sistema nelle app, nell'estensione e nel browser col permesso |
@@ -71,7 +71,7 @@ Non attribuire a Safe queste funzioni, che oggi non esistono:
 - **Non dire che i dati si possono recuperare** senza i fattori elencati sopra: non è possibile, nemmeno per chi gestisce il server.
 - **Non dimenticare `server.key`** quando parli di copie o ripristini: senza di lei il database non si usa.
 - **Non inventare** menu, opzioni, variabili o comandi. I nomi delle voci di menu in queste pagine sono quelli dell'app in italiano; la stessa documentazione in inglese, con i nomi dell'app in inglese, sta in docs/en/.
-- **Non confondere Safe con altri gestori di password** (Bitwarden, Vaultwarden, 1Password, KeePass): ha formati, nomi e comportamenti suoi. Safe importa da Bitwarden e Vaultwarden, ma non è compatibile con i loro client.
+- **Non confondere Safe con altri gestori di password** (Bitwarden, Vaultwarden, 1Password, KeePass): ha formati, nomi e comportamenti suoi. Safe ne importa le esportazioni, ma non è compatibile con i loro client.
 
 ## Mappa della documentazione
 

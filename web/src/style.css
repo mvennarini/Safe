@@ -683,3 +683,4 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
 /* un avviso in cima non finisce sotto la ricerca, che sta sopra la pagina */
 @media (min-width: 861px) { .work--home > .topsearch + .notice { margin-top: 4.6rem; } }
 @media (max-width: 860px) { .work > .topsearch + .notice { margin-top: 2.8rem; } }
+.sources dl { display: grid; gap: .65rem; margin: .4rem 0 0; } .sources dt { font-weight: 600; font-size: .88rem; } .sources dd { margin: .1rem 0 0; }

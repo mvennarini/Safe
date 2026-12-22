@@ -69,6 +69,8 @@ L'estensione riceve gli stessi avvisi sull'account degli altri dispositivi (vedi
 
 - **Cosa tiene**: l'indirizzo del server e la sessione nella memoria dell'estensione, una copia cifrata delle voci come la web app. La chiave per aprirle sta solo nella memoria del browser e sparisce quando Safe si blocca.
 - **A chi dà le password**: alla finestra dell'estensione, e alla pagina di un sito solo per le voci di quel sito, dopo un tuo clic. Lo script che l'estensione mette nelle pagine vede solo titolo e nome utente delle voci di quel sito, mai quelle degli altri.
+- **Siti che somigliano**: la voce si offre solo sui siti dello stesso proprietario (secondo la Public Suffix List, la stessa dei browser) e, se è salvata con `https`, mai su pagine `http`. Per usarla altrove la scegli dalla finestra dell'estensione, che mostra i due indirizzi e chiede conferma. I riquadri di altri siti dentro una pagina non ricevono niente.
+- **Pagine che ingannano i clic**: Safe riempie solo dopo un clic vero su un menu davvero visibile. Se la pagina lo copre o lo nasconde, chiede conferma in una finestra del browser.
 - **Come parla con il server**: la sessione viaggia in un'intestazione (`X-Safe-Sessione`), non in un cookie, e il server la accetta solo da un'estensione o senza `Origin`. Una pagina qualunque non può aggiungerla alle sue richieste, né leggere le risposte.
 - **Permesso su tutti i siti**: serve per mettere la serratura nei campi di accesso di qualunque sito. L'estensione non manda niente a nessuno se non al tuo server.
 

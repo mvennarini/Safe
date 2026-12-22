@@ -31,6 +31,15 @@ enum Settings {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Safe", isDirectory: true)
     let dir = base.appendingPathComponent(m.rawValue, isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700, .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+    // con un server di casa qui c'e' solo la sessione di questo iPhone: in una copia di sicurezza non serve a nessuno
+    if m == .server { skipBackup(dir) }
     return dir
   }
+  /** Nella copia di iCloud o del computer il caveau cifrato resta (puo' essere l'unica copia), ma non accanto alla chiave segreta, che
+   *  sta nei dati della vista web: su un iPhone ripristinato si rientra con la password e la chiave segreta del kit. */
+  static func protectBackup() {
+    let web = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("WebKit", isDirectory: true)
+    try? FileManager.default.createDirectory(at: web, withIntermediateDirectories: true); skipBackup(web)
+  }
+  private static func skipBackup(_ u: URL) { var u = u, v = URLResourceValues(); v.isExcludedFromBackup = true; try? u.setResourceValues(v) }
 }

@@ -22,6 +22,7 @@ La cartella è la stessa dell'app per Mac e per Windows: un caveau può stare su
 
 - **Face ID e Touch ID.** La chiave dell'account si chiude con una chiave del Secure Enclave, che si usa solo con i volti o le impronte registrati oggi. Se ne aggiungi uno, si torna alla password.
 - **Gli appunti.** Una password copiata resta solo su questo dispositivo, senza Appunti universali, e iOS la toglie da solo dopo il tempo scelto.
+- **Le copie di sicurezza dell'iPhone.** Nella copia di iCloud o del computer entra il caveau cifrato, non la chiave segreta: su un iPhone ripristinato si rientra con la password principale e la chiave segreta del kit. Tieni il kit in un posto sicuro.
 - **Il blocco.** Il caveau si blocca se l'app resta in secondo piano più di un minuto. Nelle app recenti il contenuto è coperto.
 - **I file.** Esportazioni e foglio di recupero si salvano con il foglio di condivisione.
 - **Eliminazione.** Il caveau locale si cancella da **Impostazioni > App**. In modalità server, **Impostazioni > Account > Elimina l'account** cancella l'account dal server, come chiede l'App Store.

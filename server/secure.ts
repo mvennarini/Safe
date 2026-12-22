@@ -46,8 +46,15 @@ export function checkTotp(secret: string, code: string, last: number, now = Date
 // ---------- limiti ----------
 /** Dopo `free` errori si aspetta: 15 s, poi il doppio a ogni errore, fino a un'ora. Vale anche dopo un riavvio. */
 export class Limits {
-  store: Store;
-  constructor(store: Store) { this.store = store; }
+  store: Store; max: number; private next = 0;
+  constructor(store: Store, max = 20000) { this.store = store; this.max = max; }
+  /** Una volta al minuto, non a ogni errore: con tanti indirizzi diversi rileggere l'elenco ogni volta rallenterebbe tutti.
+   *  Oltre `max` cadono i piu' vecchi fra quelli della rete, mai quelli di una persona (secondo fattore, conferma). */
+  private sweep(now: number) {
+    if (now < this.next) return; this.next = now + 60e3;
+    this.store.run("DELETE FROM limits WHERE at < ?", now - 24 * 3600e3);
+    this.store.run("DELETE FROM limits WHERE key IN (SELECT key FROM limits WHERE key NOT LIKE '2fa|%' AND key NOT LIKE 'conferma|%' ORDER BY at DESC LIMIT -1 OFFSET ?)", this.max);
+  }
   wait(...keys: string[]): number {
     let w = 0;
     for (const k of keys) w = Math.max(w, Number(this.store.get("SELECT until FROM limits WHERE key = ?", k)?.until ?? 0) - Date.now());
@@ -55,7 +62,7 @@ export class Limits {
   }
   fail(key: string, free = 5) {
     const now = Date.now();
-    this.store.run("DELETE FROM limits WHERE at < ?", now - 24 * 3600e3);
+    this.sweep(now);
     const n = Number(this.store.get("SELECT fails FROM limits WHERE key = ?", key)?.fails ?? 0) + 1;
     const until = n >= free ? now + Math.min(3600e3, 15e3 * 2 ** (n - free)) : 0;
     this.store.run("INSERT INTO limits VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET fails = excluded.fails, until = excluded.until, at = excluded.at", key, n, until, now);

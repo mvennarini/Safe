@@ -22,6 +22,7 @@ The folder is the same one used by the Mac and Windows apps: a vault can be on e
 
 - **Face ID and Touch ID.** The account key is locked with a Secure Enclave key, which can only be used with the faces or fingerprints enrolled today. If you add a new one, you go back to the password.
 - **The clipboard.** A copied password stays only on this device, without Universal Clipboard, and iOS clears it on its own after the time you chose.
+- **iPhone backups.** The iCloud or computer backup includes the encrypted vault, not the secret key: on a restored iPhone you sign in with the master password and the secret key from the kit. Keep the kit in a safe place.
 - **Locking.** The vault locks if the app stays in the background for more than a minute. In the app switcher the content is covered.
 - **Files.** Exports and the recovery sheet are saved through the share sheet.
 - **Deletion.** The local vault is erased from **Settings > App**. In server mode, **Settings > Account > Delete account** erases the account from the server, as the App Store requires.

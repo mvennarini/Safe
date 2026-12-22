@@ -61,7 +61,7 @@ class MainActivity : Activity() {
   private var cartella: Cartella? = null
   private var pendingFiles: ValueCallback<Array<Uri>>? = null
   /** Una password da salvare proposta da Android dopo un accesso (ServizioRiempimento): si consegna alla pagina appena c'e'. */
-  private var pendingOffer: String? = null
+  private var pendingOffer: JSONObject? = null
   private var pageReady = false
 
   override fun onCreate(b: Bundle?) {
@@ -77,7 +77,8 @@ class MainActivity : Activity() {
     }
     setContentView(root)
     WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
-    pendingOffer = intent?.getStringExtra(OFFERTA)
+    hideOverlays()
+    pendingOffer = Offerte.take(intent?.getStringExtra(OFFERTA))
     val m = settings.mode
     if (m != null) launch(m) else showSetup()
   }
@@ -223,7 +224,7 @@ class MainActivity : Activity() {
     w.webViewClient = object : WebViewClient() {
       override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
         val u = r.url
-        if (u.host == "127.0.0.1" && u.port == settings.port(mode)) return false
+        if (u.host == "127.0.0.1" && u.port == settings.port(mode)) return u.path?.startsWith("/api/") == true // i dati non sono pagine
         external(u); return true
       }
       override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { if (v === web) main.post { launch(mode) }; return true }
@@ -267,7 +268,7 @@ class MainActivity : Activity() {
 
   override fun onNewIntent(i: Intent) {
     super.onNewIntent(i); setIntent(i)
-    i.getStringExtra(OFFERTA)?.let { pendingOffer = it; deliverOffer() }
+    Offerte.take(i.getStringExtra(OFFERTA))?.let { pendingOffer = it; deliverOffer() }
   }
   private fun deliverOffer() {
     val o = pendingOffer ?: return; val w = web ?: return
@@ -423,6 +424,9 @@ class MainActivity : Activity() {
 
   companion object { const val SAVE = 1; const val FILES = 2; const val FOLDER = 3; const val OFFERTA = "offerta" }
 }
+
+/** Mentre Safe e' davanti, nessun'altra app puo' disegnarci sopra per farti toccare qualcosa senza vederlo. */
+fun Activity.hideOverlays() { if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true) }
 
 /** Indirizzo senza https nella scelta del server: si riconosce dal tipo, non dal testo, che cambia con la lingua. */
 private class NeedsHttps : Exception()

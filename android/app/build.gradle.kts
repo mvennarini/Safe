@@ -38,4 +38,6 @@ android {
 dependencies {
   implementation("androidx.webkit:webkit:1.14.0")
   implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+  testImplementation("junit:junit:4.13.2")
+  testImplementation("org.apache.groovy:groovy-json:4.0.24")
 }

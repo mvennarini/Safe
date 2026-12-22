@@ -1,7 +1,9 @@
 import { lang, t } from "./i18n.ts";
 import { getState } from "./engine.ts";
 import { APP, native } from "./app.ts";
+import { cleanPath, host } from "./nomi.ts";
 import type { Item, Kind } from "./types.ts";
+export { cleanPath, host };
 
 // ---------- appunti ----------
 let wipeAt = 0, timer = 0;
@@ -155,7 +157,6 @@ export function expiryOf(i: Item): number | null {
 }
 /** Quando la password andrebbe cambiata, se la voce ha un promemoria. */
 export const rotateDue = (i: Item) => (i.rotate && i.password ? (i.passwordAt ?? i.createdAt) + i.rotate * 864e5 : null);
-export function host(u?: string) { if (!u) return ""; try { return new URL(/^[a-z]+:\/\//i.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, ""); } catch { return u; } }
 /** Solo indirizzi web: un "javascript:" importato da un file non deve diventare un collegamento. */
 export function safeLink(u: string): string | null { try { const x = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`); return x.protocol === "https:" || x.protocol === "http:" ? x.href : null; } catch { return null; } }
 export function matches(i: Item, q: string) {
@@ -165,40 +166,6 @@ export function matches(i: Item, q: string) {
 }
 export const wifiQr = (i: Item) => { const e = (s: string) => s.replace(/([\\;,":])/g, "\\$1"); return `WIFI:T:${i.wifi!.security};S:${e(i.wifi!.ssid)};${i.wifi!.security === "nopass" ? "" : `P:${e(i.password ?? "")};`};`; };
 
-// ---------- importazione ----------
-export function parseCsv(s: string): string[][] {
-  const rows: string[][] = []; let row: string[] = [], cell = "", q = false; s = s.replace(/^\uFEFF/, "");
-  for (let i = 0; i < s.length; i++) {
-    const ch = s[i];
-    if (q) { if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
-    else if (ch === '"') q = true; else if (ch === ",") { row.push(cell); cell = ""; } else if (ch === "\n" || ch === "\r") { if (ch === "\r" && s[i + 1] === "\n") i++; row.push(cell); cell = ""; if (row.some(Boolean)) rows.push(row); row = []; } else cell += ch;
-  }
-  row.push(cell); if (row.some(Boolean)) rows.push(row); return rows;
-}
-const S = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
-/** Legge l'esportazione JSON non cifrata di Bitwarden e Vaultwarden, o un CSV di Chrome, Safari, Firefox, 1Password e simili. */
-/** Percorso di cartella pulito: pezzi senza spazi ai lati, niente pezzi vuoti. */
-export const cleanPath = (p: string) => p.split("/").map((x) => x.trim()).filter(Boolean).join("/").slice(0, 300);
-export function parseImport(name: string, body: string): Item[] {
-  const now = Date.now(), base = { createdAt: now, updatedAt: now };
-  if (body.trimStart().startsWith("{")) {
-    const j = JSON.parse(body); if (j.encrypted || !Array.isArray(j.items)) throw new Error("formato");
-    const folders = new Map<string, string>((j.folders ?? j.collections ?? []).map((f: any) => [f.id, S(f.name)]));
-    return j.items.map((b: any): Item => {
-      const tag = folders.get(b.folderId) ?? folders.get(b.collectionIds?.[0]), l = b.login ?? {}, cd = b.card ?? {};
-      const i: Item = { type: b.type === 3 ? "card" : b.type === 1 ? "login" : "note", title: S(b.name) || "?", notes: S(b.notes), fav: !!b.favorite, folder: tag ? cleanPath(tag) || undefined : undefined, createdAt: Date.parse(b.creationDate) || now, updatedAt: Date.parse(b.revisionDate) || now, fields: (b.fields ?? []).map((f: any) => ({ label: S(f.name), value: S(f.value), hidden: f.type === 1 })) };
-      if (i.type === "login") Object.assign(i, { username: S(l.username), password: S(l.password), totp: S(l.totp), urls: (l.uris ?? []).map((u: any) => S(u.uri)).filter(Boolean), passwordAt: Date.parse(l.passwordRevisionDate) || i.updatedAt, history: (b.passwordHistory ?? []).map((h: any) => ({ password: S(h.password), at: Date.parse(h.lastUsedDate) || now })) });
-      if (i.type === "card") i.card = { holder: S(cd.cardholderName), number: S(cd.number), expiry: [S(cd.expMonth).padStart(2, "0"), S(cd.expYear).slice(-2)].join("/"), cvv: S(cd.code), pin: "" };
-      // identita' e chiavi SSH non hanno un tipo loro: ogni dato diventa un campo, cosi' non si perde nulla
-      for (const extra of [b.identity, b.sshKey]) if (extra) for (const [k, v] of Object.entries(extra)) if (v) i.fields!.push({ label: k, value: S(v), hidden: /private|ssn|passport|license/i.test(k) });
-      return i;
-    });
-  }
-  const [head, ...rows] = parseCsv(body), h = head.map((x) => x.trim().toLowerCase()), at = (...n: string[]) => h.findIndex((x) => n.includes(x));
-  const c = { title: at("name", "title", "titolo"), url: at("url", "website", "login_uri", "urls"), user: at("username", "login_username", "user", "email"), pass: at("password", "login_password"), notes: at("note", "notes", "extra"), totp: at("otpauth", "totp", "login_totp", "otp") };
-  if (c.pass < 0) throw new Error("formato");
-  return rows.map((r) => ({ ...base, type: "login", title: r[c.title] || host(r[c.url]) || "?", username: r[c.user] ?? "", password: r[c.pass] ?? "", urls: r[c.url] ? [r[c.url]] : [], notes: r[c.notes] ?? "", totp: r[c.totp] ?? "" }));
-}
 export function download(name: string, body: string, type = "application/json") { void saveBlob(name, new Blob([body], { type })); }
 /** Salva un file sul dispositivo. Nella vista web di Android un link "download" non fa nulla: lo salva l'app, dove si sceglie. */
 export async function saveBlob(name: string, blob: Blob) {

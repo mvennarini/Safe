@@ -16,7 +16,7 @@ Password manager da ospitare in casa propria. Le password si cifrano nel browser
 - Estensione per Chrome e gli altri Chromium, Firefox e Safari: riempie i moduli di accesso sul sito giusto dopo un clic, propone di salvare le password nuove
 - Avvisi sull'account su ogni dispositivo: nuovi accessi, tentativi falliti, password e 2FA cambiati, dispositivi scollegati
 - Generatore, controllo di password deboli e ripetute, tutto sul dispositivo
-- Importa da Bitwarden, Vaultwarden, Chrome, Safari, Firefox; esporta in un file cifrato
+- Importa da 1Password, Apple, Bitwarden, Vaultwarden, Chrome, Dashlane, Edge, Enpass, Firefox, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm o da un CSV qualsiasi; esporta in un file cifrato
 - Italiano e inglese
 
 ## Installazione

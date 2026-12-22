@@ -3,14 +3,14 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "../server/db.ts";
 import { api } from "../server/api.ts";
 import { serve } from "../server/http.ts";
-import { checkTotp, hotp } from "../server/secure.ts";
+import { checkTotp, hotp, Limits } from "../server/secure.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "safe-api-")), url = new URL("http://localhost:8498"), store = new Store(dir);
 // servizio delle password violate finto: si vede cosa riceve
@@ -305,6 +305,29 @@ test("password violate: al servizio va solo il prefisso, con riempimento; rispos
   for (const p of ["0018a", "0018", "0018AB", "GGGGG"]) assert.equal((await call(pia, "GET", `/violate/${p}`)).status, 400, p);
   assert.equal((await call(pia, "GET", "/violate/FFFFF")).body.error, "servizio_esterno");
 });
+test("tentativi falliti in massa: non riempiono il registro e non nascondono un accesso riuscito", async () => {
+  const count = () => Number(store.get("SELECT count(*) n FROM audit WHERE action = 'accesso_fallito' AND target = ?", anna.id)!.n), was = count(), at = Date.now();
+  store.run("INSERT INTO audit (at, actor, target, action, ip, detail, session) VALUES (?, ?, NULL, 'accesso', '198.18.7.9', 'password', 'un-altro')", at, anna.id);
+  for (let i = 0; i < 60; i++) assert.equal((await call(null, "POST", "/accesso", { email: anna.email, auth: key() }, { "X-Forwarded-For": `198.18.7.${i}` })).body.error, "credenziali");
+  assert.ok(count() - was <= 10, `scritti ${count() - was}`);
+  // anche se il registro ne avesse centinaia, da giorni diversi
+  for (let i = 0; i < 300; i++) store.run("INSERT INTO audit (at, actor, target, action, ip) VALUES (?, NULL, ?, 'accesso_fallito', '198.18.7.7')", at, anna.id);
+  const l = (await call(anna, "GET", "/sync")).body.notices.list; assert.ok(l.some((x: any) => x.kind === "accesso" && x.ip === "198.18.7.9"), "l'accesso riuscito si vede ancora"); assert.equal(l.filter((x: any) => x.kind === "accesso_fallito").length, 5);
+  assert.deepEqual(l.map((x: any) => x.id), l.map((x: any) => x.id).sort((a: number, b: number) => b - a)); store.run("DELETE FROM audit WHERE ip LIKE '198.18.7.%'"); store.run("DELETE FROM limits WHERE key LIKE '%198.18.7.%'");
+});
+test("limiti: l'elenco ha un tetto, e i blocchi di una persona non si cacciano via con tanti indirizzi", () => {
+  const d = mkdtempSync(join(tmpdir(), "safe-lim-")), st = new Store(d), l = new Limits(st, 100); try {
+    for (let i = 0; i < 6; i++) l.fail("2fa|anna"); assert.ok(l.wait("2fa|anna") > 0);
+    st.tx(() => { for (let i = 0; i < 500; i++) st.run("INSERT INTO limits VALUES (?, 1, 0, ?)", `login|x|rete${i}`, Date.now() + i); });
+    const next = new Limits(st, 100); next.fail("ip|y"); assert.ok(Number(st.get("SELECT count(*) n FROM limits")!.n) <= 102); assert.ok(next.wait("2fa|anna") > 0);
+  } finally { st.close(); rmSync(d, { recursive: true, force: true }); }
+});
+test("una richiesta lasciata a meta' non scrive errori nel registro del server", async () => {
+  const err = console.error, seen: unknown[] = []; console.error = (...a: unknown[]) => seen.push(a); try {
+    for (let i = 0; i < 5; i++) await new Promise<void>((ok) => { const k = connect((server.address() as AddressInfo).port, "127.0.0.1", () => { k.write(`POST /api/accesso HTTP/1.1\r\nHost: x\r\nOrigin: ${url.origin}\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{`); setTimeout(() => k.destroy(), 30); }); k.on("close", () => ok()); });
+    await new Promise((ok) => setTimeout(ok, 100)); assert.equal((await call(null, "GET", "/salute")).status, 200);
+  } finally { console.error = err; } assert.deepEqual(seen, []);
+});
 test("ognuno puo' eliminare il proprio account, ma l'ultimo amministratore no finche' c'e' qualcun altro", async () => {
   await call(anna, "POST", "/conferma", { auth: anna.auth }); const inv = (await call(anna, "POST", "/admin/inviti", { label: "Ugo" })).body.invite, ugo = await register("ugo@casa.it", { invite: inv });
   await call(ugo, "POST", "/blocco"); assert.equal((await call(ugo, "DELETE", "/account")).body.error, "conferma", "serve la password recente");
@@ -312,4 +335,29 @@ test("ognuno puo' eliminare il proprio account, ma l'ultimo amministratore no fi
   assert.equal((await call(ugo, "GET", "/sync")).status, 401); assert.equal(store.get("SELECT 1 FROM users WHERE id = ?", ugo.id), undefined);
   assert.equal(store.get("SELECT 1 FROM vaults WHERE id = ?", ugo.vault), undefined, "la sua cassaforte personale se ne va");
   await call(anna, "POST", "/conferma", { auth: anna.auth }); assert.equal((await call(anna, "DELETE", "/account")).body.error, "ultimo_admin");
+});
+test("chiavi nuove per tutto l'account: tutto o niente, firma ancora l'identita' di prima, gli altri dispositivi si svuotano", async () => {
+  const inv = await call(anna, "POST", "/admin/inviti", { label: "Rita" }); await call(anna, "POST", "/conferma", { auth: anna.auth });
+  const invite = inv.body.invite ?? (await call(anna, "POST", "/admin/inviti", { label: "Rita" })).body.invite, rita = await register("rita@casa.it", { invite });
+  // Rita e' ospite in una cassaforte di Anna, e ha una sua cassaforte con una voce
+  const v = crypto.randomUUID(), item = crypto.randomUUID();
+  assert.equal((await call(anna, "POST", "/casseforti", { id: v, meta: box(), box: box(), members: [{ id: rita.id, role: "editor", box: box() }], roster: roster(v, 1, anna.id, [{ id: anna.id, role: "owner" }, { id: rita.id, role: "editor" }]) })).status, 200);
+  assert.equal((await call(rita, "POST", `/casseforti/${v}/accetta`, {})).status, 200);
+  const rev = (await call(rita, "PUT", `/voci/${item}`, { vault: rita.vault, baseRev: 0, keyVersion: 1, blob: box() })).body.rev;
+  const u = () => store.get("SELECT * FROM users WHERE id = ?", rita.id)!, before = u();
+  const other = store.get("SELECT id FROM sessions WHERE user_id = ?", rita.id)!.id; store.run("INSERT INTO sessions SELECT 'altra-sessione', 'altro-hash', user_id, 'telefono', ip, created_at, seen_at, 0, NULL FROM sessions WHERE id = ?", other);
+  const mine = (o = {}) => ({ id: rita.vault, keyVersion: 1, meta: box(), members: [{ id: rita.id, box: box() }], roster: roster(rita.vault, 2, rita.id, [{ id: rita.id, role: "owner" }], 2), items: [{ id: item, rev, blob: box() }], ...o });
+  const neu = creds(), body = (o = {}) => ({ ...neu, profileRev: u().profile_rev, vaults: [mine()], publicId: pub(), privateBox: box(), recoveryBox: box(), profileBox: box(), kit: { auth: key(), box: box() }, recovery: null, share: null, links: [], ...o });
+  const go = (o = {}) => call(rita, "POST", "/chiavi", body(o));
+  store.run("UPDATE sessions SET reauth_until = 0 WHERE id = ?", other); assert.equal((await go()).body.error, "conferma", "serve la password recente"); assert.equal((await call(rita, "POST", "/conferma", { auth: rita.auth })).status, 200);
+  // ogni pezzo mancante o vecchio ferma tutto
+  for (const [o, why] of [[{ vaults: [] }, "conflitto"], [{ vaults: [mine(), mine()] }, "conflitto"], [{ vaults: [mine({ items: [] })] }, "conflitto"], [{ vaults: [mine({ keyVersion: 9 })] }, "chiave"], [{ profileRev: 999 }, "conflitto"], [{ recovery: pub() }, "conflitto"]] as const) assert.equal((await go(o)).body.error, why, JSON.stringify(Object.keys(o)));
+  assert.equal((await go({ publicId: JSON.parse(before.public_id as string) })).status, 400, "la stessa identita' non e' un cambio"); assert.equal((await go({ kit: { auth: "x", box: "y" } })).status, 400);
+  assert.deepEqual(u(), before, "un tentativo fallito non cambia niente"); assert.equal(store.get("SELECT key_version k FROM vaults WHERE id = ?", rita.vault)!.k, 1);
+  const p = pub(), r = await go({ publicId: p }); assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.codes.length, 10); assert.deepEqual(r.body.me.publicId, p);
+  const pages = store.all("SELECT seq, pub FROM rosters WHERE vault_id = ? ORDER BY seq", rita.vault); assert.equal(pages[1].pub, before.public_id, "la pagina del passaggio la firma l'identita' vecchia");
+  assert.equal(store.get("SELECT key_version k FROM items WHERE id = ?", item)!.k, 2);
+  assert.equal(store.get("SELECT 1 FROM members WHERE vault_id = ? AND user_id = ?", v, rita.id), undefined); assert.equal(store.get("SELECT stale FROM vaults WHERE id = ?", v)!.stale, 1, "il proprietario deve rinnovare la chiave che l'altro conosceva");
+  assert.equal(store.get("SELECT ended FROM sessions WHERE id = 'altra-sessione'")!.ended, "revocato"); assert.equal((await call(rita, "GET", "/sync")).status, 200, "chi cambia resta dentro");
+  assert.equal((await call(rita, "POST", "/conferma", { auth: rita.auth })).status, 403, "la password vecchia non vale piu'"); assert.equal((await call(rita, "POST", "/conferma", { auth: neu.auth })).status, 200);
 });

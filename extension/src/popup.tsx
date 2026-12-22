@@ -78,15 +78,24 @@ async function activeTab(): Promise<{ id?: number; url?: string }> { const [tab]
 async function copy(v: string) { await navigator.clipboard.writeText(v); }
 
 function Open({ s, done }: { s: Stato; done: (s: Stato) => void }) {
-  const [q, setQ] = useState(""), [rows, setRows] = useState<Riga[] | null>(null), [tab, setTab] = useState<{ id?: number; url?: string }>({}), [flash, setFlash] = useState(""), [gen, setGen] = useState(""), { err, setErr, run } = useRun(), timer = useRef(0);
+  const [q, setQ] = useState(""), [rows, setRows] = useState<Riga[] | null>(null), [tab, setTab] = useState<{ id?: number; url?: string }>({}), [flash, setFlash] = useState(""), [gen, setGen] = useState(""), [other, setOther] = useState<Riga | null>(null), { err, setErr, run } = useRun(), timer = useRef(0);
   const web = /^https?:/.test(tab.url ?? "");
   useEffect(() => { void activeTab().then(setTab); }, []);
   useEffect(() => { const h = setTimeout(() => void ask<{ locked: boolean; rows: Riga[] }>("voci", { url: tab.url, q }).then((r) => { if (r.locked) void ask<Stato>("stato").then(done); else setRows(r.rows); }).catch((e) => setErr(e.message)), q ? 120 : 0); return () => clearTimeout(h); }, [q, tab.url, done, setErr]);
   const say = (m: string) => { setFlash(m); clearTimeout(timer.current); timer.current = window.setTimeout(() => setFlash(""), 1600); };
   const take = (id: string, field: "username" | "password" | "totp", what: string) => void run(async () => { await copy(await ask<string>("valore", { id, field })); say(what); });
-  const fill = (id: string) => void run(async () => {
-    const c = await ask<{ username: string; password: string }>("riempi", { id });
-    const ok = await api.tabs.sendMessage(tab.id, { to: "page", op: "riempi", ...c }).catch(() => false);
+  const here = (() => { try { return new URL(tab.url ?? "").host; } catch { return ""; } })();
+  /** Voce del sito: alla pagina va solo l'id, la password la chiede il riquadro giusto. Voce di un altro sito: prima si avvisa. */
+  const fill = (r: Riga, anyway = false) => void run(async () => {
+    if (!r.match && !anyway) { setOther(r); return; }
+    setOther(null);
+    const late = new Promise<false>((ok) => setTimeout(() => ok(false), 2500));
+    const send = async () => {
+      if (r.match) return api.tabs.sendMessage(tab.id, { to: "page", op: "riempi", id: r.id });
+      const c = await ask<{ username: string; password: string }>("riempi", { id: r.id });
+      return api.tabs.sendMessage(tab.id, { to: "page", op: "riempi", origin: new URL(tab.url!).origin, ...c }, { frameId: 0 });
+    };
+    const ok = await Promise.race([send().catch(() => false), late]);
     if (ok) window.close(); else setErr(t("In questa pagina non trovo un modulo di accesso.", "No sign-in form found on this page."));
   });
   return <div className="pane pane--open">
@@ -96,10 +105,15 @@ function Open({ s, done }: { s: Stato; done: (s: Stato) => void }) {
     </div></header>
     <label className="search"><Ic d={ICON.search} s={16} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Cerca in Safe", "Search Safe")} autoFocus aria-label={t("Cerca", "Search")} /></label>
     <p className="label">{q ? t("Risultati", "Results") : t("Per questo sito", "For this site")}</p>
+    {other ? <div className="warn" role="alertdialog" aria-label={t("Sito diverso", "Different site")}>
+      <b>{t("Questa voce non è di questo sito", "This item is not for this site")}</b>
+      <p>{other.site ? t(`"${other.title}" è per ${other.site}, la pagina aperta è ${here}.`, `"${other.title}" is for ${other.site}, the open page is ${here}.`) : t(`"${other.title}" non ha un sito, la pagina aperta è ${here}.`, `"${other.title}" has no site, the open page is ${here}.`)}{/^http:/.test(tab.url ?? "") ? t(" La pagina non è cifrata (http).", " The page is not encrypted (http).") : ""} {t("Se non sei sicuro, potrebbe essere una truffa.", "If you are not sure, it could be a scam.")}</p>
+      <div className="warn__acts"><button type="button" className="btn btn--p" autoFocus onClick={() => setOther(null)}>{t("Annulla", "Cancel")}</button><button type="button" className="btn" onClick={() => fill(other, true)}>{t("Riempi lo stesso", "Fill anyway")}</button></div>
+    </div> : null}
     {rows === null ? null : rows.length ? <ul className="rows">{rows.map((r) => <li key={r.id} className="item">
       <div className="item__t"><b>{r.title}</b><small>{r.username || r.site}</small></div>
       <div className="item__acts">
-        {web ? <button type="button" className="icon icon--p" title={t("Riempi", "Fill")} aria-label={t(`Riempi con ${r.title}`, `Fill with ${r.title}`)} onClick={() => fill(r.id)}><Ic d={ICON.fill} /></button> : null}
+        {web ? <button type="button" className="icon icon--p" title={t("Riempi", "Fill")} aria-label={t(`Riempi con ${r.title}`, `Fill with ${r.title}`)} onClick={() => fill(r)}><Ic d={ICON.fill} /></button> : null}
         {r.username ? <button type="button" className="icon" title={t("Copia il nome utente", "Copy username")} aria-label={t("Copia il nome utente", "Copy username")} onClick={() => take(r.id, "username", t("Nome utente copiato", "Username copied"))}><Ic d={ICON.user} /></button> : null}
         <button type="button" className="icon" title={t("Copia la password", "Copy password")} aria-label={t("Copia la password", "Copy password")} onClick={() => take(r.id, "password", t("Password copiata", "Password copied"))}><Ic d={ICON.pass} /></button>
         {r.totp ? <button type="button" className="icon" title={t("Copia il codice 2FA", "Copy 2FA code")} aria-label={t("Copia il codice 2FA", "Copy 2FA code")} onClick={() => take(r.id, "totp", t("Codice copiato", "Code copied"))}><Ic d={ICON.code} /></button> : null}

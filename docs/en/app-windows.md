@@ -44,7 +44,8 @@ Uninstalling the app leaves the data in place. **Settings > App > Delete the vau
 - The page has no access to Node: it talks to the app only through a few functions (clipboard, folder, mode), and only from the Safe page.
 - Links in items open in the default browser, never inside Safe.
 - The vault locks when the screen locks or the PC goes to sleep.
-- A copied password is cleared from the clipboard after the time you chose, unless you have copied something else in the meantime.
+- A copied password is cleared from the clipboard after the time you chose, unless you have copied something else in the meantime, and it does not enter the clipboard history (Win+V) or the synced clipboard. If PowerShell is blocked on the PC, it is copied the normal way and the history, if on, keeps it.
+- The executable accepts no Node options and no debugger from outside.
 
 Windows Hello is not available yet: you sign in with the master password.
 

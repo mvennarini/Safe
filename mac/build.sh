@@ -62,7 +62,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
   APPID="$(security cms -D -i "$PA" 2>/dev/null | plutil -extract 'Entitlements.com\.apple\.application-identifier' raw - | sed "s/^$TEAM\.//")"
   EXTID="$APPID.autofill"
   plutil -replace CFBundleIdentifier -string "$APPID" "$APP/Contents/Info.plist"
-  X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS"
+  X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS" "$X/Contents/Resources"; cp nativa/suffissi.txt "$X/Contents/Resources/"
   (cd mac && swiftc -parse-as-library -module-name Riempimento -target arm64-apple-macos13.0 -O -application-extension \
     -Xlinker -e -Xlinker _NSExtensionMain Sources/Safe/Riempimento.swift Sources/Safe/Lingua.swift Estensione/*.swift -o "$X/Contents/MacOS/Riempimento")
   cp "$PA" "$APP/Contents/embedded.provisionprofile"; cp "$PE" "$X/Contents/embedded.provisionprofile"

@@ -44,7 +44,8 @@ Disinstallando l'app i dati restano. **Impostazioni > App > Elimina il caveau** 
 - La pagina non ha accesso a Node: parla con l'app solo attraverso poche funzioni (appunti, cartella, modalità), e solo dalla pagina di Safe.
 - I link delle voci si aprono nel browser predefinito, mai dentro Safe.
 - Il caveau si blocca quando si blocca lo schermo o il PC va in sospensione.
-- Una password copiata si toglie dagli appunti dopo il tempo scelto, se nel frattempo non hai copiato altro.
+- Una password copiata si toglie dagli appunti dopo il tempo scelto, se nel frattempo non hai copiato altro, e non entra nella cronologia degli appunti (Win+V) né negli appunti sincronizzati. Se PowerShell è bloccato sul PC, si copia nel modo normale e la cronologia, se accesa, la tiene.
+- L'eseguibile non accetta opzioni di Node né debugger dall'esterno.
 
 Windows Hello per ora non c'è: si entra con la password principale.
 

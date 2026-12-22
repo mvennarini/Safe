@@ -6,6 +6,7 @@
 package io.github.mvennarini.safe
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -26,10 +27,11 @@ import javax.crypto.spec.OAEPParameterSpec
 import javax.crypto.spec.PSource
 import javax.crypto.spec.SecretKeySpec
 
-/** Una voce di accesso: sites sono domini (esempio.it) o app Android (androidapp://com.esempio). */
-data class Credenziale(val id: String, val title: String, val username: String, val password: String, val sites: List<String>)
+/** Una voce di accesso: sites sono domini (esempio.it) o app Android (androidapp://com.esempio); http quelli che valgono anche
+ *  su una pagina non cifrata. */
+data class Credenziale(val id: String, val title: String, val username: String, val password: String, val sites: List<String>, val http: List<String> = emptyList())
 
-class Riempimento(ctx: Context) {
+class Riempimento(private val ctx: Context) {
   private val file = File(ctx.filesDir, "riempimento.json")
   private val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
   private val oaep = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
@@ -63,8 +65,8 @@ class Riempimento(ctx: Context) {
     val g = Cipher.getInstance("AES/GCM/NoPadding"); g.init(Cipher.DECRYPT_MODE, SecretKeySpec(aes, "AES"), GCMParameterSpec(128, unb64(o.getString("iv"))))
     g.updateAAD(AAD); val a = JSONArray(String(g.doFinal(unb64(o.getString("d")))))
     return (0 until a.length()).map { i ->
-      val x = a.getJSONObject(i); val s = x.optJSONArray("sites") ?: JSONArray()
-      Credenziale(x.optString("id"), x.optString("title"), x.optString("username"), x.optString("password"), (0 until s.length()).map { s.getString(it) })
+      val x = a.getJSONObject(i); fun texts(k: String) = (x.optJSONArray(k) ?: JSONArray()).let { s -> (0 until s.length()).map { s.getString(it) } }
+      Credenziale(x.optString("id"), x.optString("title"), x.optString("username"), x.optString("password"), texts("sites"), texts("http"))
     }
   }
 
@@ -93,25 +95,47 @@ class Riempimento(ctx: Context) {
     private const val RSA = "RSA/ECB/OAEPWithSHA-256AndMGF1Padding"
     private val AAD = "safe/riempimento/v1".toByteArray()
 
-    /** I browser: solo a loro si crede quando dicono su che sito si trova la pagina. Un'app qualunque potrebbe dichiarare
-     *  il dominio di una banca: per le altre app conta solo il nome del pacchetto. */
-    val BROWSERS = setOf(
-      "com.android.chrome", "com.chrome.beta", "com.chrome.dev", "com.chrome.canary", "org.chromium.chrome",
-      "org.mozilla.firefox", "org.mozilla.firefox_beta", "org.mozilla.fenix", "org.mozilla.focus", "org.mozilla.klar",
-      "com.sec.android.app.sbrowser", "com.sec.android.app.sbrowser.beta", "com.microsoft.emmx", "com.brave.browser",
-      "com.duckduckgo.mobile.android", "com.opera.browser", "com.opera.mini.native", "com.vivaldi.browser",
-      "com.kiwibrowser.browser", "app.vanadium.browser", "org.bromite.bromite", "com.ecosia.android")
+    /** I browser: solo a loro si crede quando dicono su che sito si trova la pagina. Un'app qualunque potrebbe dichiarare il
+     *  dominio di una banca, o chiamarsi come un browser che qui non c'e': per questo conta anche l'impronta del certificato
+     *  con cui e' firmata (assets/browser-android.txt, vedi scripts/suffissi.mjs). Per le altre app conta il pacchetto. */
+    fun trusted(ctx: Context, pkg: String): Boolean {
+      val want = lines(ctx, "browser-android.txt").filter { it.startsWith("$pkg ") }.map { it.substringAfter(' ') }
+      if (want.isEmpty()) return false
+      val pm = ctx.packageManager
+      return want.any { hex -> runCatching { pm.hasSigningCertificate(pkg, hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), PackageManager.CERT_INPUT_SHA256) }.getOrDefault(false) }
+    }
+    private fun lines(ctx: Context, name: String): List<String> = runCatching { ctx.assets.open(name).bufferedReader().readLines() }.getOrDefault(emptyList())
 
-    /** Lo stesso sito: uguale, o un sottodominio dell'altro (come l'estensione per i browser). */
+    /** La Public Suffix List (assets/suffissi.txt), la stessa di web ed estensione. Si legge una volta. */
+    @Volatile private var suffixes: Set<String> = emptySet()
+    fun load(ctx: Context) { if (suffixes.isEmpty()) suffixes = lines(ctx, "suffissi.txt").toHashSet() }
+    fun load(list: Collection<String>) { suffixes = list.toHashSet() }
+
+    /** Il dominio di un solo proprietario ("a.mio.duckdns.org" -> "mio.duckdns.org"), null se non c'e': indirizzi IP, "nas",
+     *  "duckdns.org" stesso, elenco mancante. Senza, un nome vale solo se e' identico. */
+    fun owner(h: String): String? {
+      val p = h.split('.')
+      if (p.size < 2 || suffixes.isEmpty() || h.contains(':') || p.last().toIntOrNull() != null) return null
+      for (i in p.indices) {
+        val s = p.drop(i).joinToString("."); val up = p.drop(i + 1).joinToString(".")
+        if ("!$s" in suffixes) return s
+        if (s in suffixes || (up.isNotEmpty() && "*.$up" in suffixes)) return if (i == 0) null else p.drop(i - 1).joinToString(".")
+      }
+      return null
+    }
+    /** Lo stesso sito: uguale, o un sottodominio dell'altro ma dello stesso proprietario (come web/src/siti.ts). */
     fun sameSite(a: String, b: String): Boolean {
       val x = a.lowercase().removePrefix("www."); val y = b.lowercase().removePrefix("www.")
-      return x.isNotEmpty() && y.isNotEmpty() && (x == y || x.endsWith(".$y") || y.endsWith(".$x"))
+      if (x.isEmpty() || y.isEmpty()) return false
+      if (x == y) return true
+      return (x.endsWith(".$y") || y.endsWith(".$x")) && owner(x).let { it != null && it == owner(y) }
     }
     private val GENERIC = setOf("com", "org", "net", "it", "io", "app", "android", "mobile", "www", "eu", "de", "co", "uk", "client", "main", "prod", "release")
-    /** 2 = sicura (il sito o il pacchetto salvato nella voce), 1 = probabile (il nome del sito sta nel pacchetto), 0 = no. */
-    fun score(c: Credenziale, domain: String?, pkg: String?): Int {
-      if (domain != null && c.sites.any { !it.startsWith("androidapp://") && sameSite(it, domain) }) return 2
-      if (pkg != null && c.sites.any { it == "androidapp://$pkg" }) return 2
+    /** 2 = sicura (il sito o il pacchetto salvato nella voce), 1 = probabile (il nome del sito sta nel pacchetto, che pero'
+     *  ognuno sceglie come vuole: si propone, ma prima di darla si chiede), 0 = no. `plain`: la pagina e' http. */
+    fun score(c: Credenziale, domain: String?, pkg: String?, plain: Boolean = false): Int {
+      if (domain != null && (if (plain) c.http else c.sites).any { !it.startsWith("androidapp://") && sameSite(it, domain) }) return 2
+      if (pkg != null && domain == null && c.sites.any { it == "androidapp://$pkg" }) return 2
       if (pkg != null && domain == null) {
         val parts = pkg.lowercase().split('.').filter { it.length > 2 && it !in GENERIC }
         val names = c.sites.filter { !it.startsWith("androidapp://") }.mapNotNull { h -> h.removePrefix("www.").split('.').let { if (it.size >= 2) it[it.size - 2] else null } }.filter { it.length > 2 }

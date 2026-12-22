@@ -39,7 +39,7 @@ class Proxy(private val remote: String, data: File) {
           keep(if (v.lowercase().contains("max-age=0") || value.isEmpty()) "" else value)
         }
         val out = HashMap(BASE_HEADERS)
-        for (k in listOf("Content-Type", "Content-Disposition", "Cache-Control")) conn.getHeaderField(k)?.let { out[k] = it }
+        out.putAll(onlyData(conn.getHeaderField("Content-Type"))); conn.getHeaderField("Cache-Control")?.let { out["Cache-Control"] = it }
         reply.head(status, out)
         val s = if (status >= 400) conn.errorStream else conn.inputStream
         if (s == null) { reply.end(); return@thread }
@@ -52,6 +52,13 @@ class Proxy(private val remote: String, data: File) {
   }
 
   companion object {
+    /** Dal server solo dati, mai pagine o programmi: avrebbero la stessa origine delle pagine di Safe (come onlyData in server/ponte.ts). */
+    fun onlyData(type: String?): Map<String, String> {
+      val t = (type ?: "").substringBefore(';').trim().lowercase()
+      if (t == "application/json" || t == "text/event-stream") return mapOf("Content-Type" to "$t; charset=utf-8")
+      val image = t in setOf("image/png", "image/jpeg", "image/gif", "image/webp", "image/x-icon", "image/vnd.microsoft.icon")
+      return mapOf("Content-Type" to if (image) t else "application/octet-stream", "Content-Disposition" to "attachment")
+    }
     /** Le stesse intestazioni di server/http.ts headers(false). */
     val BASE_HEADERS: Map<String, String> = mapOf(
       "Content-Security-Policy" to listOf("default-src 'none'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "font-src 'self'", "img-src 'self' data: blob:", "connect-src 'self'", "worker-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'", "require-trusted-types-for 'script'", "trusted-types safe").joinToString("; "),

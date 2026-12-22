@@ -103,7 +103,7 @@ const KDF_MIN: Kdf = { m: 65536, t: 3, p: 1 };
 export type Argon = (password: Bytes, salt: Bytes, kdf: Kdf) => Promise<Bytes>;
 
 export async function passwordKeys(argon: Argon, password: string, secretKey: Bytes, salt: Bytes, kdf: Kdf) {
-  if (!(kdf.m >= KDF_MIN.m && kdf.t >= KDF_MIN.t && kdf.p >= KDF_MIN.p) || kdf.m > 1048576 || kdf.t > 20 || salt.length !== 32) throw new CryptoError("parametri deboli");
+  if (!(kdf.m >= KDF_MIN.m && kdf.t >= KDF_MIN.t && kdf.p >= KDF_MIN.p) || kdf.m > 1048576 || kdf.t > 20 || kdf.p > 4 || salt.length !== 32) throw new CryptoError("parametri deboli");
   if (secretKey.length !== 32) throw new CryptoError("chiave segreta");
   const stretched = await argon(utf8(password.normalize("NFKC")), salt, kdf);
   const root = await hkdf(concat(stretched, secretKey), salt, "safe/v1/root", 64);
@@ -240,7 +240,7 @@ export async function linkKeys(argon: Argon | null, link: Bytes, password: strin
   if (link.length !== 32) throw new CryptoError("chiave del link");
   let ikm = link;
   if (password !== null) {
-    if (!argon || !salt || !kdf || salt.length !== 32 || !(kdf.m >= KDF_MIN.m && kdf.t >= KDF_MIN.t && kdf.p >= KDF_MIN.p) || kdf.m > 1048576 || kdf.t > 20) throw new CryptoError("parametri deboli");
+    if (!argon || !salt || !kdf || salt.length !== 32 || !(kdf.m >= KDF_MIN.m && kdf.t >= KDF_MIN.t && kdf.p >= KDF_MIN.p) || kdf.m > 1048576 || kdf.t > 20 || kdf.p > 4) throw new CryptoError("parametri deboli");
     ikm = concat(link, await argon(utf8(password.normalize("NFKC")), salt, kdf));
   }
   const s = utf8(`safe/v1/link|${password === null ? "aperto" : "password"}`);

@@ -7,6 +7,7 @@ const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const BG = "#0a0b0b";
 // ogni modalita' ha la sua porta: la vista web tiene i dati per indirizzo, e non si mescolano. Per provarla sul Mac accanto
@@ -23,6 +24,8 @@ const ROOT = app.isPackaged ? path.join(process.resourcesPath, "server") : path.
 if (!app.isPackaged && process.env.SAFE_DATI) app.setPath("userData", process.env.SAFE_DATI);
 const HERE = app.isPackaged ? __dirname : path.join(__dirname, "build", "app");
 const SETUP = path.join(HERE, "scelta", "scelta.html");
+/** Solo la prima pagina dell'app: un altro file del PC aperto nella finestra (o trascinato dentro) non comanda niente. */
+const setupPage = (url) => { try { return new URL(url).href.split(/[?#]/)[0] === pathToFileURL(SETUP).href; } catch { return false; } };
 const home = () => app.getPath("userData");
 const logs = () => { const d = path.join(home(), "logs"); fs.mkdirSync(d, { recursive: true }); return d; };
 const dataDir = (m) => { const d = path.join(home(), m); fs.mkdirSync(d, { recursive: true, mode: 0o700 }); return d; };
@@ -80,15 +83,15 @@ function getWindow() {
   });
   win.once("ready-to-show", () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: "deny" }; });
-  win.webContents.on("will-navigate", (e, url) => { if (!ours(url) && !url.startsWith("file:")) { e.preventDefault(); external(url); } });
-  win.webContents.on("render-process-gone", () => { if (win && !win.isDestroyed()) win.reload(); });
+  win.webContents.on("will-navigate", (e, url) => { if (!page(url) && !setupPage(url)) { e.preventDefault(); if (!ours(url)) external(url); } });
+  win.webContents.on("render-process-gone", () => { if (win && !win.isDestroyed()) reload(); });
   // niente zoom con la rotella o la tastiera: la pagina si adatta da sola
   win.webContents.on("zoom-changed", () => win.webContents.setZoomFactor(1));
-  win.webContents.setVisualZoomLevelLimits(1, 1);
+  win.webContents.on("did-finish-load", () => { void win?.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {}); });
   win.webContents.on("before-input-event", (e, i) => {
     const k = i.key.toLowerCase(), mod = i.control || i.meta;
     if (i.type !== "keyDown") return;
-    if ((mod && (k === "r")) || k === "f5") { e.preventDefault(); win.webContents.reload(); }
+    if ((mod && (k === "r")) || k === "f5") { e.preventDefault(); reload(); }
     if (mod && k === "l" && server) { e.preventDefault(); lockNow(); }
     if (mod && ["+", "-", "=", "0"].includes(k)) e.preventDefault();
     if (!app.isPackaged && k === "f12") win.webContents.toggleDevTools();
@@ -96,6 +99,10 @@ function getWindow() {
   win.on("closed", () => { win = null; });
   return win;
 }
+/** Solo se il server di Safe e' vivo (o e' ancora la prima pagina): altrimenti sulla porta potrebbe rispondere un altro programma. */
+const reload = () => { if (!server || server.proc) win.webContents.reload(); };
+/** Le pagine di Safe: /api/ sono dati, e una finestra non ci va mai. */
+const page = (u) => ours(u) && !new URL(u).pathname.startsWith("/api/");
 const ours = (u) => { try { const x = new URL(u); return !!server && x.hostname === "127.0.0.1" && Number(x.port) === server.port && x.protocol === "http:"; } catch { return false; } };
 function external(u) { try { if (["http:", "https:", "mailto:"].includes(new URL(u).protocol)) void shell.openExternal(u); } catch {} }
 
@@ -106,7 +113,7 @@ function showSetup() {
   void w.loadFile(SETUP);
 }
 ipcMain.handle("setup", async (e, op, arg) => {
-  if (!e.senderFrame || !e.senderFrame.url.startsWith("file:")) throw new Error("no");
+  if (!e.senderFrame || e.senderFrame !== e.sender.mainFrame || !setupPage(e.senderFrame.url)) throw new Error("no");
   if (op === "info") return { device: "PC", folder: true };
   if (op === "local") { const s = settings(); s.mode = "locale"; delete s.folder; save(s); void launch("locale"); return true; }
   if (op === "folder") {
@@ -166,6 +173,19 @@ const lockNow = () => { if (win && server) void win.webContents.executeJavaScrip
 
 // ---------- quello che la pagina puo' chiedere (vedi web/src/app.ts native) ----------
 let clip = null, clipTimer = null;
+/** Un segreto negli appunti di Windows, fuori dalla cronologia (Win+V) e dalla sincronizzazione fra PC: servono tre segni accanto al
+ *  testo, che Electron non sa mettere insieme al testo. Li mette PowerShell; il testo passa sullo standard input, mai negli argomenti. */
+const CLIP = `$ErrorActionPreference='Stop';Add-Type -AssemblyName System.Windows.Forms;$i=New-Object IO.StreamReader([Console]::OpenStandardInput(),[Text.Encoding]::UTF8);$d=New-Object Windows.Forms.DataObject;$d.SetText($i.ReadToEnd(),'UnicodeText');foreach($n in 'CanIncludeInClipboardHistory','CanUploadToCloudClipboard','ExcludeClipboardContentFromMonitorProcessing'){$d.SetData($n,$false,(New-Object IO.MemoryStream(,[byte[]](0,0,0,0))))};[Windows.Forms.Clipboard]::SetDataObject($d,$true)`;
+function copySecret(text) {
+  return new Promise((ok) => {
+    // se PowerShell manca, e' vietato o non risponde, si copia nel modo semplice: copiare deve funzionare sempre
+    const plain = () => { clipboard.writeText(text); ok(); };
+    if (process.platform !== "win32") return plain();
+    const p = spawn(path.join(process.env.SYSTEMROOT ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-STA", "-EncodedCommand", Buffer.from(CLIP, "utf16le").toString("base64")], { windowsHide: true, stdio: ["pipe", "ignore", "ignore"], timeout: 4000 });
+    let done = false; const end = (good) => { if (done) return; done = true; if (good && clipboard.readText() === text) ok(); else plain(); };
+    p.on("error", () => end(false)); p.on("exit", (c) => end(c === 0)); p.stdin.on("error", () => {}); p.stdin.end(text, "utf8");
+  });
+}
 function clearClip() { clearTimeout(clipTimer); clipTimer = null; if (clip !== null && clipboard.readText() === clip) clipboard.clear(); clip = null; }
 ipcMain.on("info", (e) => {
   if (!ours(e.senderFrame?.url ?? "")) { e.returnValue = null; return; }
@@ -179,7 +199,7 @@ ipcMain.handle("native", async (e, m) => {
     case "avviso": { if (Notification.isSupported()) new Notification({ title: String(m.title ?? "Safe").slice(0, 120), body: String(m.body ?? "").slice(0, 300) }).show(); return true; }
     case "appunti": {
       // un segreto copiato si toglie dopo il tempo scelto, ma solo se negli appunti c'e' ancora lui
-      const text = String(m.text ?? ""); clipboard.writeText(text); clearTimeout(clipTimer); clip = m.secret ? text : null;
+      const text = String(m.text ?? ""); clearTimeout(clipTimer); if (m.secret && text) await copySecret(text); else clipboard.writeText(text); clip = m.secret ? text : null;
       if (m.secret && m.after > 0) clipTimer = setTimeout(clearClip, m.after * 1000);
       return true;
     }

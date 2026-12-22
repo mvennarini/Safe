@@ -77,7 +77,9 @@ UPDATE users SET notices_seen = (SELECT coalesce(max(id), 0) FROM audit);
 export class Store {
   db: DatabaseSync;
   key: Buffer;
+  dir: string;
   constructor(dir: string) {
+    this.dir = dir;
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     const file = join(dir, "safe.db"), keyFile = join(dir, "server.key");
     if (!existsSync(keyFile)) {

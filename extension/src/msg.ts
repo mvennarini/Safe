@@ -10,4 +10,4 @@ export async function ask<T = unknown>(op: string, data: Record<string, unknown>
 
 export interface Stato { server: string | null; phase: string; email: string | null; name: string | null; online: boolean }
 export interface Riga { id: string; title: string; username: string; site: string; totp: boolean; match: boolean }
-export interface Proposta { kind: "salva" | "aggiorna"; site: string; username: string; title?: string }
+export interface Proposta { /** quale proposta: "salva" vale solo per questa */ n: string; kind: "salva" | "aggiorna"; site: string; username: string; title?: string }

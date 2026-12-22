@@ -35,7 +35,7 @@ export interface Quota { vault: number; user: number; page: number; /** allegati
 /** `app`: dentro l'app per Mac, con una persona sola. Il server ascolta solo sul Mac e risponde solo all'app (vedi http.ts):
  *  niente codice di avvio, niente secondo fattore, niente sessioni. Le chiavi restano dove sono sempre state: password e chiave segreta.
  *  `bus` lo usa la cartella sincronizzata (cartella.ts) per dire ai dispositivi aperti che e' arrivato qualcosa. */
-export interface Options { store: Store; url: URL; setupCode?: string; version: string; quota?: Quota; app?: boolean; bus?: { notify?: () => void; folder?: () => unknown }; /** solo per le prove */ net?: Net; fetch?: typeof fetch }
+export interface Options { store: Store; url: URL; setupCode?: string; version: string; quota?: Quota; app?: boolean; bus?: { notify?: () => void; folder?: () => unknown; again?: () => void }; /** solo per le prove */ net?: Net; fetch?: typeof fetch }
 /** Byte cifrati al massimo: per cassaforte (deve stare in un solo rinnovo di chiave), per proprietario, per pagina di sincronizzazione.
  * Gli allegati stanno a parte: 1 GiB per proprietario, 25 MiB l'uno (piu' il poco che aggiunge la cifratura). */
 const QUOTA = { vault: 16e6, user: 64e6, page: 2e6 }, FILES = 1024 ** 3, FILE = 25 * 1024 ** 2 + 4096;
@@ -130,22 +130,26 @@ export function api(o: Options): Route[] {
   const live = new Map<string, Set<{ res: Req["res"]; session: string }>>();
   /** Chiude le connessioni e le toglie subito dall'elenco: scrivere su una gia' chiusa fermerebbe il server. */
   const hangUp = (userId: string, which: (session: string) => boolean) => { const set = live.get(userId); for (const l of [...(set ?? [])]) if (which(l.session)) { set!.delete(l); l.res.end(); } };
-  const ping = (ids: Iterable<string>) => { for (const u of new Set(ids)) for (const l of live.get(u) ?? []) l.res.write("data: novita\n\n"); };
+  const ping = (ids: Iterable<string>) => { for (const u of new Set(ids)) for (const l of live.get(u) ?? []) tell(l.res, "data: novita\n\n"); };
+  /** Chi non legge piu' non deve far crescere la memoria: si stacca, e quando torna riparte da solo. */
+  const tell = (res: Req["res"], m: string) => { if (res.writableLength > 16384) res.destroy(); else res.write(m); };
   if (o.bus) o.bus.notify = () => ping(s.all("SELECT id FROM users").map((u) => u.id as string));
   const everyone = () => s.all("SELECT id FROM users").map((u) => u.id as string);
 
   // ---------- avvisi alla persona: cosa e' successo al suo account, visto dal server (quindi anche quello che un intruso non puo' nascondere) ----------
   // le sue azioni che contano per la sicurezza, se fatte da un altro dispositivo; e quelle su di lei: tentativi falliti, interventi dell'amministratore
-  const OWN = ["accesso", "kit_usato", "password_cambiata", "2fa_cambiata", "codici_nuovi", "kit_nuovo", "passkey_aggiunta", "passkey_tolta", "dispositivo_revocato"];
+  const OWN = ["accesso", "kit_usato", "password_cambiata", "2fa_cambiata", "codici_nuovi", "kit_nuovo", "chiavi_cambiate", "passkey_aggiunta", "passkey_tolta", "dispositivo_revocato"];
   const ABOUT = ["accesso_fallito", "codice_errato", "password_reimpostata", "sospensione", "riattivazione", "ruolo"];
   const IN = (l: string[]) => `(${l.map(() => "?").join(", ")})`;
-  const notices = (userId: string, session: string) => s.all(
+  // i tentativi falliti li puo' fare chiunque: hanno pochi posti loro, cosi' tanti insieme non nascondono un accesso riuscito
+  const notices = (userId: string, session: string) => [...noticesOf(userId, session, ABOUT.slice(1), 25), ...noticesOf(userId, session, ["accesso_fallito"], 5, [])].sort((a, b) => Number(b.id) - Number(a.id));
+  const noticesOf = (userId: string, session: string, about: string[], max: number, own = OWN) => s.all(
     `SELECT a.id, a.at, a.action kind, a.ip, a.detail, se.device FROM audit a LEFT JOIN sessions se ON se.id = a.session
-     WHERE ((a.actor = ? AND a.action IN ${IN(OWN)}) OR (a.target = ? AND a.action IN ${IN(ABOUT)})) AND coalesce(a.session, '') <> ? ORDER BY a.id DESC LIMIT 30`,
-    userId, ...OWN, userId, ...ABOUT, session);
+     WHERE ((a.actor = ? AND a.action IN ${IN(own)}) OR (a.target = ? AND a.action IN ${IN(about)})) AND coalesce(a.session, '') <> ? ORDER BY a.id DESC LIMIT ${max}`,
+    userId, ...own, userId, ...about, session);
   // chi e' in viaggio con questa cassaforte nascosta non riceve nemmeno l'avviso che e' cambiata
   const membersOf = (v: string) => s.all("SELECT m.user_id FROM members m JOIN users u ON u.id = m.user_id WHERE m.vault_id = ? AND NOT (m.hide AND u.travel)", v).map((m) => m.user_id as string);
-  setInterval(() => { for (const set of live.values()) for (const l of set) l.res.write(": ok\n\n"); }, 25e3).unref();
+  setInterval(() => { for (const set of live.values()) for (const l of set) tell(l.res, ": ok\n\n"); }, 25e3).unref();
 
   // ---------- secondo fattore ----------
   function secondFactor(user: Row, code: unknown): boolean {
@@ -224,7 +228,7 @@ export function api(o: Options): Route[] {
 
   // ---------- registrazione (primo avvio e inviti) ----------
   const registerBegin: Handler = (r) => {
-    const key = `invito|${r.ip}`, w = limits.wait(key);
+    const key = `invito|${r.net}`, w = limits.wait(key);
     if (w) throw new Err(429, "attendi", { secondi: w });
     let invite: Row | null = null;
     if (users() === 0) {
@@ -283,11 +287,11 @@ export function api(o: Options): Route[] {
     return u ? { salt: u.salt, kdf: JSON.parse(u.kdf) } : { salt: Buffer.from(keyed(s.key, "sale", mail), "base64url").subarray(0, 32).toString("base64url"), kdf: { m: 131072, t: 4, p: 1 } };
   };
   function checkAuth(r: Req, mail: string, auth: unknown, field: "auth_hash" | "kit_hash"): Row {
-    const keys = [`login|${mail}|${r.ip}`, `ip|${r.ip}`], w = limits.wait(...keys);
+    const keys = [`login|${mail}|${r.net}`, `ip|${r.net}`], w = limits.wait(...keys);
     if (w) throw new Err(429, "attendi", { secondi: w });
     const u = s.get("SELECT * FROM users WHERE email = ?", mail);
     const ok = same(hashAuth(u?.id ?? "nessuno", blob(auth, "auth", 43, 43)), u?.[field] ?? keyed(s.key, "finto", mail));
-    if (!u || !ok) { limits.fail(keys[0]); limits.fail(keys[1], 20); if (u) { audit(r, "accesso_fallito", null, u.id); ping([u.id]); } throw new Err(403, "credenziali"); }
+    if (!u || !ok) { limits.fail(keys[0]); limits.fail(keys[1], 20); if (u && few(`falliti|${u.id}`, 10, 3600e3)) { audit(r, "accesso_fallito", null, u.id); ping([u.id]); } throw new Err(403, "credenziali"); }
     if (u.status !== "active") throw new Err(403, "sospeso");
     limits.clear(...keys);
     return u;
@@ -310,14 +314,14 @@ export function api(o: Options): Route[] {
   }
   async function passkeyCheck(r: Req, kind: string): Promise<{ u: Row; k: Row }> {
     const p = redeem(r.body.token, kind), res = r.body.response;
-    const w = limits.wait(`ip|${r.ip}`); if (w) throw new Err(429, "attendi", { secondi: w });
+    const w = limits.wait(`ip|${r.net}`); if (w) throw new Err(429, "attendi", { secondi: w });
     const k = typeof res?.id === "string" ? s.get("SELECT * FROM passkeys WHERE id = ?", res.id) : undefined;
     const u = k && (!p.userId || p.userId === k.user_id) ? s.get("SELECT * FROM users WHERE id = ? AND status = 'active'", k.user_id) : undefined;
     const v = k && u ? await verifyAuthenticationResponse({
       response: res, expectedChallenge: p.challenge, expectedOrigin: rp.origin, expectedRPID: rp.id, requireUserVerification: true,
       credential: { id: k.id, publicKey: new Uint8Array(k.public_key), counter: Number(k.counter), transports: JSON.parse(k.transports) },
     }).catch(() => null) : null;
-    if (!v?.verified) { limits.fail(`ip|${r.ip}`, 20); throw new Err(403, "passkey"); }
+    if (!v?.verified) { limits.fail(`ip|${r.net}`, 20); throw new Err(403, "passkey"); }
     if (spent.has(String(r.body.token).split(".")[0])) throw new Err(410, "scaduto"); // due richieste insieme con lo stesso gettone
     p.spend();
     s.run("UPDATE passkeys SET counter = ?, used_at = ? WHERE id = ?", v.authenticationInfo.newCounter, Date.now(), k!.id);
@@ -361,6 +365,8 @@ export function api(o: Options): Route[] {
   const cursor = (v: string | null): [number, string] => { const m = /^(\d{1,15})\.([A-Za-z0-9_-]{16,64})$/.exec(v ?? ""); return v === null ? [-1, ""] : m ? [Number(m[1]), m[2]] : bad("dopo"); };
   const sync: Handler = (r) => {
     const { user, session } = me(r), after = r.query.get("dopo"), [cr, ci] = cursor(after), was = Number(r.query.get("since") ?? 0) || 0, known = reached(r.query.get("epoca"), was), since = known ? was : 0, rev = s.rev();
+    // rileggere tutto da capo costa: 32 pagine bastano al caveau piu' grande, 300 al minuto lasciano spazio a ogni dispositivo
+    if (!since || after !== null) rate(`tutto|${user.id}`, 300, MIN);
     heavy(r, user.id);
     const out = page(s.each(`SELECT i.* FROM items i WHERE i.vault_id IN (SELECT vault_id FROM members WHERE user_id = ? AND accepted = 1 AND NOT (hide AND ?)) AND i.rev > ? AND (i.rev, i.id) > (?, ?) ORDER BY i.rev, i.id`, user.id, user.travel, since, cr, ci));
     if (after !== null) return out;
@@ -469,8 +475,12 @@ export function api(o: Options): Route[] {
   };
   /** Chiave nuova per tutta la cassaforte: si accetta solo se copre esattamente le persone e le voci di adesso. */
   const rotate: Handler = (r, [v]) => {
-    const { user } = me(r), b = r.body, ms = list(b.members, "members", 200), its = list(b.items, "items", 20000);
-    s.tx(() => {
+    const { user } = me(r);
+    s.tx(() => rotateIn(user, v, r.body));
+    audit(r, "chiave_rinnovata", user.id); ping(membersOf(v)); return {};
+  };
+  function rotateIn(user: Row, v: string, b: any) {
+    const ms = list(b.members, "members", 200), its = list(b.items, "items", 20000);
       needRole(user.id, v, "owner");
       const vault = s.get("SELECT * FROM vaults WHERE id = ?", v)!;
       if (vault.key_version !== int(b.keyVersion, "keyVersion")) throw new Err(409, "chiave");
@@ -488,9 +498,7 @@ export function api(o: Options): Route[] {
       if (bytesIn(v) > quota.vault) throw new Err(413, "spazio");
       for (const own of s.all("SELECT user_id FROM members WHERE vault_id = ? AND role = 'owner' AND accepted = 1", v))
         if (Number(s.get("SELECT coalesce(sum(i.size), 0) n FROM items i JOIN members m ON m.vault_id = i.vault_id WHERE m.user_id = ? AND m.role = 'owner' AND m.accepted = 1", own.user_id)!.n) > quota.user) throw new Err(413, "spazio");
-    });
-    audit(r, "chiave_rinnovata", user.id); ping(membersOf(v)); return {};
-  };
+  }
 
   // ---------- il proprio account ----------
   /** Dopo un reset o il kit: le passkey e i codici di riserva di prima non devono piu' aprire l'account (chi li aveva rubati resta fuori). */
@@ -505,6 +513,39 @@ export function api(o: Options): Route[] {
     s.tx(() => { setCredentials(user.id, r.body); endSessions(user.id, "password", session.id); });
     audit(r, "password_cambiata", user.id); ping([user.id]);
     return {};
+  };
+  /** Chiavi nuove per tutto l'account, quando le vecchie possono essere state rubate da un dispositivo sbloccato: password, chiave
+   *  segreta, chiave dell'account, identita', kit, codici, e la chiave di ogni cassaforte di cui e' proprietario. Tutto o niente.
+   *  Le pagine del registro le firma ancora l'identita' vecchia, che nella pagina prima e' proprietaria: per questo le casseforti
+   *  si rinnovano prima di cambiare `public_id`. Dove non e' proprietario non puo' firmare: esce, e un proprietario rinnova la
+   *  chiave (che chi ha rubato l'identita' conosce) e lo invita di nuovo. */
+  const changeKeys: Handler = (r) => {
+    const { user, session } = fresh(r), b = r.body, given = list(b.vaults, "vaults", 200), pub = publicId(b.publicId);
+    // nella cartella persona e casseforti viaggiano in file separati: un dispositivo rimasto indietro rimetterebbe le chiavi vecchie
+    if (o.bus?.folder?.()) throw new Err(409, "cartella");
+    if (user.travel) throw new Err(409, "viaggio");
+    if (JSON.stringify(JSON.parse(pub)) === JSON.stringify(JSON.parse(user.public_id))) bad("publicId");
+    const touched = new Set(everyone());
+    const codes = s.tx(() => {
+      if (user.profile_rev !== int(b.profileRev, "profileRev")) throw new Err(409, "conflitto");
+      const all = s.all("SELECT vault_id v, role = 'owner' AND accepted = 1 AS owns FROM members WHERE user_id = ?", user.id), mine = new Set(all.filter((m) => m.owns).map((m) => m.v));
+      if (given.length !== mine.size || new Set(given.map((x) => x?.id)).size !== mine.size || given.some((x) => !mine.has(x?.id))) throw new Err(409, "conflitto");
+      for (const x of given) rotateIn(user, x.id, x);
+      for (const m of all) if (!m.owns) dropMember(m.v, user.id);
+      setCredentials(user.id, b);
+      // la chiave di recupero si cambia solo se non serve a nessun altro: le scatole degli altri sono chiuse con quella di adesso
+      if (b.recovery) { if (users() !== 1) throw new Err(409, "conflitto"); s.run("UPDATE recovery SET public_id = ?", publicId(b.recovery)); }
+      if (s.get("SELECT 1 FROM recovery_shares WHERE user_id = ?", user.id)) s.run("UPDATE recovery_shares SET box = ? WHERE user_id = ?", blob(b.share, "share"), user.id);
+      s.run("UPDATE users SET public_id = ?, private_box = ?, recovery_box = ?, profile_box = ?, profile_rev = profile_rev + 1, kit_hash = ?, kit_box = ? WHERE id = ?",
+        pub, blob(b.privateBox, "privateBox"), blob(b.recoveryBox, "recoveryBox"), blob(b.profileBox, "profileBox", 380_000), b.kit ? hashAuth(user.id, blob(b.kit.auth, "auth", 43, 43)) : null, b.kit ? blob(b.kit.box, "box") : null, user.id);
+      for (const l of list(b.links ?? [], "links", 200)) s.run("UPDATE sends SET label = ? WHERE id = ? AND user_id = ?", blob(l.label, "label", 4096), id(l.id), user.id);
+      // gli inviti in giro portano l'impronta dell'identita' vecchia
+      s.run("DELETE FROM invites WHERE created_by = ?", user.id);
+      dropFactors(user.id); endSessions(user.id, "revocato", session.id); s.nextRev();
+      return o.app ? null : newCodes(user.id);
+    });
+    audit(r, "chiavi_cambiate", user.id); ping(touched);
+    return { me: bundle(target(user.id)), codes };
   };
   const recoveryData = (u: Row) => ({ userId: u.id, email: u.email, name: u.name, publicId: JSON.parse(u.public_id), privateBox: u.private_box });
 
@@ -592,12 +633,14 @@ export function api(o: Options): Route[] {
   };
 
   // ---------- limiti di frequenza in memoria: per le cose che costano (file, rete esterna), non per le password ----------
-  const windows = new Map<string, { n: number; until: number }>();
+  const windows = new Map<string, { n: number; until: number }>(); let tidy = 0;
   const rate = (key: string, n: number, ms: number) => {
     const now = Date.now(); let w = windows.get(key);
-    if (!w || w.until < now) { if (windows.size > 20000) for (const [k, x] of windows) if (x.until < now) windows.delete(k); w = { n: 0, until: now + ms }; windows.set(key, w); }
+    if (!w || w.until < now) { if (now > tidy) { tidy = now + MIN; for (const [k, x] of windows) if (x.until < now) windows.delete(k); } w = { n: 0, until: now + ms }; windows.set(key, w); }
     if (++w.n > n) throw new Err(429, "attendi", { secondi: Math.ceil((w.until - now) / 1000) });
   };
+  /** Come `rate`, ma risponde soltanto: per scrivere nel registro i primi e non riempirlo con gli altri. */
+  const few = (key: string, n: number, ms: number) => { try { rate(key, n, ms); return true; } catch { return false; } };
   /** Pochi lavori pesanti insieme: per tutti e per persona. */
   const busy = new Map<string, number>();
   const slot = (key: string, max: number) => { const n = busy.get(key) ?? 0; if (n >= max) throw new Err(503, "occupato"); busy.set(key, n + 1); return () => { const k = (busy.get(key) ?? 1) - 1; if (k) busy.set(key, k); else busy.delete(key); }; };
@@ -676,7 +719,7 @@ export function api(o: Options): Route[] {
   };
   /** Pubblico: dice solo se serve la password (e con quale sale). Non consuma aperture. */
   const sendInfo: Handler = (r, [sid]) => {
-    rate(`link-ip|${r.ip}`, 60, MIN);
+    rate(`link-ip|${r.net}`, 60, MIN);
     const x = s.get("SELECT * FROM sends WHERE id = ?", sid);
     if (!x) throw new Err(404, "link_assente");
     if (!x.blob || x.expires_at <= Date.now()) throw gone(x);
@@ -684,9 +727,9 @@ export function api(o: Options): Route[] {
   };
   /** Pubblico: con la prova giusta consegna il contenuto e conta un'apertura; all'ultima il contenuto si cancella. */
   const sendOpen: Handler = (r, [sid]) => {
-    const keys = [`link|${sid}`, `link-ip|${r.ip}`], w = limits.wait(...keys);
+    const keys = [`link|${sid}`, `link-ip|${r.net}`], w = limits.wait(...keys);
     if (w) throw new Err(429, "attendi", { secondi: w });
-    rate(`link-apri|${r.ip}`, 30, MIN);
+    rate(`link-apri|${r.net}`, 30, MIN);
     const gate = blob(r.body.gate, "gate", 43, 43), x = s.get("SELECT * FROM sends WHERE id = ?", sid), now = Date.now();
     if (!x) { limits.fail(keys[1], 20); throw new Err(404, "link_assente"); }
     if (!x.blob || x.expires_at <= now) throw gone(x);
@@ -749,7 +792,7 @@ export function api(o: Options): Route[] {
   return [
     ["GET", "/stato", () => ({ setup: users() === 0, version: o.version, app: !!o.app })],
     // solo nell'app: chi entra da un Mac nuovo della cartella sincronizzata riceve le sue scatole e le apre con password e chiave segreta
-    ...(o.app ? [["GET", "/io", (r: Req) => ({ me: bundle(me(r).user) })] as Route, ["GET", "/cartella", () => ({ folder: o.bus?.folder?.() ?? null })] as Route, ["DELETE", "/persi/:id", (r: Req, [x]: string[]) => { me(r); s.run("DELETE FROM lost WHERE id = ?", x); return {}; }] as Route] : []),
+    ...(o.app ? [["GET", "/io", (r: Req) => ({ me: bundle(me(r).user) })] as Route, ["GET", "/cartella", () => ({ folder: o.bus?.folder?.() ?? null })] as Route, ["POST", "/cartella/riparti", (r: Req) => { me(r); o.bus?.again?.(); return { folder: o.bus?.folder?.() ?? null }; }] as Route, ["DELETE", "/persi/:id", (r: Req, [x]: string[]) => { me(r); s.run("DELETE FROM lost WHERE id = ?", x); return {}; }] as Route] : []),
     ["GET", "/salute", () => { s.get("SELECT 1"); return { ok: true }; }],
     ["POST", "/registrazione", registerBegin], ["POST", "/registrazione/fine", registerFinish, { max: 256 * 1024 }],
     ["POST", "/accesso/inizio", loginBegin], ["POST", "/accesso", login], ["POST", "/accesso/codice", loginCode],
@@ -794,7 +837,7 @@ export function api(o: Options): Route[] {
       ping([user.id]); return { rev: r.body.rev + 1 };
     }, itemBody],
     ["PUT", "/nome", (r) => { const { user } = me(r); s.run("UPDATE users SET name = ? WHERE id = ?", str(r.body.name, "name", 80), user.id); ping(everyone()); return {}; }],
-    ["POST", "/password", changePassword],
+    ["POST", "/password", changePassword], ["POST", "/chiavi", changeKeys, bigBody],
     ["POST", "/kit/nuovo", (r) => { const { user } = fresh(r); s.run("UPDATE users SET kit_hash = ?, kit_box = ? WHERE id = ?", hashAuth(user.id, blob(r.body.auth, "auth", 43, 43)), blob(r.body.box, "box"), user.id); audit(r, "kit_nuovo", user.id); ping([user.id]); return {}; }],
     ["POST", "/codici", (r) => { const { user } = fresh(r); const codes = s.tx(() => newCodes(user.id)); audit(r, "codici_nuovi", user.id); ping([user.id]); return { codes }; }],
     ["POST", "/2fa", (r) => {

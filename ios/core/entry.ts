@@ -17,9 +17,9 @@ g.safeStart = (json: string) => {
   const c = JSON.parse(json), url = new URL(c.url), app = { token: c.token };
   if (c.remote) { server = serve({ url, trustProxy: false, dist: c.dist, app }, []); return "ok"; }
   store = new Store(c.data);
-  const bus: { notify?: () => void; folder?: () => unknown } = {};
+  const bus: { notify?: () => void; folder?: () => unknown; again?: () => void } = {};
   server = serve({ url, trustProxy: false, dist: c.dist, app }, api({ store, url, version: c.version, app: true, bus }));
-  if (c.folder) { folder = replicate(store, c.folder, () => bus.notify?.()); bus.folder = folder.state; }
+  if (c.folder) { folder = replicate(store, c.folder, () => bus.notify?.()); bus.folder = folder.state; bus.again = folder.again; }
   server.on("request", (req: any, res: any) => { if (folder && req.method !== "GET") res.once("finish", () => folder!.soon()); });
   return "ok";
 };

@@ -40,7 +40,7 @@ function fill(username: string, password: string, near?: HTMLInputElement) {
 // ---------- il pulsante nel campo e il menu ----------
 const box = document.createElement("safe-ext"), root = box.attachShadow({ mode: "closed" });
 const style = document.createElement("style"); root.append(style); style.textContent = `
-  :host { all: initial; } * { box-sizing: border-box; font: 500 13px/1.35 "Red Hat Text", system-ui, sans-serif; }
+  :host { all: initial !important; } * { box-sizing: border-box; font: 500 13px/1.35 "Red Hat Text", system-ui, sans-serif; }
   .chip { position: fixed; z-index: 2147483646; width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid #33383a; border-radius: 7px; background: #141616; color: #c9cdd1; cursor: pointer; padding: 0; transition: transform .2s cubic-bezier(.34,1.36,.64,1), background-color .2s; }
   .chip:hover { background: #242828; transform: scale(1.08); } .chip:active { transform: scale(.94); }
   .menu, .ask { position: fixed; z-index: 2147483647; min-width: 240px; max-width: 340px; border: 1px solid #33383a; border-radius: 12px; background: #141616; color: #eceeed; box-shadow: 0 18px 50px rgba(0,0,0,.45); padding: 6px; animation: in .28s cubic-bezier(.16,1,.3,1) both; }
@@ -55,6 +55,27 @@ const style = document.createElement("style"); root.append(style); style.textCon
 let chip: HTMLButtonElement | null = null, menu: HTMLDivElement | null = null, target: HTMLInputElement | null = null;
 const mount = () => { if (!box.isConnected) document.documentElement.append(box); };
 const closeMenu = () => { menu?.remove(); menu = null; };
+
+// ---------- clic veri, su qualcosa che si vede ----------
+// La pagina non puo' leggere lo shadow DOM chiuso, ma potrebbe rendere trasparente o coprire questo elemento e far cliccare
+// alla cieca ("clickjacking"). Un clic vale solo se lo fa la persona e se quello che ha cliccato si vedeva da un po'.
+// Chrome lo sa dire con certezza (IntersectionObserver con trackVisibility: niente trasparenze, filtri o cose sopra).
+const V2 = typeof IntersectionObserverEntry !== "undefined" && "isVisible" in IntersectionObserverEntry.prototype, STILL = 400;
+const since = new WeakMap<Element, number>();
+const eye = new IntersectionObserver((list) => { for (const x of list) { const ok = x.isIntersecting && (!V2 || (x as any).isVisible === true); if (!ok) since.delete(x.target); else if (!since.has(x.target)) since.set(x.target, performance.now()); } }, { threshold: [0.95], ...(V2 ? { trackVisibility: true, delay: 100 } : {}) } as IntersectionObserverInit);
+const watch = <T extends Element>(e: T) => { eye.observe(e); return e; };
+/** Dove il browser non sa dirlo (Firefox, Safari): si guardano gli stili di tutto cio' che contiene l'elemento e cosa c'e' in cima. */
+function plain(e: MouseEvent) {
+  for (let n: Element | null = box; n; n = n.parentElement) { const s = getComputedStyle(n); if (Number(s.opacity) < 0.99 || s.visibility !== "visible" || s.filter !== "none" || s.transform !== "none" || s.clipPath !== "none" || (s.mixBlendMode && s.mixBlendMode !== "normal")) return false; }
+  return !e.detail || document.elementFromPoint(e.clientX, e.clientY) === box;
+}
+/** Se non si puo' essere certi si chiede con la finestra del browser, che la pagina non puo' nascondere ne' cliccare. */
+function sure(e: MouseEvent, what: string) {
+  if (!e.isTrusted) return false;
+  const at = since.get(e.currentTarget as Element);
+  if (at !== undefined && performance.now() - at >= STILL && (V2 || plain(e))) return true;
+  return window.confirm(`Safe\n\n${what}`);
+}
 function place(el: HTMLElement, input: HTMLInputElement, below = false) {
   const r = input.getBoundingClientRect();
   if (below) { el.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 348))}px`; el.style.top = `${r.bottom + 6}px`; }
@@ -79,8 +100,8 @@ async function openMenu() {
     const b = document.createElement("button"); b.className = "row"; b.setAttribute("role", "menuitem");
     const n = document.createElement("span"), s = document.createElement("small"); n.textContent = x.title; s.textContent = x.username || x.site; b.append(n, s);
     b.addEventListener("mousedown", (e) => e.preventDefault());
-    b.addEventListener("click", () => void ask<{ username: string; password: string }>("riempi", { id: x.id }).then((c) => { fill(c.username, c.password, input); closeMenu(); }).catch(() => closeMenu()));
-    menu.append(b);
+    b.addEventListener("click", (e) => { if (!sure(e, t(`Riempire "${x.title}" su ${location.host}?`, `Fill "${x.title}" on ${location.host}?`))) return closeMenu(); void ask<{ username: string; password: string }>("riempi", { id: x.id }).then((c) => { fill(c.username, c.password, input); closeMenu(); }).catch(() => closeMenu()); });
+    menu.append(watch(b));
   }
 }
 document.addEventListener("focusin", (e) => {
@@ -96,10 +117,16 @@ addEventListener("resize", () => { if (chip && target) place(chip, target); });
 document.addEventListener("focusout", () => setTimeout(() => { if (!menu && !(document.activeElement instanceof HTMLInputElement)) hideChip(); }, 150), true);
 
 // ---------- dal popup: "riempi questa pagina" ----------
+// Il popup manda solo quale voce, mai la password: ogni riquadro della pagina che ha un modulo la chiede al motore, che la da'
+// solo se la voce e' del sito di QUEL riquadro. Con `origin` la persona ha gia' detto di si' a un sito diverso: allora i dati
+// arrivano gia' nel messaggio, solo alla pagina principale, e valgono solo se e' ancora quella.
 api.runtime.onMessage.addListener((m: any, _s: any, reply: (r: unknown) => void) => {
   if (m?.to !== "page" || m.op !== "riempi") return;
-  const done = passwords().length || loginFields().users.length ? fill(String(m.username ?? ""), String(m.password ?? ""), document.activeElement instanceof HTMLInputElement ? document.activeElement : undefined) : false;
-  reply(done); return false;
+  const f = loginFields(), near = document.activeElement instanceof HTMLInputElement ? document.activeElement : undefined;
+  if (m.origin !== undefined) { reply(window === window.top && m.origin === location.origin && fill(String(m.username ?? ""), String(m.password ?? ""), near)); return false; }
+  if (!f.pws.length && !f.users.length) return; // risponde solo chi riempie
+  void ask<{ username: string; password: string }>("riempi", { id: String(m.id) }).then((c) => { if (fill(c.username, c.password, near)) reply(true); }).catch(() => { /* riquadro di un altro sito: niente */ });
+  return true;
 });
 
 // ---------- dopo un accesso: salvare o aggiornare ----------
@@ -112,9 +139,9 @@ function capture() {
   // le pagine che non cambiano indirizzo (app a pagina singola): si chiede dopo un attimo
   setTimeout(() => void offer(), 2500);
 }
-document.addEventListener("submit", capture, true);
-document.addEventListener("click", (e) => { const b = (e.target as Element | null)?.closest?.('button, input[type="submit"], [role="button"]'); if (b && passwords().some((p) => p.value)) capture(); }, true);
-document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target instanceof HTMLInputElement && (e.target.type === "password" || isUser(e.target))) capture(); }, true);
+document.addEventListener("submit", (e) => { if (e.isTrusted) capture(); }, true);
+document.addEventListener("click", (e) => { if (!e.isTrusted) return; const b = (e.target as Element | null)?.closest?.('button, input[type="submit"], [role="button"]'); if (b && passwords().some((p) => p.value)) capture(); }, true);
+document.addEventListener("keydown", (e) => { if (e.isTrusted && e.key === "Enter" && e.target instanceof HTMLInputElement && (e.target.type === "password" || isUser(e.target))) capture(); }, true);
 
 let asking = false;
 async function offer() {
@@ -130,9 +157,9 @@ async function offer() {
   const no = document.createElement("button"), yes = document.createElement("button");
   no.className = "btn"; no.textContent = t("Non ora", "Not now"); yes.className = "btn btn--p"; yes.textContent = p.kind === "aggiorna" ? t("Aggiorna", "Update") : t("Salva", "Save");
   const close = () => { el.remove(); asking = false; };
-  no.addEventListener("click", () => { void ask("salva", { choice: "no" }).catch(() => {}); close(); });
-  yes.addEventListener("click", () => { yes.disabled = true; void ask<string>("salva", { choice: "si" }).then(() => { b.textContent = p.kind === "aggiorna" ? t("Password aggiornata.", "Password updated.") : t("Salvata in Safe.", "Saved in Safe."); d.textContent = ""; acts.remove(); setTimeout(close, 1800); }).catch((e) => { d.textContent = String(e.message ?? e); yes.disabled = false; }); });
-  acts.append(no, yes); el.append(b, d, acts); root.append(el);
+  no.addEventListener("click", () => { void ask("salva", { choice: "no", n: p.n }).catch(() => {}); close(); });
+  yes.addEventListener("click", (e) => { if (!sure(e, `${b.textContent}\n${d.textContent}`)) return; yes.disabled = true; void ask<string>("salva", { choice: "si", n: p.n }).then(() => { b.textContent = p.kind === "aggiorna" ? t("Password aggiornata.", "Password updated.") : t("Salvata in Safe.", "Saved in Safe."); d.textContent = ""; acts.remove(); setTimeout(close, 1800); }).catch((e) => { d.textContent = String(e.message ?? e); yes.disabled = false; }); });
+  acts.append(no, watch(yes)); el.append(b, d, acts); root.append(el);
   setTimeout(() => { if (el.isConnected && !yes.disabled) close(); }, 60000);
 }
 if (window === window.top) setTimeout(() => void offer(), 600);

@@ -40,4 +40,8 @@
   <string name="af_missing">Apri Safe e sbloccala una volta: poi il riempimento è pronto.</string>
   <string name="af_changed">Le impronte sono cambiate. Apri Safe e sbloccala per riattivare il riempimento.</string>
   <string name="af_no_bio">Per il riempimento con Safe serve un\'impronta registrata sul telefono.</string>
+  <string name="af_no_site">nessun sito</string>
+  <string name="af_other_title">Questa voce non è di questo sito o di questa app</string>
+  <string name="af_other_text">\"%1$s\" è per %2$s, ma la password andrebbe a %3$s. Se non sei sicuro, potrebbe essere una truffa.</string>
+  <string name="af_other_fill">Riempi lo stesso</string>
 </resources>

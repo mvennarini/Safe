@@ -40,4 +40,8 @@
   <string name="af_missing">Open Safe and unlock it once: then AutoFill is ready.</string>
   <string name="af_changed">Your fingerprints have changed. Open Safe and unlock it to turn AutoFill back on.</string>
   <string name="af_no_bio">AutoFill with Safe needs a fingerprint enrolled on this phone.</string>
+  <string name="af_no_site">no site</string>
+  <string name="af_other_title">This item is not for this site or app</string>
+  <string name="af_other_text">\"%1$s\" is for %2$s, but the password would go to %3$s. If you are not sure, it could be a scam.</string>
+  <string name="af_other_fill">Fill anyway</string>
 </resources>

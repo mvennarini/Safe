@@ -109,3 +109,13 @@ test("link: cancello e contenuto separati, password che cambia tutto, parametri 
   await assert.rejects(c.linkKeys(argon, k, "x", salt, { m: 1024, t: 1, p: 1 }), c.CryptoError);
   await assert.rejects(c.linkKeys(null, c.random(16), null), c.CryptoError);
 });
+test("registro: chi e' proprietario puo' passare a un'identita' nuova, firmando con la vecchia e cambiando chiave", async () => {
+  const old = await c.newIdentity(), neu = await c.newIdentity(), luca = await c.newIdentity(), H = async (i: c.Identity) => c.idHash(i.pub), k1 = c.random(32), k2 = c.random(32), k3 = c.random(32);
+  const L = { id: "luca", hash: await H(luca), role: "editor" as const }, A = async (i: c.Identity) => ({ id: "anna", hash: await H(i), role: "owner" as const });
+  const page = async (by: c.Identity, prev: string | null, version: number, key: Uint8Array<ArrayBuffer>, members: any[]) => ({ ...(await writeRoster(by, "anna", prev, { vault: "v", version, key: await c.keyTag("v", key), members })), pub: by.pub });
+  const one = await page(old, null, 1, k1, [await A(old), L]), two = await page(old, one.body, 2, k2, [await A(neu), L]), three = await page(neu, two.body, 3, k3, [await A(neu)]);
+  assert.equal(await follow("v", null, [one, two, three]), three.body); assert.equal(await follow("v", one.body, [two, three]), three.body, "chi si fidava della vecchia segue il passaggio");
+  await assert.rejects(follow("v", one.body, [await page(neu, one.body, 2, k2, [await A(neu), L])]), /proprietario/, "la nuova non si nomina da sola");
+  await assert.rejects(follow("v", one.body, [await page(old, one.body, 1, k1, [await A(neu), L])]), /chiave nuova/, "non basta cambiare identita': serve la chiave nuova");
+  await assert.rejects(follow("v", two.body, [await page(old, two.body, 3, k3, [await A(old)])]), /proprietario/, "dopo il passaggio la vecchia non firma piu'");
+});

@@ -78,6 +78,7 @@ Cosa può comunque fare: non rispondere, nascondere aggiornamenti, far sparire v
 - **Un amministratore disonesto.** Il reset assistito esiste perché gli amministratori custodiscono una chiave di recupero. Il codice 2FA della persona è richiesto dal server, non dalla matematica: un amministratore che controlla anche il server, con la propria password, può aggirarlo. Dai quel ruolo solo a chi ti fidi davvero.
 - **Un ex amministratore.** Togliere il ruolo non cambia la chiave di recupero. Chi se l'è tenuta e ottiene anche una copia del database può aprire gli account.
 - **Chi ha già visto una password condivisa.** Togliere una persona cambia la chiave, ma ciò che ha letto resta letto: cambia la password sul sito. Gli allegati non vengono ricifrati.
+- **Quello che un dispositivo compromesso ha già letto.** Se pensi che qualcuno abbia usato un tuo dispositivo con Safe aperta, cambiare la password non basta: usa **Impostazioni > Chiavi dell'account > Cambia tutte** ([come funziona](#cambiare-tutte-le-chiavi)). Le password già viste restano viste: cambiale sui siti, a partire dalle più importanti.
 - **Un dispositivo scollegato che resta offline.** Non riceve l'ordine di cancellarsi. Resta protetto dalla password principale.
 - **Il primo incontro.** La chiave di una persona si ricorda la prima volta che la si vede. Fra chi invita e chi è invitato la protegge il link d'invito; fra due invitati, un server malevolo potrebbe scambiarla proprio quella prima volta. Confrontate il numero di sicurezza in Condivisi.
 - **Un dispositivo nuovo e un server che mente.** I dispositivi già in uso rifiutano dati più vecchi di quelli visti. Uno appena collegato non ha memoria: un server malevolo potrebbe mostrargli una situazione passata.
@@ -86,6 +87,24 @@ Cosa può comunque fare: non rispondere, nascondere aggiornamenti, far sparire v
 - **Le copie di sicurezza.** Un allegato, un link o una voce eliminati restano nelle copie giornaliere fino a 7 giorni. Sono cifrati come tutto il resto, ma ci sono.
 - **Il browser chiuso di colpo con Safe aperta.** La chiave per la ripresa dopo un ricaricamento sta nel `sessionStorage` della scheda, cifrata con una chiave del browser tenuta in IndexedDB. Alcuni browser salvano su disco anche il `sessionStorage` per ripristinare le schede: se il browser si chiude senza che Safe sia stata bloccata, quei dati possono restare nei file del browser finché non riapri Safe, che li cancella. Chi ha accesso ai file del tuo profilo del browser ha già molto potere; bloccare prima di chiudere toglie anche questo.
 - **Le informazioni che il server vede**, elencate sopra.
+
+## Cambiare tutte le chiavi
+
+**Impostazioni > Chiavi dell'account > Cambia tutte** serve quando qualcuno può aver preso le chiavi da un dispositivo sbloccato. In un colpo solo cambiano la password principale, la chiave segreta, la chiave dell'account, l'identità (cifratura e firma), il kit, i codici di riserva e la chiave di ogni cassaforte di cui sei proprietario, con le voci cifrate di nuovo.
+
+- **Il foglio viene prima.** Safe mostra la chiave segreta e il kit nuovi e cambia le chiavi solo dopo che li hai salvati. Il server applica tutto o niente.
+- **Il passaggio è firmato.** L'identità vecchia firma l'ultima pagina del registro di ogni cassaforte, che la sostituisce con la nuova. Da lì in poi la vecchia non può più firmare niente.
+- **Gli altri dispositivi si svuotano** e le passkey si tolgono. Le modifiche fatte offline e mai sincronizzate su quei dispositivi si perdono.
+- **Dalle casseforti di altri si esce**, perché solo un proprietario può firmare la tua chiave nuova. La loro chiave si rinnova da sola, perché chi ha rubato la tua la conosceva; poi un proprietario ti invita di nuovo.
+- **Le altre persone vedono un avviso** e confrontano con te il numero di sicurezza prima di condividere ancora.
+
+Cosa resta fuori:
+
+- le copie del server fatte prima, che le chiavi vecchie aprono ancora (quelle giornaliere durano 7 giorni);
+- gli allegati, che non si cifrano di nuovo: la loro chiave è dentro la voce, e chi l'aveva può usarla solo se ottiene anche il file dal server;
+- la chiave di recupero degli amministratori, se sul server ci sono altre persone. Se sei solo, cambia anche quella. Altrimenti chi ha rubato le chiavi di un amministratore e ottiene anche il database può aprire gli account: in quel caso conviene un server nuovo.
+
+Con una cartella sincronizzata il cambio non parte, perché un dispositivo rimasto indietro rimetterebbe le chiavi vecchie: smetti di usare la cartella su tutti, cambia le chiavi, poi scegli una cartella nuova.
 
 ## Dati sul dispositivo
 
@@ -154,7 +173,9 @@ Gli errori si contano nel database, quindi valgono anche dopo un riavvio. Dopo g
 | Prova di un link | Link | 5 |
 | Prova di un link | Indirizzo IP | 20 |
 
-Altri limiti, tenuti in memoria: 20 errori su uno stesso link cancellano il contenuto; 30 aperture di link e 60 richieste di informazioni su un link al minuto per indirizzo IP; 60 link nuovi all'ora, 200 allegati caricati e 600 scaricati all'ora per persona; 120 icone e 3000 controlli di password violate all'ora per persona.
+Altri limiti, tenuti in memoria: 20 errori su uno stesso link cancellano il contenuto; 30 aperture di link e 60 richieste di informazioni su un link al minuto per indirizzo IP; 60 link nuovi all'ora, 200 allegati caricati e 600 scaricati all'ora per persona; 120 icone e 3000 controlli di password violate all'ora per persona; 300 pagine di riletture complete del caveau al minuto per persona.
+
+Con IPv6 si conta la rete `/64`, non il singolo indirizzo: una casa ne ha miliardi. I tentativi falliti in massa su un account si scrivono nel registro al massimo 10 volte l'ora, e negli avvisi hanno pochi posti riservati: non possono riempire il registro né nascondere un accesso riuscito. `test/resistenza.mjs` misura quanto regge il server sotto carico.
 
 Perché i limiti per indirizzo funzionino dietro un proxy, `TRUST_PROXY` deve essere impostato bene: vedi [Installazione](installazione.md).
 
@@ -228,7 +249,7 @@ Le primitive sono quelle di WebCrypto, `hash-wasm` (Argon2id) e `@noble/post-qua
 
 Safe non è certificato da alcun ente. Gli algoritmi sono quelli della serie CNSA 2.0 (con in più l'accoppiamento classico e Argon2id), ma algoritmi giusti e prodotto certificato sono due cose diverse.
 
-**Stato delle revisioni:** nessuna revisione di sicurezza professionale esterna, ad oggi. Il repository ha test automatici della crittografia e dell'API (`npm test`) e una prova completa in un browser vero, anche contro un server che mente (`test/e2e.mjs`); vedi [Architettura](architettura.md).
+**Stato delle revisioni:** nessuna revisione di sicurezza professionale esterna, ad oggi. La versione 0.1.3 viene da una revisione interna, fatta con strumenti di IA, di server, app, estensione, resistenza al carico e crittografia. Il repository ha test automatici della crittografia e dell'API (`npm test`), che rifanno i conti con un'altra implementazione (OpenSSL: `test/matematica.test.ts`), gli attacchi già corretti (`test/e2e-attacchi.mjs`) e una prova completa in un browser vero, anche contro un server che mente (`test/e2e.mjs`); vedi [Architettura](architettura.md).
 
 ## Segnalare una vulnerabilità
 
