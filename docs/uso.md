@@ -60,7 +60,7 @@ Una voce cifrata occupa al massimo circa 220 KB: testi molto lunghi vanno negli 
 
 ## Cartelle, preferiti, etichette
 
-- **Cartelle**: ogni cassaforte ha le sue, annidate a piacere ("Lavoro/Clienti"). Si creano dal pannello a sinistra o mentre sposti una voce, con un colore e un'icona. Puoi trascinare le voci su una cartella. Eliminando una cartella le voci non si cancellano: salgono nella cartella superiore, con le sottocartelle.
+- **Cartelle**: ogni cassaforte ha le sue, annidate a piacere ("Lavoro/Clienti"). Si creano dal pannello a sinistra o mentre sposti una voce, con un colore e un'icona. Il colore si ritrova nelle voci della cartella e, per quelle di primo livello, nei puntini della Home; una sottocartella senza colore usa quello della cartella che la contiene. Puoi trascinare le voci su una cartella. Eliminando una cartella le voci non si cancellano: salgono nella cartella superiore, con le sottocartelle.
 - **Preferite**: la stella nella scheda, o trascinando le voci su "Preferite". Compaiono in Home e in cima alla ricerca rapida.
 - **Etichette**: valgono attraverso tutte le casseforti e compaiono nel pannello a sinistra quando ce n'è almeno una.
 
@@ -127,7 +127,13 @@ Ogni riga si sistema sul posto: "Cambia" genera una password nuova, la copi, apr
 
 ## Cestino
 
-"Sposta nel cestino" non cancella: la voce resta, nascosta, per tutte le persone della cassaforte, finché qualcuno la ripristina o la elimina per sempre. Il cestino non si svuota da solo.
+"Sposta nel cestino" non cancella: la voce resta, nascosta, per tutte le persone della cassaforte, finché qualcuno la ripristina o la elimina per sempre.
+
+Il cestino **si svuota da solo**: ogni voce si elimina per sempre 30 giorni dopo esserci finita. In Impostazioni, Comportamento si può scegliere 7, 30 o 90 giorni, oppure "Mai"; quando si cambia, i giorni ripartono da quel momento. Le voci sono raggruppate per scadenza ("Vengono eliminate domani", "tra 12 giorni"), prima quelle che vanno via per prime.
+
+- **Solo tue** e **Condivise** stanno in due parti separate, ognuna con il suo pulsante "Svuota". Nelle casseforti condivise il termine è sempre di 30 giorni: la scelta di una persona non accorcia il tempo delle altre. Chi ha solo il permesso di leggere non elimina niente.
+- Il server non può leggere che cosa c'è nel cestino, quindi a eliminare è l'app: succede la prima volta che Safe è aperta, sbloccata e collegata dopo la scadenza. Serve che siano d'accordo l'orologio del dispositivo e quello del server.
+- Passando da una versione precedente alla 0.1.6, e importando voci che erano già nel cestino, i giorni partono da quel momento.
 
 "Elimina per sempre" toglie la voce da tutti i dispositivi e dal server, insieme ai suoi allegati. Non si può annullare dall'app; resta solo nelle copie giornaliere del server (cifrata) per al massimo 7 giorni.
 

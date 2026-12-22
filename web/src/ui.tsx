@@ -197,7 +197,13 @@ const tint = (s: string) => COLORS[[...s].reduce((h, c) => (h * 31 + c.charCodeA
 export const iconImage = (v?: string) => (v && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v) && v.length < 40000 ? v : null);
 export const iconName = (v?: string): IconName | null => (v?.startsWith("i:") && v.slice(2) in I ? (v.slice(2) as IconName) : null);
 export const Glyph = ({ icon, fallback, size }: { icon?: string; fallback: ReactNode; size: number }) => { const img = iconImage(icon), n = iconName(icon); return img ? <img src={img} alt="" draggable={false} /> : n ? <Icon name={n} size={size} /> : <>{fallback}</>; };
-export const Tile = ({ e, big }: { e: Entry; big?: boolean }) => { const d = e.data, img = !!iconImage(d.icon); return <span className={`tile${big ? " tile--big" : ""}${img ? " tile--img" : ""}`} style={css({ "--c": tint(d.title || "?") })} aria-hidden="true"><Glyph icon={d.icon} size={big ? 26 : 19} fallback={d.type === "login" ? ([...d.title.trim()][0] ?? "?").toUpperCase() : <Icon name={d.type} size={big ? 26 : 19} />} /></span>; };
+/** Il colore scelto per la cartella di una voce; se non ne ha uno, quello della cartella che la contiene. */
+export function folderColor(vault: string | undefined, folder: string | undefined): string | undefined {
+  const st = vault ? engine.getState().profile?.folderStyle?.[vault] : undefined; if (!st) return undefined;
+  for (let p = folder ?? ""; p; p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "") { const c = paint(st[p]?.color); if (c) return c; }
+  return undefined;
+}
+export const Tile = ({ e, big }: { e: Entry; big?: boolean }) => { const d = e.data, img = !!iconImage(d.icon); return <span className={`tile${big ? " tile--big" : ""}${img ? " tile--img" : ""}`} style={css({ "--c": folderColor(e.vault, d.folder) ?? tint(d.title || "?") })} aria-hidden="true"><Glyph icon={d.icon} size={big ? 26 : 19} fallback={d.type === "login" ? ([...d.title.trim()][0] ?? "?").toUpperCase() : <Icon name={d.type} size={big ? 26 : 19} />} /></span>; };
 export const VaultDot = ({ v }: { v?: Vault }) => <i className="dot" style={css({ "--c": COLORS[v?.color ?? 0] ?? COLORS[0] })} />;
 
 /** Popover dei pulsanti a icona (21/12/2026, Michele: "come per la sidebar, altrimenti un utente nuovo non capisce cosa fa").

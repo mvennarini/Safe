@@ -10,6 +10,7 @@ import { Btn, COLORS, CopyBtn, css, paint, Dialog, Field, Glyph, Icon, IconBtn, 
 import { LOCAL } from "./app.ts";
 import { cleanPath, copy, emptyItem, expiryOf, generate, genPrefs, saveGenPrefs, type GenOptions, host, KIND_ORDER, matches, otpCode, parseOtp, rotateDue, safeLink, saveBlob, sshCommand, subtitle, TYPES, wifiQr } from "./util.ts";
 import { DotRead } from "./dotfield.tsx";
+import { daysLeft } from "./trash.ts";
 import { GenControls, Presets } from "./generator.tsx";
 import type { Attachment, Entry, Item, Kind } from "./types.ts";
 
@@ -55,11 +56,13 @@ export function Items() {
   const shown = useMemo(() => {
     const l = applyFilter(all, f).filter((e) => !dq.trim() || matches(e.data, dq.trim()));
     if (f.k === "recent") return l;
+    const last = (e: Entry) => { const at = safe.trashGoes(e); return (s.vaults.find((v) => v.id === e.vault)?.kind === "shared" ? 1e6 : 0) + (at === null ? 1e5 : daysLeft(at)); };
     const by = sort === "edited" ? (a: Entry, b: Entry) => b.data.updatedAt - a.data.updatedAt : sort === "created" ? (a: Entry, b: Entry) => b.data.createdAt - a.data.createdAt : (a: Entry, b: Entry) => a.data.title.localeCompare(b.data.title, undefined, { sensitivity: "base", numeric: true });
     const abc = sort === "name" && !dq.trim();
+    if (f.k === "trash") return l.sort((a, b) => last(a) - last(b) || by(a, b)); // prima le proprie, poi le condivise; in cima quelle che vanno via prima
     return l.sort((a, b) => (abc ? 0 : Number(!!b.data.fav) - Number(!!a.data.fav)) || by(a, b));
-  }, [all, f, dq, sort]);
-  const abc = sort === "name" && f.k !== "recent" && !dq.trim();
+  }, [all, f, dq, sort, s.vaults, s.profile]); // eslint-disable-line react-hooks/exhaustive-deps
+  const abc = sort === "name" && f.k !== "recent" && f.k !== "trash" && !dq.trim();
   const cur = sel ? s.items.get(sel) : undefined, live = all.filter((e) => !e.data.trashedAt), head = heading(f, s);
   const here = f.k === "vault" || f.k === "folder" ? safe.writable().find((v) => v.id === f.vault) : undefined, vault = here ?? safe.writable()[0];
   useEffect(() => { if (pickFirst) { pickFirst = false; if (vault) setKind(true); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -98,7 +101,7 @@ export function Items() {
         </header>
         <div className="search"><Icon name="search" size={18} /><input ref={search} type="search" aria-label={t("Cerca", "Search")} placeholder={f.k === "all" ? t("Cerca in tutte", "Search everything") : t(`Cerca in ${head.title}`, `Search in ${head.title}`)} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />{q ? <IconBtn icon="x" label={t("Pulisci", "Clear")} onClick={() => { setQ(""); search.current?.focus(); }} /> : <kbd>/</kbd>}</div>
         <TagsToFolders />
-        {shown.length ? <><Rows abc={abc} list={list} shown={shown} q={dq.trim()} sel={sel} picked={picked} open={open} scope={JSON.stringify(f)} />{abc ? <Alpha list={list} shown={shown} /> : null}</>
+        {shown.length ? <><Rows abc={abc} trash={f.k === "trash"} list={list} shown={shown} q={dq.trim()} sel={sel} picked={picked} open={open} scope={JSON.stringify(f)} />{abc ? <Alpha list={list} shown={shown} /> : null}</>
           : <div className="empty"><EmptyMark />{live.length || f.k !== "all" ? <p>{dq ? t(`Niente che somigli a "${dq}".`, `Nothing matches "${dq}".`) : f.k === "folder" ? t("Cartella vuota. Trascina qui delle voci, oppure creane una nuova.", "Empty folder. Drag items here, or create a new one.") : t("Qui non c'è ancora niente.", "Nothing here yet.")}</p> : <><p>{t("Aggiungi la prima password, oppure portale da Bitwarden, Chrome o iPhone in Impostazioni.", "Add your first password, or bring them from Bitwarden, Chrome or iPhone in Settings.")}</p><Btn icon="plus" onClick={() => setKind(true)}>{t("Aggiungi la prima", "Add the first one")}</Btn></>}</div>}
         {picked.size ? <Bulk ids={[...picked]} trash={f.k === "trash"} clear={() => setPicked(new Set())} all={() => setPicked(new Set(shown.map((x) => x.id)))} /> : null}
       </section>
@@ -113,7 +116,7 @@ export function Items() {
 
 // ---------- elenco: le voci che entrano si decifrano, quelle che escono si cifrano ----------
 type Shown = { e: Entry; out: number };
-function Rows({ abc, list, shown, q, sel, picked, open, scope }: { abc: boolean; list: React.RefObject<HTMLUListElement | null>; shown: Entry[]; q: string; sel: string | null; picked: Set<string>; open: (e: Entry, ev?: React.MouseEvent) => void; scope: string }) {
+function Rows({ abc, trash, list, shown, q, sel, picked, open, scope }: { abc: boolean; trash: boolean; list: React.RefObject<HTMLUListElement | null>; shown: Entry[]; q: string; sel: string | null; picked: Set<string>; open: (e: Entry, ev?: React.MouseEvent) => void; scope: string }) {
   const [rows, setRows] = useState<Shown[]>(() => shown.map((e) => ({ e, out: 0 }))), first = useRef(true), born = useRef<Map<string, number> | null>(null), tops = useRef(new Map<string, number>()), lastScope = useRef(scope);
   // prima di cambiare: dove stava ogni riga visibile, per farla scivolare al posto nuovo (FLIP)
   const measure = () => { const m = new Map<string, number>(), ul = list.current; if (!ul) return m; const box = ul.getBoundingClientRect(); for (const li of ul.querySelectorAll<HTMLElement>(".item[data-id]")) { const r = li.getBoundingClientRect(); if (r.bottom > box.top - 80 && r.top < box.bottom + 80) m.set(li.dataset.id!, r.top); } return m; };
@@ -138,10 +141,25 @@ function Rows({ abc, list, shown, q, sel, picked, open, scope }: { abc: boolean;
   if (!born.current) born.current = new Map(shown.map((e, i) => [e.id, i])); // alla prima apertura entrano tutte
   useEffect(() => { born.current!.clear(); }, [rows]);
   const multi = picked.size > 0;
-  let prev = "";
+  const vaults = useSafe().vaults, sharedOf = (e: Entry) => vaults.find((v) => v.id === e.vault)?.kind === "shared";
+  let prev = "", part = "";
   return <ul className={`items${multi ? " is-picking" : ""}`} ref={list}>{rows.map(({ e, out }) => { const b = born.current!.get(e.id), L = abc && !out ? letterOf(e) : "", head = L && L !== prev; if (L) prev = L;
     const row = <Row key={e.id} e={e} q={q} out={!!out} enter={b} on={sel === e.id && !multi} picked={picked.has(e.id)} drag={picked.has(e.id) ? [...picked] : [e.id]} open={open} />;
+    if (trash && !out) {
+      const mine = sharedOf(e) ? "shared" : "mine", at = safe.trashGoes(e), when = at === null ? "mai" : String(daysLeft(at)), above: ReactNode[] = [];
+      if (mine !== part) { part = mine; prev = ""; above.push(<TrashPart key={`P-${mine}`} shared={mine === "shared"} list={rows.filter((r) => !r.out && (sharedOf(r.e) ? "shared" : "mine") === mine).map((r) => r.e)} can={!q} />); }
+      if (when !== prev) { prev = when; above.push(<li key={`G-${mine}-${when}`} className="items__letter items__when"><span>{at === null ? t("Restano finché non le elimini", "Kept until you delete them") : t(`Vengono eliminate ${inDays(daysLeft(at))}`, `Deleted ${inDays(daysLeft(at))}`)}</span></li>); }
+      return [...above, row];
+    }
     return head ? [<li key={`L-${L}`} className="items__letter" data-letter={L} aria-hidden="true"><span>{L}</span></li>, row] : row; })}</ul>;
+}
+const inDays = (n: number) => new Intl.RelativeTimeFormat(t("it", "en"), { numeric: "auto" }).format(n, "day");
+/** Testata di una delle due parti del cestino, con il pulsante per svuotarla. */
+function TrashPart({ shared, list, can }: { shared: boolean; list: Entry[]; can: boolean }) {
+  const s = useSafe(), [ask, setAsk] = useState(false), { busy, run } = useAction(), es = list.filter((e) => s.vaults.find((v) => v.id === e.vault)?.role !== "reader"), n = es.length;
+  return <li className="items__part"><div><h2>{shared ? t("Condivise", "Shared") : t("Solo tue", "Only yours")} <span className="n">{list.length}</span></h2>{shared ? <p className="muted small">{t("Le vedono anche le altre persone della cassaforte.", "Other people in the vault see them too.")}</p> : null}</div>
+    {can && n ? <Btn sm kind="danger" icon="trash" onClick={() => setAsk(true)}>{t("Svuota", "Empty")}</Btn> : null}
+    {ask ? <Dialog title={t(`Eliminare per sempre ${n} ${n === 1 ? "voce" : "voci"}?`, `Delete ${n} ${n === 1 ? "item" : "items"} forever?`)} close={() => setAsk(false)}><p>{shared ? t("Spariranno per tutte le persone della cassaforte, con i loro allegati. Non si può annullare.", "They will disappear for everyone in the vault, with their attachments. This cannot be undone.") : t("Spariranno da tutti i dispositivi, con i loro allegati. Non si può annullare.", "They will disappear from all devices, with their attachments. This cannot be undone.")}</p><div className="dlg__acts"><Btn onClick={() => setAsk(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" busy={busy} onClick={() => void run(async () => { await safe.removeMany(es.map((e) => e.id)); setAsk(false); toast(t("Cestino svuotato", "Trash emptied")); })}>{t("Elimina per sempre", "Delete forever")}</Btn></div></Dialog> : null}</li>;
 }
 function Hl({ text, q }: { text: string; q: string }) {
   if (!q) return <>{text}</>;
@@ -211,7 +229,7 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
       <header className="detail__head"><IconBtn icon="back" label={t("Torna all'elenco", "Back to list")} className="detail__back" onClick={close} /><Tile e={e} big /><div className="detail__title"><h2>{d.title || t("Senza nome", "Untitled")}</h2>
         <p className="small muted crumbs"><button type="button" className="textbtn" onClick={() => setFilter({ k: "vault", vault: e.vault })}><VaultDot v={v} /> {v?.name}</button>{d.folder ? d.folder.split("/").map((p, i, a) => <button type="button" key={i} className="textbtn" style={i === a.length - 1 && paint(look.color) ? css({ color: paint(look.color)! }) : undefined} onClick={() => setFilter({ k: "folder", vault: e.vault, path: a.slice(0, i + 1).join("/") })}><Icon name="chev" size={12} />{p}</button>) : null}{v && v.members.length > 1 ? <span> · {t(`${v.members.length} persone`, `${v.members.length} people`)}</span> : null}</p></div>
         <div className="detail__acts">{d.trashedAt ? null : <IconBtn icon="star" className={d.fav ? "is-on" : ""} aria-pressed={!!d.fav} label={t("Preferita", "Favourite")} disabled={!rw} onClick={() => void safe.save(e.vault, e.id, { ...d, fav: !d.fav })} />}{rw && !d.trashedAt ? <><IconBtn icon="move" label={t("Sposta", "Move")} onClick={() => setMv(true)} />{LOCAL ? null : <IconBtn icon="share" label={t("Condividi", "Share")} onClick={() => setShare(true)} />}<IconBtn icon="edit" label={t("Modifica", "Edit")} onClick={edit} /><IconBtn icon="trash" label={t("Sposta nel cestino", "Move to trash")} onClick={() => setBin(true)} /></> : null}</div></header>
-      {d.trashedAt ? <div className="notice notice--info"><Icon name="trash" size={18} /><div>{t("Nel cestino da", "In trash since")} {date(d.trashedAt)}{rw ? <div className="row"><Btn sm onClick={() => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined })}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setKill(true)}>{t("Elimina per sempre", "Delete forever")}</Btn></div> : null}</div></div> : null}
+      {d.trashedAt ? <div className="notice notice--info"><Icon name="trash" size={18} /><div>{t("Nel cestino da", "In trash since")} {date(d.trashedAt)}. {(() => { const at = safe.trashGoes(e); return at === null ? null : t(`Viene eliminata ${inDays(daysLeft(at))}.`, `Deleted ${inDays(daysLeft(at))}.`); })()}{rw ? <div className="row"><Btn sm onClick={() => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined })}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setKill(true)}>{t("Elimina per sempre", "Delete forever")}</Btn></div> : null}</div></div> : null}
       {due && due < Date.now() + 7 * 864e5 ? <div className="notice notice--info"><Icon name="clock" size={18} /><div>{due < Date.now() ? t("È ora di cambiare questa password.", "Time to change this password.") : t("Fra pochi giorni è ora di cambiare questa password.", "This password is due for a change soon.")}{change ? <div className="row"><a className="btn btn--sm" href={change} target="_blank" rel="noopener noreferrer"><Icon name="open" size={16} />{t("Apri la pagina per cambiarla", "Open the change page")}</a></div> : null}</div></div> : null}
       <div className="lines">
         {def.fields.filter((f) => f.k === "host" || f.k === "engine" || f.k === "bank" || f.k === "kind" || f.k === "product").map((f) => (x[f.k] ? <Line key={f.k} label={f.l} copy={x[f.k]}><span className={f.mono ? "mono" : ""}>{x[f.k]}</span></Line> : null))}

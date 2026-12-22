@@ -376,7 +376,7 @@ export function api(o: Options): Route[] {
     const out = page(s.each(`SELECT i.* FROM items i WHERE i.vault_id IN (SELECT vault_id FROM members WHERE user_id = ? AND accepted = 1 AND NOT (hide AND ?)) AND i.rev > ? AND (i.rev, i.id) > (?, ?) ORDER BY i.rev, i.id`, user.id, user.travel, since, cr, ci));
     if (after !== null) return out;
     return {
-      ...out, rev, epoch, full: !known, rewound: !known && was > 0, me: bundle(user), ...(o.app ? {} : { notices: { seen: Number(user.notices_seen), list: notices(user.id, session.id) } }), ...(o.app ? { lost: s.all("SELECT id, vault_id vault, key_version keyVersion, blob FROM lost ORDER BY at LIMIT 200") } : {}),
+      ...out, rev, epoch, now: Date.now(), full: !known, rewound: !known && was > 0, me: bundle(user), ...(o.app ? {} : { notices: { seen: Number(user.notices_seen), list: notices(user.id, session.id) } }), ...(o.app ? { lost: s.all("SELECT id, vault_id vault, key_version keyVersion, blob FROM lost ORDER BY at LIMIT 200") } : {}),
       people: s.all("SELECT id, name, email, role, status, public_id FROM users ORDER BY name").map((p) => ({ id: p.id, name: p.name, email: p.email, role: p.role, active: p.status === "active", publicId: JSON.parse(p.public_id) })),
       vaults: s.all("SELECT v.*, m.role, m.box, m.accepted, m.hide FROM members m JOIN vaults v ON v.id = m.vault_id WHERE m.user_id = ? AND NOT (m.hide AND ?)", user.id, user.travel).map((v) => ({ id: v.id, kind: v.kind, meta: v.meta, keyVersion: v.key_version, seq: v.seq, tip: sha(s.get("SELECT body FROM rosters WHERE vault_id = ? AND seq = ?", v.id, v.seq)!.body), role: v.role, box: v.box, accepted: !!v.accepted, stale: !!v.stale, hide: !!v.hide, members: membersNow(v.id) })),
     };

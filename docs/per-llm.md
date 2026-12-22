@@ -23,6 +23,7 @@ Usa questi valori; vengono dal codice.
 | Password principale | Almeno 12 caratteri e abbastanza difficile secondo zxcvbn |
 | Argon2id | 128 MiB, 4 passate, 1 corsia |
 | Blocco automatico | 1, 5 (predefinito), 15 o 60 minuti |
+| Cestino che si svuota da solo | dopo 7, 30 (predefinito) o 90 giorni, o mai; casseforti condivise: sempre 30 |
 | Svuotamento degli appunti | 15, 30 (predefinito), 60 secondi o mai |
 | Sessioni | Scadono dopo 30 giorni senza contatti, comunque dopo 90 giorni |
 | Conferma recente | 5 minuti |

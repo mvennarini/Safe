@@ -1,4 +1,5 @@
 // Motore dell'app: chiavi in memoria, copia locale, sincronizzazione. L'interfaccia legge lo stato e chiama le azioni.
+import { DEFAULT_DAYS, goesAt, isDue } from "./trash.ts";
 import * as c from "../../core/crypto.ts";
 import type { Bytes } from "../../core/crypto.ts";
 import { follow, readRoster, writeRoster, type Link, type Member } from "../../core/roster.ts";
@@ -497,11 +498,14 @@ export async function save(vault: string, id: string | null, data: Item, base?: 
   patch({ items, pending }); void sync(); return iid;
 }
 /** Eliminazione definitiva; il cestino invece e' una voce normale con trashedAt. */
-export async function remove(id: string) {
-  const k = keys, cur = state.items.get(id); if (!cur) return;
-  await db.write(async (s) => { const prev = await db.done<Outgoing | undefined>(s("outbox").get(id)); const there = await db.done<RawItem | undefined>(s("items").get(id)); s("outbox").put({ id, vault: cur.vault, baseRev: prev?.baseRev ?? (there && there.n === cur.data.n && there.u === cur.data.updatedAt ? there.rev : cur.rev), stamp: uuid(), box: null } satisfies Outgoing); });
+export const remove = (id: string) => removeMany([id]);
+/** `quiet`: non tocca le voci con una modifica ancora da mandare (per l'eliminazione automatica). */
+export async function removeMany(ids: string[], quiet = false) {
+  const k = keys, gone = new Set<string>();
+  for (const id of ids) { const cur = state.items.get(id); if (cur) await db.write(async (s) => { const prev = await db.done<Outgoing | undefined>(s("outbox").get(id)); const there = await db.done<RawItem | undefined>(s("items").get(id)); if (quiet && prev) return; gone.add(id); s("outbox").put({ id, vault: cur.vault, baseRev: prev?.baseRev ?? (there && there.n === cur.data.n && there.u === cur.data.updatedAt ? there.rev : cur.rev), stamp: uuid(), box: null } satisfies Outgoing); }); if (keys !== k) return; }
+  if (!gone.size) return;
   const pending = (await db.all("outbox")).length; if (keys !== k) return;
-  const items = new Map(state.items); items.delete(id);
+  const items = new Map(state.items); for (const id of gone) items.delete(id);
   patch({ items, pending }); void sync();
 }
 /** Cambiare cassaforte: nasce una voce nuova cifrata con l'altra chiave, e la vecchia si elimina. */
@@ -519,7 +523,8 @@ export async function move(id: string, vault: string) {
 }
 export async function importItems(vault: string, list: Item[]) {
   const k = keys!, items = new Map(state.items), outs: Outgoing[] = [];
-  for (const d of list) { const id = uuid(), data = { ...d, n: 1 }; outs.push({ id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, vault), data) }); items.set(id, { id, vault, rev: 0, data, pending: true }); }
+  for (const d of list) { const id = uuid(), data = { ...d, n: 1, ...(d.trashedAt ? { trashedAt: Date.now() } : {}) }; // nel cestino il tempo riparte da adesso
+     outs.push({ id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(id, vault), data) }); items.set(id, { id, vault, rev: 0, data, pending: true }); }
   if (keys !== k) return;
   await db.write((s) => { for (const o of outs) s("outbox").put(o); });
   const pending = (await db.all("outbox")).length; if (keys !== k) return;
@@ -557,6 +562,7 @@ async function pull() {
   const k = keys, dev = state.device; if (!k || !dev) return;
   const before = (await db.get<number>("since")) ?? 0, r = await call("GET", `/sync?since=${before}&epoca=${(await db.get<string>("epoch")) ?? ""}`), since = r.full ? 0 : before, rewound = !!r.rewound;
   if (r.me.id !== dev.userId) throw fail(t("Il server ha risposto per un altro account.", "The server answered for another account."));
+  serverNow = typeof r.now === "number" ? r.now : null;
   const me = r.me as RawMe, myHash = await hashOf(k.id.pub), profile = await readProfile(k, me), old = (await db.get<RawVault[]>("vaults")) ?? [], oldOffers = (await db.get<RawOffer[]>("offers")) ?? [], loaded = (await db.get<Record<string, boolean>>("loaded")) ?? {};
   const vaults: RawVault[] = [], offers: RawOffer[] = [], warnings: string[] = [], ready = new Set<string>(), accepted: string[] = [];
   for (const v of r.vaults as RawVault[]) {
@@ -714,6 +720,17 @@ async function push(): Promise<boolean> {
   }
   return true;
 }
+/** L'ora del server all'ultima sincronizzazione: un orologio sbagliato qui non deve svuotare il cestino. */
+let serverNow: number | null = null;
+/** Quando la voce si elimina da sola; null = mai o non e' nel cestino. */
+export const trashGoes = (e: Entry) => goesAt(e.data, state.vaults.find((v) => v.id === e.vault)?.kind === "shared", state.profile?.trash);
+async function purge() {
+  const now = Date.now(), server = serverNow, rule = state.profile?.trash;
+  if (!rule) { if (server !== null) { const from = Math.max(now, server); await saveProfile({ trash: { days: DEFAULT_DAYS, since: from, shared: from } }); } return; }
+  const open = new Set(state.vaults.filter((v) => v.role !== "reader" && !v.frozen && !v.stale).map((v) => v.id));
+  const due = [...state.items.values()].filter((e) => e.data.trashedAt && !e.pending && open.has(e.vault) && isDue(trashGoes(e), now, server)).map((e) => e.id);
+  if (due.length) await removeMany(due, true);
+}
 /** Dopo la sincronizzazione: ricorda le chiavi nuove delle persone e rinnova le casseforti da cui e' uscito qualcuno. */
 let caring = false;
 async function upkeep() {
@@ -726,6 +743,7 @@ async function upkeep() {
     for (const v of state.vaults) if (v.stale && !v.frozen && v.role === "owner" && v.kind === "shared") {
       try { await rotate(v.id); care.delete(v.id); } catch (e) { if (e instanceof ApiError && (e.status === 0 || e.status === 409)) continue; console.error(e); care.set(v.id, t(`La chiave di "${v.name}" non si è potuta rinnovare: chi ne è uscito potrebbe ancora leggerla.`, `The key of "${v.name}" could not be renewed: people who left may still be able to read it.`)); await load(); }
     }
+    await purge();
   } catch (e) { if (!(e instanceof ApiError)) console.error(e); } finally { caring = false; }
 }
 /** Chiavi conosciute e registri si aggiungono a quelli di adesso, anche se nel frattempo un altro dispositivo ne ha salvati. */

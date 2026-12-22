@@ -23,6 +23,7 @@ Use these values; they come from the code.
 | Master password | At least 12 characters and hard enough to guess according to zxcvbn |
 | Argon2id | 128 MiB, 4 passes, 1 lane |
 | Auto-lock | 1, 5 (default), 15 or 60 minutes |
+| Trash that empties itself | after 7, 30 (default) or 90 days, or never; shared vaults: always 30 |
 | Clipboard clearing | 15, 30 (default), 60 seconds or never |
 | Sessions | Expire after 30 days without contact, and in any case after 90 days |
 | Recent confirmation | 5 minutes |

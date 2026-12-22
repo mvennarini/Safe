@@ -60,7 +60,7 @@ An encrypted item takes up at most about 220 KB: very long texts belong in attac
 
 ## Folders, favourites, tags
 
-- **Folders**: each vault has its own, nested as deep as you like ("Lavoro/Clienti"). You create them from the left panel or while moving an item, with a colour and an icon. You can drag items onto a folder. Deleting a folder does not delete its items: they move up to the parent folder, together with the subfolders.
+- **Folders**: each vault has its own, nested as deep as you like ("Lavoro/Clienti"). You create them from the left panel or while moving an item, with a colour and an icon. The colour also shows on the folder's items and, for top-level folders, on the Home dots; a subfolder without a colour uses the one of the folder that holds it. You can drag items onto a folder. Deleting a folder does not delete its items: they move up to the parent folder, together with the subfolders.
 - **Favourites**: the star in the detail view, or drag items onto "Favourites". They appear on Home and at the top of quick search.
 - **Tags**: they apply across all vaults and appear in the left panel when there is at least one.
 
@@ -127,7 +127,13 @@ Each row can be fixed in place: "Change" generates a new password, you copy it, 
 
 ## Trash
 
-"Move to trash" does not delete anything: the item stays, hidden, for everyone in the vault, until someone restores it or deletes it forever. The trash does not empty itself.
+"Move to trash" does not delete anything: the item stays, hidden, for everyone in the vault, until someone restores it or deletes it forever.
+
+The trash **empties itself**: each item is deleted forever 30 days after it was moved there. In Settings, Behaviour you can choose 7, 30 or 90 days, or "Never"; when you change it, the days start again from that moment. Items are grouped by when they go ("Deleted tomorrow", "in 12 days"), the soonest first.
+
+- **Only yours** and **Shared** are two separate parts, each with its own "Empty" button. In shared vaults it is always 30 days: one person's choice does not shorten the time for the others. People who only have read permission delete nothing.
+- The server cannot read what is in the trash, so the app does the deleting: it happens the first time Safe is open, unlocked and connected after the time is up. The clocks of the device and of the server must agree.
+- When coming from a version before 0.1.6, and when importing items that were already in the trash, the days start from that moment.
 
 "Delete forever" removes the item from all devices and from the server, together with its attachments. It cannot be undone from the app; it remains only in the server's daily backups (encrypted) for at most 7 days.
 
