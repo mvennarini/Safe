@@ -41,7 +41,7 @@ function heading(f: Filter, s: ReturnType<typeof useSafe>): { title: string; sub
     case "vault": return { title: v(f.vault), sub: t("Cassaforte", "Vault") };
     case "folder": { const p = f.path.split("/"); return { title: p[p.length - 1], sub: [v(f.vault), ...p.slice(0, -1)].join(" / ") }; }
     case "tag": return { title: f.tag, sub: t("Etichetta", "Tag") };
-    default: return { title: "Password" };
+    default: return { title: t("Password", "Passwords") };
   }
 }
 

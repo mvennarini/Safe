@@ -71,14 +71,14 @@
     folderT: "Con una cartella", folderD: "Scegli una cartella di OneDrive, Google Drive, Dropbox o iCloud Drive: porta il caveau sui tuoi altri dispositivi. Dentro ci sono solo dati cifrati.",
     serverT: "Con il tuo server Safe", serverD: "Per famiglie e gruppi: condivisione e più persone. Il codice che legge le password resta quello dell'app.",
     connect: "Collega", checking: "Controllo…", https: "Serve un indirizzo https, come https://safe.casa.it",
-    foot: "Safe è open source (AGPL). Le chiavi nascono e restano sui tuoi dispositivi.",
+    foot: "Safe è open source (AGPL). Le chiavi nascono sui tuoi dispositivi e non ne escono mai in chiaro.",
   } : {
     title: "Where does your vault live?", later: "You can change this later in settings.",
     localT: `Only on this ${dev}`, localD: `The vault stays here, encrypted. No server and no account: just your password${bio ? ` and, if you like, ${bio}` : ""}.`,
     folderT: "With a folder", folderD: "Pick a OneDrive, Google Drive, Dropbox or iCloud Drive folder: it brings the vault to your other devices. It only holds encrypted data.",
     serverT: "With your Safe server", serverD: "For families and groups: sharing and more people. The code that reads your passwords stays the app's own.",
     connect: "Connect", checking: "Checking…", https: "An https address is needed, like https://safe.example.com",
-    foot: "Safe is open source (AGPL). Your keys are created and stay on your devices.",
+    foot: "Safe is open source (AGPL). Keys are created on your devices and never leave them unencrypted.",
   };
   // su Android la cartella si sceglie con il selettore di sistema: meglio un'app che tiene una cartella vera, come Syncthing
   if (info.platform === "android") Object.assign(T, it

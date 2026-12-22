@@ -17,7 +17,7 @@ const sw = (): Plugin => ({
   },
 });
 export default defineConfig({
-  root, plugins: [react(), sw()], worker: { format: "es" },
+  root, define: { __VERSION__: JSON.stringify(JSON.parse(readFileSync(join(root, "../package.json"), "utf8")).version) }, plugins: [react(), sw()], worker: { format: "es" },
   build: { outDir: out, emptyOutDir: true, target: "es2023", modulePreload: { polyfill: false }, chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 },
   server: { port: 5179, proxy: { "/api": { target: "http://localhost:7233", headers: { origin: "http://localhost:7233" } } } },
 });

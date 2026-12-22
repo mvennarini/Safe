@@ -1,5 +1,6 @@
 // L'ingresso: primo avvio, invito, accesso, sblocco. La porta resta la stessa e si sposta da una scena all'altra.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import * as safe from "./engine.ts";
 import { Door, type Mood } from "./door.ts";
 import { liveCav } from "./caveau.ts";
@@ -188,6 +189,9 @@ function Saved({ title, codes, secretKey, kit, email }: { title: string; codes: 
       {error ? <Notice>{error}</Notice> : null}<Btn kind="primary" disabled={!ok} busy={busy} className="btn--block" onClick={() => void run(safe.enter)}>{t("Apri Safe", "Open Safe")}</Btn></div>
   );
 }
+/** Nelle viste web di Mac e Android print() non fa nulla: li' resta "Scarica". */
+const canPrint = !APP || APP.platform === "windows" || APP.platform === "ios";
+/** Il foglio da stampare sta direttamente in body: dentro la porta o un dialogo resterebbe prigioniero del loro riquadro. */
 export function Sheet({ codes, secretKey, kit, email }: { codes: string[] | null; secretKey: string | null; kit: string | null; email: string }) {
   const text = [`Safe: ${LOCAL ? t(`app per ${DEVICE}`, `${DEVICE} app`) : publicOrigin()}`, email ? `Email: ${email}` : "", secretKey && `\n${t("Chiave segreta (serve per entrare da un dispositivo nuovo)", "Secret key (needed to sign in on a new device)")}:\n${secretKey}`, kit && `\n${t("Kit di recupero (per rientrare se dimentichi la password)", "Recovery kit (to get back in if you forget your password)")}:\n${kit}`, codes && `\n${t("Codici di riserva, se perdi il telefono", "Backup codes, if you lose your phone")}:\n${codes.join("\n")}`].filter(Boolean).join("\n");
   const row = (l: string, h: string, v: string) => <section><div className="sheet__top"><div><h3>{l}</h3><p className="small muted">{h}</p></div><CopyBtn value={v} secret /></div><code className="mono wrap"><Decode text={v} /></code></section>;
@@ -195,7 +199,10 @@ export function Sheet({ codes, secretKey, kit, email }: { codes: string[] | null
     {secretKey ? row(t("Chiave segreta", "Secret key"), t("Serve, con la password, per entrare da un dispositivo nuovo.", "Needed with your password to sign in on a new device."), secretKey) : null}
     {kit ? row(t("Kit di recupero", "Recovery kit"), LOCAL ? t("Ti fa rientrare se dimentichi la password.", "Gets you back in if you forget your password.") : t("Fa rientrare te, amministratore, se dimentichi la password.", "Gets you, the administrator, back in if you forget your password."), kit) : null}
     {codes ? <section><div className="sheet__top"><div><h3>{t("Codici di riserva", "Backup codes")}</h3><p className="small muted">{t("Al posto delle 6 cifre se perdi il telefono. Ognuno vale una volta.", "Instead of the 6 digits if you lose your phone. Each works once.")}</p></div><CopyBtn value={codes.join("\n")} secret /></div><ul className="codes mono">{codes.map((c) => <li key={c}>{c}</li>)}</ul></section> : null}
-    <div className="row"><Btn sm icon="down" onClick={() => download("safe-kit.txt", text, "text/plain")}>{t("Scarica", "Download")}</Btn><Btn sm icon="note" onClick={() => print()}>{t("Stampa", "Print")}</Btn></div>
-    <pre className="printonly">{text}</pre>
+    <div className="row"><Btn sm icon="down" onClick={() => download("safe-kit.txt", text, "text/plain")}>{t("Scarica", "Download")}</Btn>{canPrint ? <Btn sm icon="note" onClick={() => print()}>{t("Stampa", "Print")}</Btn> : null}</div>
+    {createPortal(<article className="printonly"><header><Wordmark size={3} /><span>{t("Foglio di recupero", "Recovery sheet")}<br />{new Date().toLocaleDateString(t("it-IT", "en-GB"), { day: "numeric", month: "long", year: "numeric" })}</span></header>
+      <p>{t("Tienilo al sicuro e lontano dal computer: serve a entrare nel tuo Safe.", "Keep it safe and away from your computer: it is used to get into your Safe.")}</p>
+      {text.split("\n\n").map((b, i) => { const [h, ...v] = b.split("\n"); return <section key={i} className={v.length > 2 ? "is-codes" : ""}><h2>{h + "\n"}</h2>{v.map((x) => <span key={x}>{x + "\n"}</span>)}</section>; })}
+    </article>, document.body)}
   </div>;
 }

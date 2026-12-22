@@ -41,7 +41,7 @@ struct SetupView: View {
           }
         }
         if !error.isEmpty { Text(error).font(.system(size: 13)).foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5)) }
-        Text(say("Safe è open source (AGPL). Le chiavi nascono e restano sui tuoi dispositivi.", "Safe is open source (AGPL). Keys are created on your devices and never leave them.")).font(.system(size: 12)).foregroundStyle(muted.opacity(0.8))
+        Text(say("Safe è open source (AGPL). Le chiavi nascono sui tuoi dispositivi e non ne escono mai in chiaro.", "Safe is open source (AGPL). Keys are created on your devices and never leave them unencrypted.")).font(.system(size: 12)).foregroundStyle(muted.opacity(0.8))
       }
       .frame(maxWidth: 560).padding(40)
     }

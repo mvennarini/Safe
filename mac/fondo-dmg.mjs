@@ -14,7 +14,7 @@ for (const [scale, name] of [[1, "fondo.png"], [2, "fondo@2x.png"]]) {
       <g fill="#1d1d1f">${Array.from({ length: 13 }, (_, i) => `<circle cx="${262 + i * 11}" cy="215" r="${1.3 + Math.sin((i / 12) * Math.PI) * 1.2}" opacity="${0.15 + (i / 12) * 0.7}"/>`).join("")}</g>
       <path d="M392 205 l12 10 l-12 10" fill="none" stroke="#1d1d1f" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <div style="position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:11px;color:#8e8e93">Open source, AGPL. Le chiavi restano sui tuoi dispositivi.</div>
+    <div style="position:absolute;left:0;right:0;bottom:22px;text-align:center;font-size:11px;color:#8e8e93">Open source, AGPL. Le chiavi nascono sui tuoi dispositivi e non ne escono mai in chiaro.</div>
     </div>
   </body></html>`);
   await p.screenshot({ path: join(out, name) });
