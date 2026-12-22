@@ -147,7 +147,9 @@ The server shows a recovery key different from the one seen on the first day. Th
 
 ### "Safe locked itself for safety"
 
-The app found data it does not recognise, usually an item written by a newer version of Safe. Reload the page; if "New version: update" appears, press it.
+The app found data it does not recognise. Usually the browser still holds an old copy of Safe, and the data was written by a newer version. Your items are where you left them.
+
+Press **Reload**: from 0.1.5 the button looks for the new version and switches to it. Up to 0.1.4 it reopened the old copy, and the error came back at every unlock. In that case reload the page bypassing the copy: Cmd+Shift+R on a Mac, Ctrl+Shift+R on Windows and Linux. Then close all Safe tabs and open it again, so that it moves to the new version.
 
 ### I do not see the "New version: update" button after an update
 

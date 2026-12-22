@@ -80,7 +80,7 @@ test("due Mac sulla stessa cartella: arrivano persona, cassaforte, voci e allega
   a.folder!.now();
   assert.ok(existsSync(join(shared, "safe.json")) && existsSync(join(shared, "voci", `${x}.json`)) && existsSync(join(shared, "allegati", `${fid}.json`)));
   // nei file c'e' solo cio' che vedrebbe un server
-  assert.doesNotMatch(readFileSync(join(shared, "persona", `${me.id}.json`), "utf8"), /totp|password/i);
+  assert.doesNotMatch(readFileSync(join(shared, "persona", `${me.id}.json`), "utf8"), /"[a-z_]*(totp|password)[a-z_]*\\?":/i); // i nomi dei campi: nel base64 delle chiavi quelle lettere possono capitare
 
   const b = await mac(shared);
   assert.equal((await b.call("GET", "/stato")).body.setup, false);

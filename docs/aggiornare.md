@@ -67,11 +67,11 @@ L'app web è salvata nei dispositivi per funzionare anche offline. Dopo un aggio
 
 - i dispositivi controllano se c'è una versione nuova quando aprono Safe e poi ogni ora;
 - quando l'hanno scaricata, in basso a sinistra compare **"Nuova versione: aggiorna"**. Premendolo, l'app passa alla versione nuova e la pagina si ricarica. Il ricaricamento non blocca Safe, entro il tempo del blocco automatico;
-- chi non preme il pulsante passa alla versione nuova la prossima volta che tutte le schede e le app di Safe sono state chiuse.
+- chi non preme il pulsante passa alla versione nuova la prossima volta che tutte le schede e le app di Safe sono state chiuse. Dalla 0.1.5 ci passa anche aprendo Safe bloccata, se è l'unica finestra.
 
 Le password e la copia locale non vengono toccate: la cache dell'app contiene solo i file dell'app, mai i dati.
 
-I formati dei dati cifrati hanno un numero di versione: una versione nuova di Safe legge quelli vecchi. Una versione vecchia dell'app, invece, potrebbe non riconoscere una voce scritta da una più nuova: in quel caso si blocca per sicurezza ("Safe si è bloccata per sicurezza") invece di mostrare dati sbagliati. Basta aggiornare.
+I formati dei dati cifrati hanno un numero di versione: una versione nuova di Safe legge quelli vecchi. Una versione vecchia dell'app, invece, potrebbe non riconoscere una voce scritta da una più nuova: in quel caso si blocca per sicurezza ("Safe si è bloccata per sicurezza") invece di mostrare dati sbagliati. Basta premere **Ricarica**, che dalla 0.1.5 passa alla versione nuova (vedi [Risoluzione dei problemi](risoluzione-problemi.md)).
 
 ## Aggiornare le app
 

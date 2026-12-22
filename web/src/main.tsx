@@ -93,12 +93,26 @@ function Link() {
 
 // chi apre un link ricevuto (#s=...) vede solo quella pagina: niente accesso, copia locale o service worker
 const sending = location.hash.startsWith("#s=");
+/** Ricaricare da solo riapre la copia tenuta dal service worker. Se quella copia e' vecchia e non capisce i dati scritti da una
+ *  versione nuova, si resterebbe fermi qui per sempre: prima si cerca la versione nuova e la si attiva, poi si ricarica. */
+async function reloadFresh() {
+  const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+  try {
+    const r = await navigator.serviceWorker?.getRegistration();
+    if (r) {
+      if (!r.waiting) await Promise.race([r.update(), wait(4000)]).catch(() => {});
+      for (let i = 0; i < 40 && r.installing && !r.waiting; i++) await wait(250);
+      if (r.waiting) { const on = new Promise<void>((ok) => navigator.serviceWorker.addEventListener("controllerchange", () => ok(), { once: true })); r.waiting.postMessage("aggiorna"); await Promise.race([on, wait(4000)]); }
+    }
+  } catch { /* si ricarica comunque */ }
+  location.reload();
+}
 /** Un errore di disegno non deve lasciare la pagina bianca: si blocca e si offre di ricaricare. */
 class Guard extends Component<{ children: ReactNode }, { err: boolean }> {
   state = { err: false };
   static getDerivedStateFromError() { return { err: true }; }
   componentDidCatch(e: unknown) { console.error(e); safe.lock(); }
-  render() { return this.state.err ? <div className="gate gate--center"><div className="card" role="alert"><h1>{t("Qualcosa non va", "Something went wrong")}</h1><p className="muted">{t("Safe si è bloccata per sicurezza. Una voce potrebbe essere scritta in un formato che non riconosce.", "Safe locked itself for safety. An item may be in a format it does not recognise.")}</p><button type="button" className="btn btn--primary" onClick={() => location.reload()}>{t("Ricarica", "Reload")}</button></div></div> : this.props.children; }
+  render() { return this.state.err ? <div className="gate gate--center"><div className="card" role="alert"><h1>{t("Qualcosa non va", "Something went wrong")}</h1><p className="muted">{t("Safe si è bloccata per sicurezza. Le tue voci sono al loro posto. Ricarica: se c'è una versione nuova, si aggiorna da sola.", "Safe locked itself for safety. Your items are where you left them. Reload: if there is a new version, it updates by itself.")}</p><button type="button" className="btn btn--primary" onClick={(e) => { e.currentTarget.disabled = true; void reloadFresh(); }}>{t("Ricarica", "Reload")}</button></div></div> : this.props.children; }
 }
 if (sending) void import("./send.tsx").then(({ SendView }) => createRoot(document.getElementById("root")!).render(<StrictMode><SendView /></StrictMode>));
 else { createRoot(document.getElementById("root")!).render(<StrictMode><Guard><App /></Guard></StrictMode>); wireNotices(); wireAutofill(); void safe.boot(); }
@@ -108,6 +122,11 @@ if (!sending && "serviceWorker" in navigator && import.meta.env.PROD) {
   navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !once) { once = true; location.reload(); } });
   void navigator.serviceWorker.register(scriptUrl("/sw.js")).then((r) => {
     const look = () => { if (r.waiting && navigator.serviceWorker.controller) safe.patch({ update: true }); };
-    look(); r.addEventListener("updatefound", () => r.installing?.addEventListener("statechange", look)); setInterval(() => void r.update().catch(() => {}), 3600e3);
+    look();
+    // versione nuova gia' pronta e Safe chiusa: si passa subito, se questa e' l'unica finestra (nelle altre si potrebbe stare scrivendo)
+    // solo da bloccata: con un invito o una chiave appena letti dal link, ricaricare li perderebbe
+    const idle = () => { const p = safe.getState().phase; if (p === "boot") setTimeout(idle, 100); else if (p === "locked" && navigator.serviceWorker.controller) r.waiting?.postMessage("aggiorna-se-sola"); };
+    if (r.waiting) idle();
+    r.addEventListener("updatefound", () => r.installing?.addEventListener("statechange", look)); setInterval(() => void r.update().catch(() => {}), 3600e3);
   }).catch((e) => console.error(e));
 }

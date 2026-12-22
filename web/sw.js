@@ -6,7 +6,10 @@ self.addEventListener("activate", (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
   await self.clients.claim();
 })()));
-self.addEventListener("message", (e) => { if (e.data === "aggiorna") self.skipWaiting(); });
+self.addEventListener("message", (e) => {
+  if (e.data === "aggiorna") self.skipWaiting();
+  else if (e.data === "aggiorna-se-sola") e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((w) => (w.length < 2 ? self.skipWaiting() : undefined)));
+});
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/")) return;

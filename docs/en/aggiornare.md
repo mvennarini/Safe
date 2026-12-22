@@ -67,11 +67,11 @@ The web app is stored on devices so that it also works offline. After a server u
 
 - devices check for a new version when they open Safe and then every hour;
 - once they have downloaded it, **"New version: update"** appears at the bottom left. Pressing it switches the app to the new version and reloads the page. The reload does not lock Safe, as long as it happens within the auto-lock time;
-- anyone who does not press the button moves to the new version the next time all Safe tabs and apps have been closed.
+- anyone who does not press the button moves to the new version the next time all Safe tabs and apps have been closed. From 0.1.5 this also happens when Safe opens locked, if it is the only window.
 
 Passwords and the local copy are not touched: the app cache holds only the app's files, never data.
 
-The encrypted data formats have a version number: a new version of Safe reads the old ones. An old version of the app, on the other hand, might not recognise an item written by a newer one: in that case it locks for safety ("Safe locked itself for safety") instead of showing wrong data. Updating is enough to fix it.
+The encrypted data formats have a version number: a new version of Safe reads the old ones. An old version of the app, on the other hand, might not recognise an item written by a newer one: in that case it locks for safety ("Safe locked itself for safety") instead of showing wrong data. Just press **Reload**, which from 0.1.5 switches to the new version (see [Troubleshooting](risoluzione-problemi.md)).
 
 ## Updating the apps
 

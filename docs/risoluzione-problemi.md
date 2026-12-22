@@ -147,7 +147,9 @@ Il server mostra una chiave di recupero diversa da quella vista il primo giorno.
 
 ### "Safe si è bloccata per sicurezza"
 
-L'app ha trovato dati che non riconosce, di solito una voce scritta da una versione più nuova di Safe. Ricarica la pagina; se compare "Nuova versione: aggiorna", premilo.
+L'app ha trovato dati che non riconosce. Di solito nel browser è rimasta una copia vecchia di Safe, e i dati li ha scritti una versione più nuova. Le voci sono al loro posto.
+
+Premi **Ricarica**: dalla 0.1.5 il pulsante cerca la versione nuova e passa a quella. Fino alla 0.1.4 riapriva la copia vecchia, e l'errore tornava a ogni sblocco. In quel caso ricarica la pagina saltando la copia: Cmd+Shift+R sul Mac, Ctrl+Shift+R su Windows e Linux. Poi chiudi tutte le schede di Safe e riaprila, così passa alla versione nuova.
 
 ### Non vedo il pulsante "Nuova versione: aggiorna" dopo un aggiornamento
 

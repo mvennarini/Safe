@@ -273,6 +273,7 @@ Locally (`SAFE_URL` not set or `http://localhost:7233`) the server accepts HTTP 
 - `test/e2e-estensione.mjs`: notices between two devices and the Chrome extension, from connecting to filling, against a real server.
 - `test/e2e-attacchi.mjs`: the attacks already fixed, tried against the real app and extension.
 - `test/e2e-chiavi.mjs`: changing all the keys, with two people, three devices and someone who stole the old keys.
+- `test/e2e-aggiornamento.mjs`: an old copy of the app left in the browser, which breaks and moves to the new version.
 - `test/resistenza.mjs`: the server under load, with broken requests and connections left halfway.
 
 The first three run with `npm test` (Node's test runner). The end-to-end runs are started separately with `node test/e2e.mjs` after `npm run build`, and with `node test/e2e-estensione.mjs` after `node extension/build.mjs` as well.
