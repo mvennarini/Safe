@@ -28,6 +28,12 @@ You can also create a vault just for yourself: this is useful, for example, for 
 
 Limits: at most 100 vaults that you own, at most 200 people per vault, 20,000 items and 16 MB of encrypted data per vault, 64 MB in total per owner (attachments have separate space, see [Everyday use](uso.md)).
 
+## Sharing a folder
+
+The folder's menu (the three dots, or a right-click) has "Share": choose who with and which permission. The folder becomes a shared vault with the same name, and its items move there with the subfolders and attachments. Items from the folder that were in the trash stay yours. If you pick a vault you already have, the folder goes into it as a folder.
+
+The people you add will also see the items you put there later. If the move is interrupted, for example because the network drops, press "Resume" in the same window: it continues from where it stopped. If you closed it, the items not moved yet are still in the original folder: share it again and pick the vault that was already created.
+
 ## Roles and permissions
 
 | Can... | Owner | Can edit | Read only |

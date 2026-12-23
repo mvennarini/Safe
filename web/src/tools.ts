@@ -160,13 +160,23 @@ export function changePasswordUrl(url: string): string | null {
 
 // ---------- icone ----------
 const toDataUrl = (b: Blob) => new Promise<string>((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result as string); r.onerror = () => ko(r.error); r.readAsDataURL(b); });
-/** Icona quadrata (contenuta, centrata, fondo trasparente) come data URL webp, png se il browser non sa fare webp; al massimo ~12 KB. */
+/** Com'e' fatta un'icona: vuota (un quadrato bianco o niente), scura o chiara su fondo trasparente, cioe' invisibile in uno dei due temi. */
+function look(bmp: ImageBitmap): "" | "vuota" | "scura" | "chiara" {
+  const N = 32, { ctx } = canvas(N, N), k = Math.min(N / bmp.width, N / bmp.height); ctx.drawImage(bmp, 0, 0, bmp.width * k, bmp.height * k);
+  const w = Math.max(1, Math.floor(bmp.width * k)), h = Math.max(1, Math.floor(bmp.height * k)), d = ctx.getImageData(0, 0, w, h).data; let full = 0, clear = 0, dark = 0, light = 0, white = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 40) clear++; if (d[i + 3] < 128) continue; full++; const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]); if (hi < 110) dark++; if (lo > 200) light++; if (lo > 245) white++; }
+  const all = w * h; if (full < all * .01 || white > all * .995) return "vuota";
+  return clear < all * .1 ? "" : dark > full * .65 ? "scura" : light > full * .9 ? "chiara" : "";
+}
+/** Icona quadrata (contenuta, centrata; fondo trasparente, o una targhetta a contrasto se altrimenti non si vedrebbe) come data URL webp, png se il browser non sa fare webp; al massimo ~12 KB. */
 export async function resizeIcon(image: Blob, size = 64): Promise<string> {
   const bmp = await createImageBitmap(image), MAX = 12 * 1024;
   try {
+    const kind = look(bmp); if (kind === "vuota") throw new Error("vuota"); // chi chiama la traduce
     let last: Blob | null = null;
     for (let px = size; px >= 16; px = Math.round(px * 0.75)) {
-      const { ctx, blob } = canvas(px, px), k = Math.min(px / bmp.width, px / bmp.height), w = bmp.width * k, h = bmp.height * k;
+      const { ctx, blob } = canvas(px, px), k = Math.min(px / bmp.width, px / bmp.height) * (kind ? .76 : 1), w = bmp.width * k, h = bmp.height * k;
+      if (kind) { ctx.fillStyle = kind === "scura" ? "#fff" : "#17181c"; ctx.beginPath(); ctx.roundRect(0, 0, px, px, px * .2); ctx.fill(); }
       ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(bmp, (px - w) / 2, (px - h) / 2, w, h);
       for (const q of [0.92, 0.8, 0.65, 0.5, 0.35]) {
         const b = await blob("image/webp", q);

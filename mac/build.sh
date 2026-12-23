@@ -64,7 +64,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
   plutil -replace CFBundleIdentifier -string "$APPID" "$APP/Contents/Info.plist"
   X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS" "$X/Contents/Resources"; cp nativa/suffissi.txt "$X/Contents/Resources/"
   (cd mac && swiftc -parse-as-library -module-name Riempimento -target arm64-apple-macos13.0 -O -application-extension \
-    -Xlinker -e -Xlinker _NSExtensionMain Sources/Safe/Riempimento.swift Sources/Safe/Lingua.swift Estensione/*.swift -o "$X/Contents/MacOS/Riempimento")
+    -Xlinker -e -Xlinker _NSExtensionMain Sources/Safe/Riempimento.swift Sources/Safe/Arrivi.swift Sources/Safe/Passkey.swift Sources/Safe/Lingua.swift Estensione/*.swift -o "$X/Contents/MacOS/Riempimento")
   cp "$PA" "$APP/Contents/embedded.provisionprofile"; cp "$PE" "$X/Contents/embedded.provisionprofile"
   plutil -insert SafeGruppo -string "$GROUP" "$APP/Contents/Info.plist"
   cat > "$X/Contents/Info.plist" <<PLIST
@@ -89,7 +89,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
     <key>NSExtensionPrincipalClass</key><string>Riempimento.Fornitore</string>
     <key>NSExtensionAttributes</key><dict>
       <key>ASCredentialProviderExtensionShowsConfigurationUI</key><true/>
-      <key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/></dict>
+      <key>ASCredentialProviderExtensionCapabilities</key><dict><key>ProvidesPasswords</key><true/><key>ProvidesPasskeys</key><true/></dict>
     </dict>
   </dict>
 </dict></plist>

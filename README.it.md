@@ -21,7 +21,8 @@ Safe è un progetto personale, gratuito e open source (AGPL-3.0). Non c'è un'az
 <img src="docs/img/telefono-it.jpg" alt="Safe su un telefono" width="170" align="right">
 
 - **Conserva** accessi, carte, note, documenti e reti Wi-Fi, con codici 2FA, allegati e cronologia delle password
-- **Funziona offline:** si apre, si legge e si modifica senza rete, poi si sincronizza
+- **Funziona offline:** si apre, si legge e si modifica senza rete, poi si sincronizza; allegati compresi
+- **Ogni dispositivo è una riserva:** se il server si rompe, ne avvii uno vuoto e lo ricostruisci da lì
 - **Condivide** una voce sola o una cassaforte intera, con permessi per ogni persona
 - **Riempie** i moduli di accesso con l'estensione per i browser, solo sul sito giusto e solo dopo un clic
 - **Controlla** le password deboli, ripetute e finite in un furto di dati
@@ -57,7 +58,7 @@ Apri `http://localhost:7233`, scrivi il codice e crea il primo account. Per ragg
 
 | | Scarica | Da sapere |
 |---|---|---|
-| **Mac** | [Safe.dmg](https://github.com/mvennarini/Safe/releases/latest/download/Safe.dmg) | Processore Apple, macOS 13 o successivo. Non è ancora notarizzata: [prima apertura](docs/app-mac.md) |
+| **Mac** | [Safe.dmg](https://github.com/mvennarini/Safe/releases/latest/download/Safe.dmg) | Processore Apple, macOS 13 o successivo. Firmata e notarizzata: [guida](docs/app-mac.md) |
 | **Windows** | [Installazione](https://github.com/mvennarini/Safe/releases/latest/download/Safe-Installa-x64.exe) | Non è ancora firmata, quindi SmartScreen avvisa: [dettagli](docs/app-windows.md) |
 | **Android** | [Safe.apk](https://github.com/mvennarini/Safe/releases/latest/download/Safe.apk) | Android 11 o successivo. Riempie le password nelle altre app: [dettagli](docs/app-android.md) |
 | **iPhone, iPad** | Non è ancora nell'App Store | [Si costruisce con Xcode](docs/app-iphone.md) |

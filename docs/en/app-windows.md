@@ -17,7 +17,7 @@ The app is not signed with a Microsoft certificate. On first launch Windows Smar
 
 ## The three modes
 
-The first time you open the app, it asks where the vault lives. You can change this later from **Settings > App > Mode**.
+The first time you open the app, it asks where the vault lives. You can change this later from **Settings > Your data > App > Mode**.
 
 | Mode | For whom | What you need |
 |---|---|---|
@@ -36,7 +36,7 @@ In `%APPDATA%\safe`:
 - `impostazioni.json`: the mode, the folder and the server address, no secrets;
 - `logs\server.log`: the log of the built-in server.
 
-Uninstalling the app leaves the data in place. **Settings > App > Delete the vault** erases it.
+Uninstalling the app leaves the data in place. **Settings > Your data > App > Delete the vault** erases it.
 
 ## Security
 

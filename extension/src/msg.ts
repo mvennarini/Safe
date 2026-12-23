@@ -10,4 +10,6 @@ export async function ask<T = unknown>(op: string, data: Record<string, unknown>
 
 export interface Stato { server: string | null; phase: string; email: string | null; name: string | null; online: boolean }
 export interface Riga { id: string; title: string; username: string; site: string; totp: boolean; match: boolean }
-export interface Proposta { /** quale proposta: "salva" vale solo per questa */ n: string; kind: "salva" | "aggiorna"; site: string; username: string; title?: string }
+export interface Proposta { /** quale proposta: "salva" vale solo per questa */ n: string; kind: "salva" | "aggiorna" | "scegli"; /** "scegli": piu' voci possibili, decide la persona */ rows?: { id: string; title: string; username: string }[]; site: string; username: string; title?: string; /** Safe e' bloccata: prima si apre */ locked?: boolean }
+/** Cosa deve fare la finestrella aperta da una pagina o dal popup. */
+export interface Contesto { what: "sblocca" | "nuova"; site: string; url: string; nuova: boolean; tab?: number; frame?: number; subito: boolean; /** scelta dal menu: si chiede subito il dito, senza altri clic */ impronta: boolean }

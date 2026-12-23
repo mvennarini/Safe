@@ -768,7 +768,7 @@ export function api(o: Options): Route[] {
   };
   const icon: Handler = async (r) => {
     const { user } = me(r), url = str(r.query.get("url"), "url", 2000);
-    rate(`icona|${user.id}`, 120, 3600e3);
+    rate(`icona|${user.id}`, 900, 3600e3);
     const done = slot("icona", 8);
     try { const img = await fetchIcon(url, o.net); return new Raw(img.body, img.type); } finally { done(); }
   };
@@ -863,7 +863,7 @@ export function api(o: Options): Route[] {
       const { user, session } = me(r);
       return {
         devices: s.all("SELECT id, device, ip, created_at createdAt, seen_at seenAt, ended FROM sessions WHERE user_id = ? AND (ended IS NULL OR ended = 'password') ORDER BY seen_at DESC", user.id).map((d) => ({ ...d, current: d.id === session.id })),
-        audit: s.all("SELECT a.id, a.at, a.action, a.ip, a.detail, x.name actor FROM audit a LEFT JOIN users x ON x.id = a.actor WHERE a.actor = ? OR a.target = ? ORDER BY a.id DESC LIMIT 40", user.id, user.id),
+        audit: s.all("SELECT a.id, a.at, a.action, a.ip, a.detail, x.name actor, se.device FROM audit a LEFT JOIN users x ON x.id = a.actor LEFT JOIN sessions se ON se.id = a.session AND se.user_id = ? WHERE a.actor = ? OR a.target = ? ORDER BY a.id DESC LIMIT 100", user.id, user.id, user.id),
       };
     }],
     // avvisi letti: vale per tutti i dispositivi della persona

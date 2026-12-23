@@ -173,7 +173,7 @@ final class Host: NSObject, ObservableObject {
     let m = mode; shutdown()
     try? FileManager.default.removeItem(at: Settings.data(m))
     WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
-    Biometria.forget(m); Riempimento.clear()
+    Biometria.forget(m); Riempimento.erase()
     Settings.mode = nil; Settings.folder = nil; phase = .setup
   }
 }

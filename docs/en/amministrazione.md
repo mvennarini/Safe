@@ -122,7 +122,7 @@ The log records what happens, with date, who, to whom, IP address and any detail
 | Invite created, Role changed, Account suspended, Account reactivated, Account deleted | Administration |
 
 - Administrators see the last 200 events for the whole server, in Administration.
-- Each person sees the last 40 events that concern them, in Settings, Recent activity: useful for noticing sign-ins they do not recognize.
+- Each person sees the last 100 events that concern them, in Settings, Devices, Account activity: useful for noticing sign-ins they do not recognize.
 - Travel mode is never logged, on purpose: anyone looking at the phone at a checkpoint would read it there.
 - The log contains no passwords and no item contents. It contains names, IP addresses and, for invites, the label written by the person who invited.
 - Safe does not delete old events on its own: the log grows with the database.

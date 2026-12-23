@@ -37,7 +37,7 @@ export function GenControls({ o, up }: { o: GenOptions; up: Up }) {
 
         {o.mode === "random" ? <>
           <div className="gen2__sets" role="group" aria-label={t("Caratteri da usare", "Characters to use")}>
-            {([["lower", "abc", t("Minuscole", "Lowercase")], ["upper", "ABC", t("Maiuscole", "Uppercase")], ["digits", "123", t("Numeri", "Numbers")], ["symbols", "#$&", t("Simboli", "Symbols")]] as const).map(([k, g, l]) => <button key={k} type="button" className={`set${o[k] ? " is-on" : ""}`} aria-pressed={o[k]} disabled={o[k] && kinds === 1} onClick={() => up({ [k]: !o[k] })}><span className="set__g">{g}</span><span>{l}</span></button>)}
+            {([["lower", "abc", t("Minuscole", "Lowercase")], ["upper", "ABC", t("Maiuscole", "Uppercase")], ["digits", "123", t("Numeri", "Numbers")], ["symbols", "#$&", t("Simboli", "Symbols")]] as const).map(([k, g, l]) => <button key={k} type="button" className={`gset${o[k] ? " is-on" : ""}`} aria-pressed={o[k]} disabled={o[k] && kinds === 1} onClick={() => up({ [k]: !o[k] })}><span className="gset__g">{g}</span><span>{l}</span></button>)}
           </div>
           {o.symbols ? <div className="gen2__sym">
             <div className="gen2__symhead"><span>{t("Simboli ammessi", "Allowed symbols")} <em>{o.symbolSet.length}</em></span><span className="gen2__quick"><button type="button" className="hlink" onClick={() => up({ symbolSet: SYMBOLS })}>{t("Tutti", "All")}</button><button type="button" className="hlink" onClick={() => up({ symbolSet: COMMON_SYMBOLS })}>{t("Solo i più comuni", "Common only")}</button></span></div>

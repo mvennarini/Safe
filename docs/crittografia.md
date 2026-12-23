@@ -234,7 +234,15 @@ I gettoni di sessione (256 bit casuali) e quelli degli inviti si salvano come SH
 
 ## Offline
 
-IndexedDB contiene gli stessi blocchi cifrati del server, più la chiave segreta del dispositivo. Le modifiche in attesa sono cifrate con la chiave account. Se la stessa voce cambia in due posti, resta quella del server e l'altra diventa una copia.
+IndexedDB contiene gli stessi blocchi cifrati del server, allegati compresi, più la chiave segreta del dispositivo. Le modifiche in attesa sono cifrate con la chiave account. Se la stessa voce cambia in due posti, resta quella del server e l'altra diventa una copia.
+
+Durante la ricostruzione di un server il dispositivo tiene l'elenco di ciò che resta da caricare in un blocco cifrato con la chiave account nuova (contesto `ricostruzione|<persona>`). Ogni allegato si ricifra con una chiave e un id nuovi.
+
+## Passkey dei siti e arrivi
+
+Una passkey dei siti è una coppia ECDSA P-256 (ES256) creata sul dispositivo. La chiave privata sta nella voce (`passkeys`) e si cifra con lei; non entra mai nei link. L'attestazione è `none` e il contatore resta a zero, perché la stessa passkey vale su più dispositivi.
+
+L'estensione di sistema di iPhone e Mac non ha le chiavi del caveau. Quello che crea lo chiude per una chiave X25519 il cui segreto è `HKDF-SHA-512(chiave account, "safe/v1/arrivi", "seme", 32 byte)`: scambio con una chiave usa e getta, HKDF-SHA-256, AES-256-GCM. Il segreto arriva all'app solo a caveau aperto, che salva gli arrivi come voci e poi li cancella. Se la chiave dell'account cambia, il segreto di prima resta nel profilo cifrato, così gli arrivi in attesa si aprono ancora. Questo passaggio resta sul dispositivo ed è solo classico: non ha la parte post-quantistica usata per le condivisioni. Codice: `mac/Sources/Safe/Arrivi.swift`.
 
 ## Cosa vede il server
 

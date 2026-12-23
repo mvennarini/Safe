@@ -81,7 +81,7 @@ The Mac, Windows and Android apps (from 0.1.4) tell you when a new version is ou
 2. download the same kind of file you had installed;
 3. close Safe and install over it: your items stay where they are. With the portable Windows version, replace the program's folder.
 
-It is a good idea to make an [export](uso.md#exporting) before updating. The notice is turned off in **Settings > Updates**; what is asked and of whom is in [Security](sicurezza.md#new-versions-of-the-apps). A browser extension installed by hand does not tell you: update it the way you installed it.
+It is a good idea to make an [export](uso.md#exporting) before updating. The notice is turned off in **Settings > Behaviour > Updates**; what is asked and of whom is in [Security](sicurezza.md#new-versions-of-the-apps). A browser extension installed by hand does not tell you: update it the way you installed it.
 
 ## Rolling back
 

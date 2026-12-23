@@ -28,6 +28,12 @@ Puoi creare una cassaforte anche solo per te: serve, per esempio, per la modalit
 
 Limiti: al massimo 100 casseforti di cui sei proprietario, al massimo 200 persone per cassaforte, 20.000 voci e 16 MB di dati cifrati per cassaforte, 64 MB in totale per proprietario (gli allegati hanno uno spazio a parte, vedi [Uso quotidiano](uso.md)).
 
+## Condividere una cartella
+
+Nel menu della cartella (i tre puntini, o il tasto destro) c'è "Condividi": scegli con chi e con quale permesso. La cartella diventa una cassaforte condivisa con lo stesso nome, e le sue voci si spostano lì con le sottocartelle e gli allegati. Le voci della cartella che erano nel cestino restano tue. Se scegli una cassaforte che hai già, la cartella ci arriva dentro come cartella.
+
+Chi inviti vede anche le voci che aggiungerai lì in futuro. Se lo spostamento si interrompe, per esempio perché manca la rete, premi "Riprendi" nella stessa finestra: continua da dove era arrivato. Se l'hai chiusa, le voci non ancora spostate sono nella cartella di partenza: condividila di nuovo scegliendo la cassaforte già creata.
+
 ## Ruoli e permessi
 
 | Può... | Proprietario | Può modificare | Solo leggere |

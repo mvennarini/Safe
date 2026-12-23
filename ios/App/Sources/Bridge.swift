@@ -36,8 +36,14 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
             let list = try? JSONDecoder().decode([Credenziale].self, from: d) else { Riempimento.clear(); return replyHandler(false, nil) }
       Riempimento.enabled { on in
         guard on else { Riempimento.clear(); return replyHandler(false, nil) }
-        do { try Riempimento.write(list); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
+        do { try Riempimento.write(list, seed: self.seed(body)); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
       }
+    case "riempimento-arrivi":
+      // passkey e password nate nell'estensione: la pagina le salva nel caveau, poi dice quali togliere
+      guard let k = self.seed(body) else { return replyHandler(nil, say("Richiesta non valida.", "Invalid request.")) }
+      do { replyHandler(String(data: try JSONEncoder().encode(Riempimento.arrivals(seed: k)), encoding: .utf8), nil) } catch { replyHandler(nil, error.localizedDescription) }
+    case "riempimento-arrivati":
+      Riempimento.arrived(body["ids"] as? [String] ?? []); replyHandler(true, nil)
     case "riempimento-togli":
       Riempimento.clear(); replyHandler(true, nil)
     case "riempimento-stato":
@@ -92,6 +98,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
     }
   }
 
+  private func seed(_ body: [String: Any]) -> Data? { (body["seed"] as? String).flatMap { Data(base64URL: $0) }.flatMap { $0.count == 32 ? $0 : nil } }
+
   /** Svuota solo se negli appunti c'e' ancora il segreto copiato da Safe: quello che hai copiato dopo resta. */
   func clearClip() {
     clipTimer?.invalidate(); clipTimer = nil
@@ -122,13 +130,4 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
     host?.present(vc)
   }
   func download(_ d: WKDownload, didFailWithError e: Error, resumeData: Data?) { if let u = downloads.removeValue(forKey: d) { try? FileManager.default.removeItem(at: u.deletingLastPathComponent()) } }
-}
-
-extension Data {
-  init?(base64URL s: String) {
-    var b = s.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-    while b.count % 4 != 0 { b += "=" }
-    self.init(base64Encoded: b)
-  }
-  var base64URL: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
 }

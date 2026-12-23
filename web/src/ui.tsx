@@ -2,8 +2,9 @@ import { createPortal } from "react-dom";
 // Pezzi comuni dell'interfaccia.
 import { MARK, WORD, type Dot } from "./logo.ts";
 import { DotSecret, DotText } from "./dotfield.tsx";
-import { createContext, Fragment, memo, useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
+import { createContext, Fragment, memo, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from "react";
 import { encode } from "uqr";
+import { cipher } from "./cipher.ts";
 import * as engine from "./engine.ts";
 import { t } from "./i18n.ts";
 import { copy, guesses, level, levelName } from "./util.ts";
@@ -95,12 +96,14 @@ export function Title({ children, as: Tag = "h1" }: { children: string; as?: "h1
   const w = children.split(/\s+/).filter(Boolean);
   return <Tag className="rise" aria-label={children}>{w.map((x, i) => <Fragment key={i}><span className="rise__w" aria-hidden="true"><span style={css({ "--i": i })}>{x}</span></span>{i < w.length - 1 ? " " : null}</Fragment>)}</Tag>;
 }
-export function View({ title, lead, actions, children, className = "" }: { title: string; lead?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
-  return <div className={`view ${className}`}><header className="view__head"><div className="view__titles"><Title>{title}</Title>{lead ? <p className="view__lead">{lead}</p> : null}</div>{actions ? <div className="view__actions">{actions}</div> : null}</header>{children}</div>;
+export function View({ title, lead, actions, children, className = "", back }: { title: string; lead?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; back?: { label: string; go: () => void } }) {
+  return <div className={`view ${className}`}><header className="view__head"><div className="view__titles">{back ? <button type="button" className="textbtn view__back" onClick={back.go}><Icon name="back" size={16} />{back.label}</button> : null}<Title>{title}</Title>{lead ? <p className="view__lead">{lead}</p> : null}</div>{actions ? <div className="view__actions">{actions}</div> : null}</header>{children}</div>;
 }
 export function Btn({ kind = "ghost", icon, busy, sm, children, className = "", ...p }: { kind?: "primary" | "ghost" | "danger"; icon?: IconName; busy?: boolean; sm?: boolean } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" {...p} disabled={p.disabled || busy} aria-busy={busy} className={`btn btn--${kind}${sm ? " btn--sm" : ""} ${className}`}>{busy ? <span className="spin" aria-hidden="true" /> : icon ? <Icon name={icon} size={18} /> : null}{children}</button>;
 }
+/** Il pulsante principale in cima a ogni pagina, sempre nello stesso posto (.pagehead): si cambia qui e cambia ovunque. */
+export const PageAction = (p: ButtonHTMLAttributes<HTMLButtonElement>) => <Btn sm kind="primary" icon="plus" {...p} />;
 export const IconBtn = ({ icon, label, className = "", ...p }: { icon: IconName; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) => <button type="button" aria-label={label} data-tip={label} {...p} className={`icobtn ${className}`}><Icon name={icon} size={18} /></button>;
 /** Dentro le schermate d'accesso anche email e testo sono scritti a puntini (dotfield.tsx). */
 export const DotCtx = createContext(false);
@@ -206,22 +209,29 @@ export function folderColor(vault: string | undefined, folder: string | undefine
 export const Tile = ({ e, big }: { e: Entry; big?: boolean }) => { const d = e.data, img = !!iconImage(d.icon); return <span className={`tile${big ? " tile--big" : ""}${img ? " tile--img" : ""}`} style={css({ "--c": folderColor(e.vault, d.folder) ?? tint(d.title || "?") })} aria-hidden="true"><Glyph icon={d.icon} size={big ? 26 : 19} fallback={d.type === "login" ? ([...d.title.trim()][0] ?? "?").toUpperCase() : <Icon name={d.type} size={big ? 26 : 19} />} /></span>; };
 export const VaultDot = ({ v }: { v?: Vault }) => <i className="dot" style={css({ "--c": COLORS[v?.color ?? 0] ?? COLORS[0] })} />;
 
-/** Popover dei pulsanti a icona (21/12/2026, Michele: "come per la sidebar, altrimenti un utente nuovo non capisce cosa fa").
- *  Uno solo per tutta l'app, fuori da ogni contenitore: niente tagli dentro le schede che scorrono. Sopra se c'e' posto, se no sotto. */
+/** Il nome dei pulsanti a icona, con lo stesso effetto della barra laterale (22/12/2026, Michele: "identico in tutta l'app"):
+ *  compare sotto l'icona e si decifra; sopra se sotto non c'e' posto. Uno solo per tutta l'app, sopra anche alle finestre. */
 export function TipHost() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number; below: boolean; n: number } | null>(null), cur = useRef<Element | null>(null), tm = useRef(0);
+  const [tip, setTip] = useState<{ text: string; x: number; y: number; above: boolean; n: number; out?: boolean } | null>(null), cur = useRef<Element | null>(null), tm = useRef(0), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const hide = () => { clearTimeout(tm.current); cur.current = null; setTip(null); };
+    const hide = () => { clearTimeout(tm.current); cur.current = null; setTip((p) => p && { ...p, out: true }); tm.current = window.setTimeout(() => setTip(null), 170); };
     const over = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      const el = (e.target as Element).closest?.("[data-tip]"); if (el === cur.current) return;
-      hide(); if (!el || el.closest(".rail__item")) return; cur.current = el;
-      tm.current = window.setTimeout(() => { if (cur.current !== el || !el.isConnected) return; const r = el.getBoundingClientRect(), below = r.top < 48; setTip((p) => ({ text: el.getAttribute("data-tip") ?? "", x: r.left + r.width / 2, y: below ? r.bottom + 8 : r.top - 8, below, n: (p?.n ?? 0) + 1 })); }, 260);
+      const el = (e.target as Element).closest?.("[data-tip]") ?? null; if (el === cur.current) return;
+      if (cur.current) hide(); if (!el || el.closest(".rail__item")) return; clearTimeout(tm.current); cur.current = el;
+      tm.current = window.setTimeout(() => { if (cur.current !== el || !el.isConnected) { setTip(null); return; } const r = el.getBoundingClientRect(), above = r.bottom + 48 > innerHeight; setTip((p) => ({ text: el.getAttribute("data-tip") ?? "", x: r.left + r.width / 2, y: above ? r.top - 8 : r.bottom + 8, above, n: (p?.n ?? 0) + 1 })); }, 60);
     };
-    addEventListener("pointerover", over, true); addEventListener("pointerdown", hide, true); addEventListener("scroll", hide, true); addEventListener("keydown", hide, true);
-    return () => { removeEventListener("pointerover", over, true); removeEventListener("pointerdown", hide, true); removeEventListener("scroll", hide, true); removeEventListener("keydown", hide, true); };
+    const gone = () => { if (cur.current) hide(); };
+    addEventListener("pointerover", over, true); addEventListener("pointerdown", gone, true); addEventListener("scroll", gone, true); addEventListener("keydown", gone, true);
+    return () => { clearTimeout(tm.current); removeEventListener("pointerover", over, true); removeEventListener("pointerdown", gone, true); removeEventListener("scroll", gone, true); removeEventListener("keydown", gone, true); };
   }, []);
-  if (!tip || !tip.text) return null;
-  const x = Math.min(innerWidth - 12, Math.max(12, tip.x));
-  return createPortal(<div key={tip.n} className={`tip${tip.below ? " is-below" : ""}`} role="tooltip" style={{ left: x, top: tip.y }}>{tip.text}</div>, document.body);
+  // vicino ai bordi l'etichetta si sposta, la punta resta sull'icona
+  useLayoutEffect(() => {
+    const el = box.current; if (!el || !tip) return;
+    try { el.showPopover(); } catch { /* gia' aperto, o browser che non lo conosce */ }
+    const w = el.offsetWidth, left = Math.max(8, Math.min(innerWidth - w - 8, tip.x - w / 2)); el.style.left = `${left}px`; el.style.setProperty("--ax", `${tip.x - left}px`);
+    return cipher(el, { dur: 360 });
+  }, [tip?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!tip?.text) return null;
+  return createPortal(<div key={tip.n} ref={box} popover="manual" className={`tip${tip.above ? " is-above" : ""}${tip.out ? " is-out" : ""}`} role="tooltip" style={{ top: tip.y }}><span>{tip.text}</span></div>, document.body);
 }

@@ -4,6 +4,8 @@ export type { Role };
 export type Kind = "login" | "card" | "note" | "wifi" | "identity" | "document" | "bank" | "server" | "database" | "ssh" | "api" | "license";
 /** Un allegato: il file sta sul server cifrato con `key`, che vive solo qui dentro (quindi cifrata con la voce). */
 export interface Attachment { id: string; name: string; size: number; type: string; key: string }
+/** Una passkey (WebAuthn, P-256): byte in base64url. `key` e' la chiave privata, `user` l'identificativo che il sito da' all'account. */
+export interface Passkey { id: string; rpId: string; user: string; name: string; key: string; createdAt: number }
 export interface Field { label: string; value: string; hidden: boolean }
 /** Il contenuto di una voce. Viaggia e si conserva solo cifrato, tutto insieme: anche titolo e siti. */
 export interface Item {
@@ -13,7 +15,7 @@ export interface Item {
   extra?: Record<string, string>;
   /** Cartella dentro la cassaforte, annidata con "/": "Lavoro/Clienti". */ folder?: string;
   /** Ogni quanti giorni cambiare la password; scadenza di documenti e licenze (AAAA-MM-GG). */ rotate?: number; expires?: string;
-  files?: Attachment[];
+  files?: Attachment[]; passkeys?: Passkey[];
   /** Icona scelta: "i:nome" (una di quelle di Safe) oppure un'immagine piccola in data:image/webp;base64. */ icon?: string;
   fav?: boolean; tags?: string[]; createdAt: number; updatedAt: number; passwordAt?: number; trashedAt?: number; history?: { password: string; at: number }[];
   /** Cresce a ogni modifica: smaschera un server che rimanda una versione vecchia. */ n?: number;
@@ -35,4 +37,4 @@ export interface Prefs { autoLock: number; clearClipboard: number }
 /** suspicious: chiave o registro non tornano, si puo' solo rifiutare. twin: un'altra persona ha lo stesso nome. */
 export interface Offer { id: string; name: string; from: string; suspicious: boolean; twin: boolean }
 /** vaults: per ogni cassaforte l'ultima pagina del registro che ho verificato. n cresce a ogni salvataggio. */
-export interface Profile { /** cartelle vuote, per cassaforte: quelle con dentro qualcosa si ricavano dalle voci */ folders?: Record<string, string[]>; /** colore e icona delle cartelle, per cassaforte e percorso */ folderStyle?: Record<string, Record<string, { color?: number | string; icon?: string }>>; n: number; vaults: Record<string, string>; pins: Record<string, string>; recovery: string; prefs: Prefs; /** il cestino che si svuota da solo */ trash?: import("./trash.ts").TrashRule; seenReset?: number }
+export interface Profile { /** cartelle vuote, per cassaforte: quelle con dentro qualcosa si ricavano dalle voci */ folders?: Record<string, string[]>; /** colore e icona delle cartelle, per cassaforte e percorso */ folderStyle?: Record<string, Record<string, { color?: number | string; icon?: string }>>; n: number; vaults: Record<string, string>; pins: Record<string, string>; recovery: string; prefs: Prefs; /** il cestino che si svuota da solo */ trash?: import("./trash.ts").TrashRule; seenReset?: number; /** il seme degli arrivi, se la chiave dell'account e' cambiata: quelli in attesa si aprono ancora (vedi arrivalSeed) */ mail?: string }

@@ -30,7 +30,7 @@ try {
   const x3 = await person(); await x3.goto(`${URL_}/#chiave=${A.key}&email=anna@casa.it`); await x3.waitForTimeout(800); await L(x3, "Password principale").fill("sbagliatissima-davvero"); await btn(x3, "Continua").click(); await x3.waitForTimeout(2500);
   await a.waitForFunction(() => /non riuscito/.test(document.querySelector(".notices")?.textContent ?? ""), null, { timeout: 15000 }); await b2.locator(".notices").waitFor({ timeout: 15000 }); await shot(b2, "n2-tentativo"); await b2.setViewportSize({ width: 390, height: 844 }); await b2.waitForTimeout(800); await shot(b2, "n2-telefono"); await b2.setViewportSize({ width: 1360, height: 860 }); step("il tentativo fallito arriva a tutti e due");
   await btn(b2, "Ero io, ok").click(); await a.locator(".notices").waitFor({ state: "detached", timeout: 15000 }); step("letto su uno, sparisce anche sull'altro");
-  await nav(a, "Impostazioni"); await a.getByText("Attività dell'account").scrollIntoViewIfNeeded(); await a.waitForTimeout(600); await shot(a, "n3-impostazioni");
+  await nav(a, "Impostazioni"); await a.locator(".tabs").getByText("Dispositivi", { exact: true }).click(); await a.getByText("Attività dell'account").scrollIntoViewIfNeeded(); await a.waitForTimeout(600); await shot(a, "n3-impostazioni");
   // ---------- estensione ----------
   // pagina di accesso finta su un'altra porta
   const http = await import("node:http");

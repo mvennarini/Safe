@@ -68,6 +68,22 @@ Il pannello a sinistra (sul telefono si apre con il pulsante del menu) filtra l'
 
 L'elenco si ordina per nome (con le lettere a destra per saltare, come in una rubrica), per ultime modificate o per ultime create.
 
+### L'elenco diviso per cartelle
+
+Aprendo una cassaforte, o una cartella che ha sottocartelle, l'elenco si divide in sezioni: una per cartella, con la sua icona, il colore e il numero di voci. Le sottocartelle stanno sotto la loro, con una testata più piccola.
+
+- Le cartelle partono chiuse: un clic sulla testata le apre o le richiude, e Safe se lo ricorda su quel dispositivo. La freccia in fondo apre solo quella cartella.
+- Le icone a destra portano alla sezione. Una voce trascinata su una testata cambia cartella.
+- Dal menu di ordinamento si chiudono o si aprono tutte, e con "Dividi per cartella" si torna all'elenco unico dalla A alla Z.
+
+## Il tasto destro
+
+Il tasto destro su una voce dell'elenco apre le sue azioni senza aprire la scheda: copiare password, nome utente e codice 2FA, aprire il sito, modificare, mettere tra le preferite, spostare, condividere, spostare nel cestino. Se hai scelto più voci, le azioni valgono per tutte.
+
+### Icone e siti di molte voci
+
+Dopo un'importazione le voci hanno solo l'iniziale. Scegli le voci e premi "Icone e siti": Safe prende l'icona di ogni sito e la salva cifrata nelle voci. Dove non la trova puoi indicare un altro sito da cui prenderla, il link di un'immagine o una delle icone di Safe. Sotto ci sono le voci senza sito, con una proposta quando il nome è quello di un servizio noto: controllale prima di salvare, perché Safe propone la password su quel sito e sui suoi sottodomini.
+
 ## Selezionare più voci
 
 Cmd o Ctrl e clic aggiunge una voce alla scelta, Maiusc e clic sceglie un intervallo; dal menu di ordinamento c'è anche "Seleziona più voci". Sulle voci scelte puoi: spostarle in una cartella, aggiungerle o toglierle dalle preferite, aggiungere un'etichetta, spostarle nel cestino. Nel cestino: ripristinarle o eliminarle per sempre. Dopo preferite, etichette, cestino e ripristino compare per qualche secondo la possibilità di annullare.
@@ -171,7 +187,7 @@ Cosa protegge e cosa no: vedi [Sicurezza](sicurezza.md).
 Prima di un controllo alla frontiera, o in qualsiasi situazione in cui qualcuno potrebbe obbligarti a sbloccare il telefono: le casseforti che segni spariscono da tutti i tuoi dispositivi, anche dalla copia offline, finché non spegni la modalità. Chi guarda vede solo il resto, senza segni che manchi qualcosa.
 
 1. Metti ciò che vuoi nascondere in una cassaforte diversa dalla Personale (da Condivisi puoi crearne una anche solo per te). La Personale non si può nascondere.
-2. Impostazioni, Modalità viaggio: segna le casseforti da nascondere ("Sparisce in viaggio").
+2. Impostazioni, I tuoi dati, Modalità viaggio: segna le casseforti da nascondere ("Sparisce in viaggio").
 3. "Attiva la modalità viaggio", con conferma di password o passkey. Se ci sono modifiche non ancora sincronizzate in quelle casseforti, Safe chiede di aspettare che partano.
 4. Controlla che ogni dispositivo si sia sincronizzato: uno spento o offline tiene le casseforti finché non torna in rete.
 5. Al ritorno: "Spegni la modalità viaggio", di nuovo con password o passkey. Le casseforti tornano intere.
@@ -194,7 +210,7 @@ Quando copi un dato segreto (password, codice 2FA, numero e CVV della carta, cam
 
 ## Riempimento automatico nelle app
 
-Nelle app per Android, iPhone, iPad e Mac, Safe può riempire le password nelle altre app e nei siti al posto del gestore del sistema: **Impostazioni > Riempimento automatico > Attiva**. Tocchi il campo di accesso, scegli Safe, dai l'impronta o il volto e scegli la voce. Su Android, dopo un accesso nuovo, Safe propone anche di salvare la password. Dettagli nelle guide delle app: [Android](app-android.md#il-riempimento-automatico), [iPhone e iPad](app-iphone.md#il-riempimento-automatico), [Mac](app-mac.md#il-riempimento-automatico). Nel browser c'è [l'estensione](estensione.md).
+Nelle app per Android, iPhone, iPad e Mac, Safe può riempire le password nelle altre app e nei siti al posto del gestore del sistema: **Impostazioni > Comportamento > Riempimento automatico > Attiva**. Tocchi il campo di accesso, scegli Safe, dai l'impronta o il volto e scegli la voce. Su iPhone, iPad e Mac crea e usa anche le passkey dei siti. Su Android e su iOS 26.2 o successivo, dopo un accesso nuovo, Safe propone anche di salvare la password. Dettagli nelle guide delle app: [Android](app-android.md#il-riempimento-automatico), [iPhone e iPad](app-iphone.md#il-riempimento-automatico), [Mac](app-mac.md#il-riempimento-automatico). Nel browser c'è [l'estensione](estensione.md).
 
 ## Uso offline e sincronizzazione
 
@@ -202,10 +218,15 @@ Safe tiene su ogni dispositivo una copia degli stessi blocchi cifrati che ha il 
 
 - aprire l'app (dopo averla aperta almeno una volta online) e sbloccarla con la password o con una passkey che apre Safe;
 - leggere, cercare, copiare, vedere i codici 2FA;
+- aprire gli allegati che il dispositivo ha già scaricato;
 - creare, modificare, spostare nel cestino ed eliminare voci, spostarle fra cartelle e fra casseforti (se non hanno allegati);
 - usare il generatore e i controlli locali della pagina Salute.
 
-Senza rete **non** puoi: aprire o caricare allegati, creare o chiudere link, scaricare icone, controllare le password violate, cambiare la modalità viaggio, gestire casseforti e persone, vedere i dispositivi, amministrare. Il primo accesso su un dispositivo nuovo richiede la rete.
+Senza rete **non** puoi: caricare allegati o aprire quelli non ancora scaricati, creare o chiudere link, scaricare icone, controllare le password violate, cambiare la modalità viaggio, gestire casseforti e persone, vedere i dispositivi, amministrare. Il primo accesso su un dispositivo nuovo richiede la rete.
+
+**Gli allegati.** Dopo ogni sincronizzazione Safe scarica da sola gli allegati che mancano, cifrati come stanno sul server, fino a 1 GB per dispositivo. Impostazioni, I tuoi dati, "Copia su questo dispositivo" dice quante voci e quanti allegati ci sono. Quelli che nessuna voce usa più vengono tolti. L'estensione per i browser tiene solo le voci.
+
+**Se il server si rompe** e non hai una sua copia, da qualsiasi dispositivo con tutto dentro lo puoi ricostruire: vedi [Copie e ripristino](copie-e-ripristino.md#ricostruire-il-server-da-un-dispositivo).
 
 Le modifiche fatte offline restano in una coda sul dispositivo, cifrate con la chiave del tuo account, e partono da sole: quando torna la rete, quando riapri l'app, quando il server avvisa che c'è qualcosa di nuovo. Lo stato in basso a sinistra mostra quante sono "in attesa".
 
@@ -225,8 +246,8 @@ Il funzionamento interno è in [Architettura](architettura.md).
 Safe ti avvisa di quello che succede al tuo account, su tutti i dispositivi collegati: un nuovo accesso (con il dispositivo e l'indirizzo IP), un tentativo con la password sbagliata, la password giusta con il codice 2FA sbagliato, un accesso con il kit di recupero, il cambio della password principale o dell'app 2FA, codici di riserva o kit nuovi, passkey aggiunte o tolte, un dispositivo scollegato, e quello che fa un amministratore sul tuo account (reset della password, sospensione, cambio di ruolo).
 
 - **In cima all'app**: un riquadro "Novità sul tuo account" con gli avvisi non letti. **Ero io, ok** li segna come letti su tutti i dispositivi; **Controlla i dispositivi** porta alle impostazioni, dove puoi scollegare quello che non riconosci. I tentativi falliti e gli accessi insoliti sono in rosso.
-- **Come notifica del sistema**: nelle app per Mac, Windows, iPhone e Android, e nell'estensione per i browser. Nel browser serve il permesso: Impostazioni, Attività dell'account, Notifiche del sistema, **Attiva**.
-- **In Impostazioni, Attività dell'account**: gli ultimi 30 avvisi, con data e ora.
+- **Come notifica del sistema**: nelle app per Mac, Windows, iPhone e Android, e nell'estensione per i browser. Nel browser serve il permesso: Impostazioni, Dispositivi, Attività dell'account, Notifiche del sistema, **Attiva**.
+- **In Impostazioni, Dispositivi, Attività dell'account**: le ultime righe, e con **Vedi tutto** tutte quelle conservate, divise per giorno. Righe uguali una dopo l'altra diventano una sola con il conto.
 
 Quello che fai da un dispositivo non viene segnalato a quel dispositivo, solo agli altri. Su un dispositivo appena collegato gli avvisi vecchi compaiono nell'elenco ma non suonano come notifiche.
 

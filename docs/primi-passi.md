@@ -137,7 +137,7 @@ Il gestore si riconosce dal contenuto del file, non dal nome. Arrivano accessi, 
 
 **Cosa non arriva**: le passkey (si creano di nuovo su ogni sito) e gli allegati, che Safe conta e ti segnala; i file cifrati, che Safe riconosce spiegando come rifare l'esportazione.
 
-Prima di importare Safe dice quante voci ha trovato e quante ci sono già (stesso tipo, nome, utente e password): quelle si saltano. Se puoi scrivere in più casseforti, scegli dove metterle.
+Prima di importare Safe dice quante voci ha trovato e quante ci sono già (stesso tipo, nome, utente e password): quelle si saltano. Salta anche gli accessi che hai già con un altro nome, se sito, utente e password sono gli stessi e il file non contiene altro (note, 2FA, campi). Con **Dove** scegli la cassaforte e la cartella in cui metterle, anche nuova; le cartelle del file vengono ricreate lì dentro.
 
 **Dopo l'importazione elimina il file esportato dall'altro gestore**: contiene le password in chiaro.
 

@@ -8,7 +8,7 @@ Il codice sta nella cartella [`ios/`](../ios) del repository. Serve iOS 17 o suc
 
 ## Le tre modalità
 
-Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **Impostazioni > App > Modalità**.
+Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **Impostazioni > I tuoi dati > App > Modalità**.
 
 | Modalità | Per chi | Cosa serve |
 |---|---|---|
@@ -25,17 +25,20 @@ La cartella è la stessa dell'app per Mac e per Windows: un caveau può stare su
 - **Le copie di sicurezza dell'iPhone.** Nella copia di iCloud o del computer entra il caveau cifrato, non la chiave segreta: su un iPhone ripristinato si rientra con la password principale e la chiave segreta del kit. Tieni il kit in un posto sicuro.
 - **Il blocco.** Il caveau si blocca se l'app resta in secondo piano più di un minuto. Nelle app recenti il contenuto è coperto.
 - **I file.** Esportazioni e foglio di recupero si salvano con il foglio di condivisione.
-- **Eliminazione.** Il caveau locale si cancella da **Impostazioni > App**. In modalità server, **Impostazioni > Account > Elimina l'account** cancella l'account dal server, come chiede l'App Store.
+- **Eliminazione.** Il caveau locale si cancella da **Impostazioni > I tuoi dati > App**. In modalità server, **Impostazioni > I tuoi dati > Account > Elimina l'account** cancella l'account dal server, come chiede l'App Store.
 
 ## Il riempimento automatico
 
 Safe può essere il fornitore di password del sistema, come Password di Apple:
 
-- **Attivarlo.** In Safe, **Impostazioni > Riempimento automatico > Attiva**: da iOS 18 il sistema chiede subito se usare Safe; su iOS 17 apre **Impostazioni > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Attivarlo.** In Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: da iOS 18 il sistema chiede subito se usare Safe; su iOS 17 apre **Impostazioni > Generali > Riempimento automatico e password**, dove accendi Safe.
 - **Riempire.** In un campo di accesso, tocca **Password** sopra la tastiera (o il suggerimento con il nome utente) e scegli Safe. Dopo Face ID o Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Face ID o Touch ID.
-- **Salvare.** Il sistema non offre ai fornitori di altri la proposta di salvataggio: una password nuova la salvi in Safe, dove c'è anche il generatore.
+- **Passkey.** Quando un sito propone di creare una passkey scegli Safe: finisce nella voce di quel sito, o in una nuova, e vale da subito per accedere. La chiave privata sta dentro la voce, cifrata, e arriva sugli altri tuoi dispositivi. Nella scheda della voce la vedi e la puoi togliere.
+- **Salvare.** Da iOS 26.2, dopo un accesso o un'iscrizione, il sistema propone di salvare la password in Safe, o di aggiornare quella che c'è. Sulle versioni precedenti il sistema non lo offre ai gestori di altri: la salvi in Safe, dove c'è anche il generatore.
 
-**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti) chiuso come lo sblocco biometrico: AES-256-GCM con una chiave nata da uno scambio ECDH con una chiave del Secure Enclave che si usa solo con i volti o le impronte registrati oggi. L'elenco sta nel contenitore condiviso fra l'app e la sua estensione "Riempimento", si aggiorna a ogni modifica e si tiene solo se Safe è il fornitore scelto. Nel registro dei suggerimenti del sistema vanno solo siti e nomi utente, mai le password. Uscire dal caveau o cambiare modalità cancella tutto.
+**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti, passkey) chiuso come lo sblocco biometrico: AES-256-GCM con una chiave nata da uno scambio ECDH con una chiave del Secure Enclave che si usa solo con i volti o le impronte registrati oggi. L'elenco sta nel contenitore condiviso fra l'app e la sua estensione "Riempimento", si aggiorna a ogni modifica e si tiene solo se Safe è il fornitore scelto. Nel registro dei suggerimenti del sistema vanno solo siti e nomi utente, mai le password né le chiavi delle passkey. Uscire dal caveau o cambiare modalità cancella tutto.
+
+**Cosa nasce fuori dall'app.** L'estensione non ha le chiavi del caveau. Una passkey o una password nuova la chiude per una chiave che si riapre solo a caveau sbloccato, e la lascia in attesa: entra fra le tue voci la prossima volta che apri Safe. Fino a quel momento c'è solo su questo dispositivo, quindi dopo aver creato una passkey apri Safe appena puoi. Dettagli in [Crittografia](crittografia.md).
 
 **Le build con il riempimento.** L'estensione ha bisogno di una capacità che Apple concede solo con un profilo dell'account sviluppatore (App Group e "AutoFill Credential Provider"). Nelle build senza, la riga non compare nelle impostazioni e il resto dell'app è uguale. Vedi più sotto come si costruisce.
 

@@ -17,7 +17,7 @@ L'app non è firmata con un certificato Microsoft. Al primo avvio Windows SmartS
 
 ## Le tre modalità
 
-Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **Impostazioni > App > Modalità**.
+Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **Impostazioni > I tuoi dati > App > Modalità**.
 
 | Modalità | Per chi | Cosa serve |
 |---|---|---|
@@ -36,7 +36,7 @@ In `%APPDATA%\safe`:
 - `impostazioni.json`: la modalità, la cartella e l'indirizzo del server, niente segreti;
 - `logs\server.log`: il registro del server interno.
 
-Disinstallando l'app i dati restano. **Impostazioni > App > Elimina il caveau** li cancella.
+Disinstallando l'app i dati restano. **Impostazioni > I tuoi dati > App > Elimina il caveau** li cancella.
 
 ## Sicurezza
 

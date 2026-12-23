@@ -48,7 +48,7 @@ Queste cose oggi non ci sono. Se ti servono, Safe non è ancora lo strumento giu
 - **Nessuna certificazione** di alcun ente.
 - Nessun gruppo di utenti, nessun SSO, nessuna API pubblica documentata per integrazioni esterne (l'API esiste ma è quella interna dell'app, descritta in [Architettura](architettura.md)).
 - Nessuna importazione da file cifrati di altri gestori (l'esportazione cifrata di Bitwarden, quella PGP di Proton Pass, il database `.kdbx` di KeePass): Safe li riconosce e dice come rifare l'esportazione. Le passkey e gli allegati degli altri gestori non si importano.
-- Le passkey salvate nelle voci (per entrare nei siti) non sono gestite: Safe usa le passkey solo per entrare in Safe.
+- Le passkey dei siti si creano e si usano con le app per iPhone, iPad e Mac; su Android, su Windows e nell'estensione per i browser si vedono ma non si usano ancora. L'estensione PRF delle passkey non è supportata.
 
 ## Stato del progetto
 

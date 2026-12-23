@@ -3,8 +3,8 @@
 let conn: Promise<IDBDatabase> | null = null;
 function base() {
   return (conn ??= new Promise((ok, no) => {
-    const r = indexedDB.open("safe", 1);
-    r.onupgradeneeded = () => { r.result.createObjectStore("kv"); r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("outbox", { keyPath: "id" }); };
+    const r = indexedDB.open("safe", 2);
+    r.onupgradeneeded = (e) => { if (e.oldVersion < 1) { r.result.createObjectStore("kv"); r.result.createObjectStore("items", { keyPath: "id" }); r.result.createObjectStore("outbox", { keyPath: "id" }); } r.result.createObjectStore("files"); };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); conn = null; }; ok(r.result); };
     r.onerror = () => no(r.error);
   }));
@@ -23,4 +23,15 @@ export async function write(f: (store: (s: S) => IDBObjectStore) => void | Promi
   await end;
 }
 export const set = (k: string, v: unknown) => write((s) => { s("kv").put(v, k); });
-export const wipe = () => write((s) => { s("kv").clear(); s("items").clear(); s("outbox").clear(); });
+/** Svuota tutto tranne gli allegati e, nello stesso momento, scrive cio' che resta: o entrambe le cose o nessuna. */
+export const restart = (keep: Record<string, unknown>) => write((s) => { s("kv").clear(); s("items").clear(); s("outbox").clear(); for (const [k, v] of Object.entries(keep)) s("kv").put(v, k); });
+export const wipe = async () => { await restart({}); await files.clear(); };
+/** Gli allegati, cifrati come sul server (la chiave di ognuno sta dentro la sua voce). In transazioni loro: possono essere grandi. */
+const fileStore = async (mode: IDBTransactionMode) => (await base()).transaction("files", mode).objectStore("files");
+export const files = {
+  get: async (id: string) => { const b = await done((await fileStore("readonly")).get(id)) as ArrayBuffer | undefined; return b ? new Uint8Array(b) : null; },
+  put: async (id: string, data: Uint8Array) => { await done((await fileStore("readwrite")).put(data.slice().buffer, id)); },
+  drop: async (id: string) => { await done((await fileStore("readwrite")).delete(id)); },
+  ids: async () => new Set(await done((await fileStore("readonly")).getAllKeys()) as string[]),
+  clear: async () => { await done((await fileStore("readwrite")).clear()); },
+};

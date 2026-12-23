@@ -2,9 +2,10 @@
 
 *[Read in English](en/copie-e-ripristino.md)*
 
-Due cose diverse:
+Tre cose diverse:
 
 - le **copie del server** (database e `server.key`), che servono a chi gestisce l'installazione se la macchina si rompe;
+- la **ricostruzione da un dispositivo**, per quando la copia del server non c'è;
 - l'**esportazione** dall'app, che ogni persona può fare delle proprie voci.
 
 ## Cosa c'è nella cartella dei dati
@@ -150,6 +151,26 @@ Non tornano invece: account, inviti, cambi di password, passkey, casseforti e co
 ### Spostare Safe su un'altra macchina
 
 È un ripristino: copia un database coerente (l'ultima copia in `backup/`, oppure ferma Safe e copia `safe.db`) e `server.key` sulla macchina nuova, con gli stessi permessi. Se l'indirizzo (`SAFE_URL`) resta lo stesso, per le persone non cambia niente. Se cambia, le passkey legate al vecchio indirizzo non funzionano più e l'app installata va reinstallata dal nuovo indirizzo: vedi [Risoluzione dei problemi](risoluzione-problemi.md).
+
+## Ricostruire il server da un dispositivo
+
+È la strada quando il server si è rotto e **non c'è una sua copia**, o manca `server.key`. Ogni dispositivo collegato tiene voci e allegati, cifrati: da uno di questi si ricarica tutto su un server vuoto.
+
+1. Non uscire da Safe sul dispositivo e non cancellare i dati del sito o dell'app: quella copia è ciò che serve.
+2. Avvia un Safe vuoto **allo stesso indirizzo**: il browser lega la copia all'indirizzo. Nelle app per telefono e computer l'indirizzo si può anche cambiare.
+3. Apri Safe e sbloccala: l'app avvisa che il server è vuoto. Vai in Impostazioni, I tuoi dati, "Ricostruisci".
+4. Scrivi il codice di avvio, che è nel registro del server nuovo (`docker compose logs safe`), e la tua password principale.
+5. Inquadra il nuovo codice 2FA e salva il foglio nuovo. Poi Safe carica voci, cartelle, casseforti e allegati. Se la chiudi a metà riprende da dove era rimasta.
+
+**Cosa cambia.** È un account nuovo con la stessa email e la stessa password: chiave segreta, codice 2FA, codici di riserva e kit di recupero sono altri, e il foglio vecchio non vale più. Le passkey per entrare in Safe si aggiungono di nuovo; quelle dei siti, salvate nelle voci, restano.
+
+**Le altre persone.** Mandi loro un invito dal server nuovo. Non devono aprirlo come link: lo incollano in Impostazioni, I tuoi dati, "Ricostruisci" sul loro dispositivo, così anche le loro voci tornano. Le casseforti condivise le ricrea chi ne era proprietario, che poi invita di nuovo; chi ne era solo membro ne ricarica una sua, con "(copia)" nel nome.
+
+**Gli altri tuoi dispositivi** hanno ancora l'account di prima: quando la ricostruzione è finita e hai controllato che ci sia tutto, esci e rientra con il foglio nuovo.
+
+**Cosa non torna:** gli allegati che il dispositivo non aveva ancora scaricato (Safe li elenca prima di cominciare), i link a tempo, il registro delle attività, le casseforti nascoste dalla modalità viaggio.
+
+Non sostituisce le copie del server. Le cancellazioni si sincronizzano: una voce eliminata per errore sparisce anche dai dispositivi, mentre una copia di ieri ce l'ha ancora.
 
 ## Esportare dall'app
 

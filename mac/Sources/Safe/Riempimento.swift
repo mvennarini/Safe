@@ -17,44 +17,59 @@ struct Credenziale: Codable, Identifiable, Hashable {
   let sites: [String]
   /** I siti che valgono anche su una pagina http (gli elenchi scritti da versioni vecchie non ce l'hanno). */
   var http: [String]? = nil
+  var passkeys: [Chiave]? = nil
+  /** In una cassaforte di sola lettura: si riempie, ma non si aggiorna. */
+  var ro: Bool? = nil
 }
 
 enum Riempimento {
-  private struct Stored: Codable { let chip: Data; let peer: Data; let box: Data }
+  /** mail: la chiave pubblica per cui si chiudono gli arrivi (vedi Arrivi.swift); manca negli elenchi scritti da versioni vecchie. */
+  private struct Stored: Codable { let chip: Data; let peer: Data; let box: Data; var mail: Data? = nil }
   private static let aad = Data("safe/riempimento/v1".utf8)
 
   /** Il gruppo di app condiviso con l'estensione: lo scrive la build nell'Info.plist (SafeGruppo); senza, niente riempimento. */
   static var group: String? { (Bundle.main.object(forInfoDictionaryKey: "SafeGruppo") as? String).flatMap { $0.isEmpty ? nil : $0 } }
-  private static var file: URL? {
-    group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?.appendingPathComponent("riempimento.json")
-  }
+  private static var folder: URL? { group.flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) } }
+  private static var file: URL? { folder?.appendingPathComponent("riempimento.json") }
+  private static var mailbox: URL? { folder?.appendingPathComponent("arrivi", isDirectory: true) }
   /** Questa build ha l'estensione e il contenitore condiviso, e il dispositivo ha il Secure Enclave. */
   static var ready: Bool { file != nil && SecureEnclave.isAvailable }
   static var present: Bool { file.map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
 
   /** Safe e' scelta come fornitore di password nelle impostazioni di sistema. */
   static func enabled(_ done: @escaping (Bool) -> Void) {
+    #if targetEnvironment(simulator)
+    done(true) // al simulatore manca il servizio che lo sa, e risponderebbe sempre di no
+    #else
     ASCredentialIdentityStore.shared.getState { s in DispatchQueue.main.async { done(s.isEnabled) } }
+    #endif
   }
 
   // ---------- l'app: scrive e cancella ----------
 
   /** Non chiede l'impronta: si chiude con la parte pubblica di una chiave nuova del chip. */
-  static func write(_ list: [Credenziale]) throws {
+  static func write(_ list: [Credenziale], seed: Data?) throws {
     guard let file else { throw msg(say("Il riempimento automatico non è disponibile in questa versione.", "AutoFill is not available in this version.")) }
     var err: Unmanaged<CFError>?
-    guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], &err) else { throw err!.takeRetainedValue() as Error }
-    let chip = try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: ac)
+    #if targetEnvironment(simulator)
+    let flags: SecAccessControlCreateFlags = [.privateKeyUsage] // il simulatore non sa fare chiavi legate al volto: solo per le prove
+    #else
+    let flags: SecAccessControlCreateFlags = [.privateKeyUsage, .biometryCurrentSet]
+    #endif
+    guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, flags, &err) else { throw err!.takeRetainedValue() as Error }
+    try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: ac), mail: seed.map(Arrivi.pub), file: file)
+    identities(list)
+  }
+  private static func store(_ list: [Credenziale], chip: SecureEnclave.P256.KeyAgreement.PrivateKey, mail: Data?, file: URL) throws {
     let eph = P256.KeyAgreement.PrivateKey()
     let box = try AES.GCM.seal(try JSONEncoder().encode(list), using: key(try eph.sharedSecretFromKeyAgreement(with: chip.publicKey)), authenticating: aad).combined!
-    let data = try JSONEncoder().encode(Stored(chip: chip.dataRepresentation, peer: eph.publicKey.rawRepresentation, box: box))
+    let data = try JSONEncoder().encode(Stored(chip: chip.dataRepresentation, peer: eph.publicKey.rawRepresentation, box: box, mail: mail))
     #if os(iOS)
     try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     #else
     try data.write(to: file, options: [.atomic])
     try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     #endif
-    identities(list)
   }
 
   /** Toglie la scatola e i suggerimenti di sistema. */
@@ -62,18 +77,45 @@ enum Riempimento {
     if let file { try? FileManager.default.removeItem(at: file) }
     ASCredentialIdentityStore.shared.removeAllCredentialIdentities(nil)
   }
+  /** Come clear(), e via anche gli arrivi di questo caveau: si usa quando il caveau si elimina davvero. */
+  static func erase() {
+    if let m = stored?.mail, let mailbox { Arrivi.removeAll(to: m, dir: mailbox) }
+    clear()
+  }
+  private static var stored: Stored? { file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Stored.self, from: $0) } }
+
+  // ---------- gli arrivi: li scrive l'estensione, li prende la pagina a caveau aperto ----------
+  static func arrivals(seed: Data) throws -> [Arrivo] { try mailbox.map { try Arrivi.list(seed: seed, dir: $0) } ?? [] }
+  static func arrived(_ ids: [String]) { if let mailbox { Arrivi.remove(ids, dir: mailbox) } }
+  static func deposit(_ a: Arrivo) throws {
+    guard let mailbox, let to = stored?.mail else { throw msg(say("Apri Safe e sblocca il caveau una volta: poi potrai salvare anche da qui.", "Open Safe and unlock your vault once: then you can save from here too.")) }
+    try Arrivi.put(a, to: to, dir: mailbox)
+  }
+  /** Dopo una passkey o una password nuova l'elenco si aggiorna subito, senza aspettare che si apra Safe: chiudere non chiede l'impronta. */
+  static func update(_ list: [Credenziale]) throws {
+    guard let file, let s = stored else { return }
+    try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: s.chip), mail: s.mail, file: file)
+    identities(list)
+  }
 
   /** I suggerimenti sopra la tastiera (iPhone) e nei campi (Mac): sito e nome utente, mai la password. */
   private static func identities(_ list: [Credenziale]) {
-    let ids = list.flatMap { c in
-      (Set(c.sites.compactMap(siteHost)).map { "https://" + $0 } + Set((c.http ?? []).compactMap(siteHost)).map { "http://" + $0 }).map { h in
-        // con lo schema: una password di un sito https non si suggerisce sulla copia http dello stesso indirizzo
-        ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: h, type: .URL), user: c.username, recordIdentifier: c.id)
-      }
+    let ids: [ASPasswordCredentialIdentity] = list.filter { !$0.password.isEmpty }.flatMap { c -> [ASPasswordCredentialIdentity] in
+      // con lo schema: una password di un sito https non si suggerisce sulla copia http dello stesso indirizzo
+      let https = Set(c.sites.compactMap(siteHost)).map { "https://" + $0 }, http = Set((c.http ?? []).compactMap(siteHost)).map { "http://" + $0 }
+      return (https + http).map { ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: $0, type: .URL), user: c.username, recordIdentifier: c.id) }
     }
     ASCredentialIdentityStore.shared.getState { s in
       guard s.isEnabled else { return }
-      ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: ids, completion: nil)
+      if #available(iOS 17.0, macOS 14.0, *) {
+        let keys = list.flatMap { c in
+          (c.passkeys ?? []).compactMap { p -> ASPasskeyCredentialIdentity? in
+            guard let id = Data(base64URL: p.id), let user = Data(base64URL: p.user) else { return nil }
+            return ASPasskeyCredentialIdentity(relyingPartyIdentifier: p.rpId, userName: p.name.isEmpty ? c.title : p.name, credentialID: id, userHandle: user, recordIdentifier: c.id)
+          }
+        }
+        Task { try? await ASCredentialIdentityStore.shared.replaceCredentialIdentities(ids + keys as [any ASCredentialIdentity]) }
+      } else { ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: ids, completion: nil) }
     }
   }
 
@@ -112,7 +154,9 @@ enum Riempimento {
     return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
   }
   static func host(_ s: ASCredentialServiceIdentifier) -> String? {
-    siteHost(s.identifier).map { s.type == .URL && s.identifier.lowercased().hasPrefix("http://") ? "http://" + $0 : $0 }
+    // un'app senza sito associato: il suo identificativo non e' un dominio e non deve sembrarlo
+    if #available(iOS 26.2, macOS 26.2, *), s.type == .app { return nil }
+    return siteHost(s.identifier).map { s.type == .URL && s.identifier.lowercased().hasPrefix("http://") ? "http://" + $0 : $0 }
   }
 
   /** La Public Suffix List (nativa/suffissi.txt, la stessa di web ed estensione): dice dove finisce il dominio di un proprietario. */

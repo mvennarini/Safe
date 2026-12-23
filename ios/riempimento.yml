@@ -23,6 +23,8 @@ targets:
     platform: iOS
     sources:
       - path: ../mac/Sources/Safe/Riempimento.swift
+      - path: ../mac/Sources/Safe/Arrivi.swift
+      - path: ../mac/Sources/Safe/Passkey.swift
       - path: ../mac/Estensione
       - path: App/Sources/Lingua.swift
       - path: ../nativa/suffissi.txt
@@ -43,7 +45,11 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).Fornitore
           NSExtensionAttributes:
             ASCredentialProviderExtensionShowsConfigurationUI: true
-            ASCredentialProviderExtensionCapabilities: { ProvidesPasswords: true }
+            ASCredentialProviderExtensionCapabilities:
+              ProvidesPasswords: true
+              ProvidesPasskeys: true
+              # da iOS 26.2: le password nuove si salvano in Safe dalla finestra del sistema
+              SupportsSavePasswordCredentials: true
     entitlements:
       path: Riempimento/Riempimento.entitlements
       properties:

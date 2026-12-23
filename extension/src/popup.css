@@ -36,3 +36,7 @@ h1 { margin: .2rem 0 -.3rem; font: 600 1.25rem/1.2 var(--display); }
 
 .warn { display: grid; gap: .45rem; padding: .8rem .85rem; border: 1px solid var(--danger); border-radius: 12px; background: var(--surface); animation: up .35s var(--ease) both; } .warn b { font: 600 .95rem/1.3 var(--display); } .warn p { margin: 0; color: var(--ink-2); font-size: .84rem; overflow-wrap: anywhere; }
 .warn__acts { display: flex; gap: .4rem; } .warn__acts .btn { flex: 1; }
+
+.once { display: flex; gap: .65rem; align-items: flex-start; font-size: .9rem; cursor: pointer; } .once input { appearance: none; flex: none; width: 1.15rem; height: 1.15rem; margin: .12rem 0 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); display: grid; place-items: center; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.once input:checked { background: var(--ink); border-color: var(--ink); } .once input:checked::after { content: ""; width: .32rem; height: .58rem; margin-top: -.12rem; border: solid #0a0b0b; border-width: 0 2px 2px 0; transform: rotate(45deg); } .once input:focus-visible { outline: 2px solid #6b7173; outline-offset: 2px; }
+.once small { display: block; color: var(--muted); font-size: .78rem; line-height: 1.4; }

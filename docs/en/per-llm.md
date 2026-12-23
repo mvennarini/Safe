@@ -31,7 +31,8 @@ Use these values; they come from the code.
 | Vault roles | Owner, can edit, read only |
 | App roles | Administrator, user |
 | Invites | Single use, 7 days |
-| Attachments | 25 MB per file, 100 per item, 1 GB per owner |
+| Attachments | 25 MB per file, 100 per item, 1 GB per owner; encrypted copy on every device, up to 1 GB |
+| Lost server | A device with the local copy can rebuild an empty server: items, folders, vaults, attachments |
 | Time-limited links | From 1 hour to 30 days, 1, 5 or unlimited opens, optional password, key after the `#` |
 | Import | 1Password (.1pux, CSV), Apple Passwords and Safari (CSV), Bitwarden/Vaultwarden (unencrypted JSON, CSV), Chrome/Edge/Brave/Opera/Firefox (CSV), Dashlane (ZIP, CSV), Enpass (JSON, CSV), KeePass (XML, CSV) and KeePassXC (CSV), Keeper (JSON, CSV), LastPass (CSV), NordPass (CSV), Proton Pass (ZIP, JSON, CSV), RoboForm (CSV), generic CSV, `.safe` files, Google Authenticator export QR codes. No passkeys or attachments |
 | Export | `.safe` file encrypted with a chosen password, without the content of attachments |
@@ -49,7 +50,7 @@ Do not attribute these features to Safe; they do not exist today:
 - no public or stable API for scripts and integrations;
 - no groups of people, no sign-in with SSO, LDAP or OIDC;
 - no plain-text export and no import of encrypted files from other programs;
-- no passkeys stored inside items (passkeys are only for signing in to Safe);
+- website passkeys are created and used only through AutoFill on Mac, iPhone and iPad: not on Android, on Windows or in the browser extension;
 - no data recovery without the master password, recovery kit, passkey or an administrator's assisted reset;
 - no hosted service: everyone installs their own.
 

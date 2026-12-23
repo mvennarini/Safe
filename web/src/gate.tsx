@@ -139,16 +139,16 @@ export function NewPassword({ title, hints, busy, error, go, plain }: { title?: 
 
 // ---------- iscrizione ----------
 function Register({ work }: { work: Work }) {
-  const s = useSafe(), setup = s.phase === "setup", [f, setF] = useState({ code: "", name: "", email: "", password: "", again: "" }), [g, setG] = useState(0), [reg, setReg] = useState<safe.Registration | null>(null), [wrong, setWrong] = useState(0);
+  const s = useSafe(), setup = s.phase === "setup", [f, setF] = useState({ code: "", name: "", email: "", password: "", again: "" }), [g, setG] = useState(0), [reg, setReg] = useState<safe.Registration | null>(s.rebuild?.reg ?? null), [wrong, setWrong] = useState(0);
   const [done, setDone] = useState<{ codes: string[]; secretKey: string; kit: string | null } | null>(null), { busy, error, setError, run } = useAction(), on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
-  if (done) return <Saved title={t("Salva questo foglio", "Save this sheet")} {...done} codes={LOCAL ? null : done.codes} email={LOCAL ? "" : f.email} />;
+  if (done) return <Saved title={t("Salva questo foglio", "Save this sheet")} {...done} codes={LOCAL ? null : done.codes} email={LOCAL ? "" : reg?.email ?? f.email} />;
   if (reg) return (
     <div className="gate__form" key="2fa">
-      <Head title={t("Verifica in due passaggi", "Two-step verification")}>{t("Inquadra il codice con un'app di autenticazione, poi scrivi le 6 cifre che mostra.", "Scan the code with an authenticator app, then enter the 6 digits it shows.")}</Head>
+      <Head title={t("Verifica in due passaggi", "Two-step verification")}>{s.rebuild ? t("Il server nuovo ha un codice suo: quello di prima non vale più. Inquadralo con un'app di autenticazione e scrivi le 6 cifre.", "The new server has its own code: the old one no longer works. Scan it with an authenticator app and enter the 6 digits.") : t("Inquadra il codice con un'app di autenticazione, poi scrivi le 6 cifre che mostra.", "Scan the code with an authenticator app, then enter the 6 digits it shows.")}</Head>
       <div className="qrbox"><Qr text={reg.otpauth} label={t("Codice QR per l'app di autenticazione", "QR code for the authenticator app")} /><div><p className="small muted">{t("Sei già sul telefono? Copia la chiave nell'app.", "Already on your phone? Copy the key into the app.")}</p><code className="mono wrap">{reg.totp.match(/.{4}/g)!.join(" ")}</code><CopyBtn value={reg.totp} secret /></div></div>
       <OtpInput reset={wrong} disabled={busy} onDone={(c) => void run(() => work(async () => setDone(await safe.registerFinish(reg, c)))).then((ok) => { if (!ok) setWrong((n) => n + 1); })} />
       {error ? <Notice>{error}</Notice> : null}
-      <p className="gate__foot"><button type="button" className="textbtn" onClick={() => { setReg(null); setError(""); }}>{t("Indietro", "Back")}</button></p>
+      <p className="gate__foot"><button type="button" className="textbtn" onClick={() => { if (s.rebuild) return safe.rebuildCancel(); setReg(null); setError(""); }}>{t("Indietro", "Back")}</button></p>
     </div>
   );
   const go = () => {

@@ -84,7 +84,7 @@ Chi copia la sessione di un dispositivo (non le chiavi) non legge niente: le voc
 - **Un amministratore disonesto.** Il reset assistito esiste perché gli amministratori custodiscono una chiave di recupero. Il codice 2FA della persona è richiesto dal server, non dalla matematica: un amministratore che controlla anche il server, con la propria password, può aggirarlo. Dai quel ruolo solo a chi ti fidi davvero.
 - **Un ex amministratore.** Togliere il ruolo non cambia la chiave di recupero. Chi se l'è tenuta e ottiene anche una copia del database può aprire gli account.
 - **Chi ha già visto una password condivisa.** Togliere una persona cambia la chiave, ma ciò che ha letto resta letto: cambia la password sul sito. Gli allegati non vengono ricifrati.
-- **Quello che un dispositivo compromesso ha già letto.** Se pensi che qualcuno abbia usato un tuo dispositivo con Safe aperta, cambiare la password non basta: usa **Impostazioni > Chiavi dell'account > Cambia tutte** ([come funziona](#cambiare-tutte-le-chiavi)). Le password già viste restano viste: cambiale sui siti, a partire dalle più importanti.
+- **Quello che un dispositivo compromesso ha già letto.** Se pensi che qualcuno abbia usato un tuo dispositivo con Safe aperta, cambiare la password non basta: usa **Impostazioni > Accesso > Chiavi dell'account > Cambia tutte** ([come funziona](#cambiare-tutte-le-chiavi)). Le password già viste restano viste: cambiale sui siti, a partire dalle più importanti.
 - **Un dispositivo scollegato che resta offline.** Non riceve l'ordine di cancellarsi. Resta protetto dalla password principale.
 - **Il primo incontro.** La chiave di una persona si ricorda la prima volta che la si vede. Fra chi invita e chi è invitato la protegge il link d'invito; fra due invitati, un server malevolo potrebbe scambiarla proprio quella prima volta. Confrontate il numero di sicurezza in Condivisi.
 - **Un dispositivo nuovo e un server che mente.** I dispositivi già in uso rifiutano dati più vecchi di quelli visti. Uno appena collegato non ha memoria: un server malevolo potrebbe mostrargli una situazione passata.
@@ -96,7 +96,7 @@ Chi copia la sessione di un dispositivo (non le chiavi) non legge niente: le voc
 
 ## Cambiare tutte le chiavi
 
-**Impostazioni > Chiavi dell'account > Cambia tutte** serve quando qualcuno può aver preso le chiavi da un dispositivo sbloccato. In un colpo solo cambiano la password principale, la chiave segreta, la chiave dell'account, l'identità (cifratura e firma), il kit, i codici di riserva e la chiave di ogni cassaforte di cui sei proprietario, con le voci cifrate di nuovo.
+**Impostazioni > Accesso > Chiavi dell'account > Cambia tutte** serve quando qualcuno può aver preso le chiavi da un dispositivo sbloccato. In un colpo solo cambiano la password principale, la chiave segreta, la chiave dell'account, l'identità (cifratura e firma), il kit, i codici di riserva e la chiave di ogni cassaforte di cui sei proprietario, con le voci cifrate di nuovo.
 
 - **Il foglio viene prima.** Safe mostra la chiave segreta e il kit nuovi e cambia le chiavi solo dopo che li hai salvati. Il server applica tutto o niente.
 - **Il passaggio è firmato.** L'identità vecchia firma l'ultima pagina del registro di ogni cassaforte, che la sostituisce con la nuova. Da lì in poi la vecchia non può più firmare niente.
@@ -116,7 +116,7 @@ Con una cartella sincronizzata il cambio non parte, perché un dispositivo rimas
 
 | Dove | Cosa | Protezione |
 |---|---|---|
-| IndexedDB (`safe`) | Gli stessi blocchi cifrati del server, il profilo cifrato, le modifiche in attesa (cifrate con la chiave dell'account), l'elenco delle persone (nomi, email, chiavi pubbliche), i dati del tuo account come li manda il server | Cifrati, tranne l'elenco delle persone e i metadati |
+| IndexedDB (`safe`) | Gli stessi blocchi cifrati del server, allegati compresi, il profilo cifrato, le modifiche in attesa (cifrate con la chiave dell'account), l'elenco delle persone (nomi, email, chiavi pubbliche), i dati del tuo account come li manda il server | Cifrati, tranne l'elenco delle persone e i metadati |
 | IndexedDB (`safe`) | **La chiave segreta**, con email e nome, per non chiederla a ogni sblocco | In chiaro. Da sola non apre niente: serve la password |
 | IndexedDB (`safe`) | Una chiave AES del browser non esportabile, solo mentre Safe è aperta, per la ripresa dopo un ricaricamento | Cancellata al blocco, all'uscita e alla scadenza |
 | sessionStorage | La chiave dell'account cifrata con quella chiave, solo nella scheda aperta | Vale solo per un ricaricamento vero, entro il tempo del blocco automatico |
@@ -179,7 +179,7 @@ Gli errori si contano nel database, quindi valgono anche dopo un riavvio. Dopo g
 | Prova di un link | Link | 5 |
 | Prova di un link | Indirizzo IP | 20 |
 
-Altri limiti, tenuti in memoria: 20 errori su uno stesso link cancellano il contenuto; 30 aperture di link e 60 richieste di informazioni su un link al minuto per indirizzo IP; 60 link nuovi all'ora, 200 allegati caricati e 600 scaricati all'ora per persona; 120 icone e 3000 controlli di password violate all'ora per persona; 300 pagine di riletture complete del caveau al minuto per persona.
+Altri limiti, tenuti in memoria: 20 errori su uno stesso link cancellano il contenuto; 30 aperture di link e 60 richieste di informazioni su un link al minuto per indirizzo IP; 60 link nuovi all'ora, 200 allegati caricati e 600 scaricati all'ora per persona; 900 icone e 3000 controlli di password violate all'ora per persona; 300 pagine di riletture complete del caveau al minuto per persona.
 
 Con IPv6 si conta la rete `/64`, non il singolo indirizzo: una casa ne ha miliardi. I tentativi falliti in massa su un account si scrivono nel registro al massimo 10 volte l'ora, e negli avvisi hanno pochi posti riservati: non possono riempire il registro né nascondere un accesso riuscito. `test/resistenza.mjs` misura quanto regge il server sotto carico.
 
@@ -206,13 +206,13 @@ Un'app installata a mano non si aggiorna da sola, e chi non lo sa resta con una 
 - **Cosa parte.** Una richiesta a `api.github.com` per l'elenco pubblico delle release. Non contiene niente di tuo, nemmeno la versione che hai. GitHub vede l'indirizzo IP da cui arriva, come per qualsiasi visita.
 - **Cosa resta.** Solo i numeri di versione e se una release corregge problemi di sicurezza. Titoli, testi e indirizzi della risposta non entrano nell'app.
 - **Cosa succede.** Compare un avviso con il pulsante **Scarica**, che apre nel browser la pagina delle release. Safe non scarica e non installa niente da sola.
-- **Come si spegne.** Impostazioni > Aggiornamenti > Avvisami delle versioni nuove. Spento, la richiesta parte solo se premi **Controlla adesso**.
+- **Come si spegne.** Impostazioni > Comportamento > Aggiornamenti > Avvisami delle versioni nuove. Spento, la richiesta parte solo se premi **Controlla adesso**.
 
 Il controllo parte dall'app anche quando usa un server Safe. Il server non lo fa.
 
 ## Allegati
 
-Ogni file è cifrato nel browser con una chiave casuale da 256 bit, che sta solo dentro la voce (cifrata a sua volta). Il server tiene il blocco cifrato e sa a quale voce e cassaforte appartiene: lo consegna a chi ne è membro e ha accettato, lo lascia caricare o cancellare solo a proprietari ed editor. Un file si può caricare solo per una voce che è già sul server: così, quando la voce viene eliminata per sempre o la cassaforte cancellata, se ne va anche lui. Un file caricato e poi non messo nella voce (salvataggio annullato) resta legato alla voce finché lei esiste: occupa spazio, non è leggibile da nessuno. Limiti: 25 MB a file, 100 per voce, 1 GB per proprietario.
+Ogni file è cifrato nel browser con una chiave casuale da 256 bit, che sta solo dentro la voce (cifrata a sua volta). Il server tiene il blocco cifrato e sa a quale voce e cassaforte appartiene: lo consegna a chi ne è membro e ha accettato, lo lascia caricare o cancellare solo a proprietari ed editor. Un file si può caricare solo per una voce che è già sul server: così, quando la voce viene eliminata per sempre o la cassaforte cancellata, se ne va anche lui. Un file caricato e poi non messo nella voce (salvataggio annullato) resta legato alla voce finché lei esiste: occupa spazio, non è leggibile da nessuno. Limiti: 25 MB a file, 100 per voce, 1 GB per proprietario. Le app e il browser tengono una copia degli allegati sul dispositivo, nella stessa forma cifrata del server: la chiave resta solo dentro la voce.
 
 ## Link per chi non ha Safe
 

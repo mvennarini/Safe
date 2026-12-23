@@ -4,7 +4,7 @@
 import { useState } from "react";
 import * as safe from "./engine.ts";
 import { APP, native } from "./app.ts";
-import { ago, dateTime, t } from "./i18n.ts";
+import { ago, t } from "./i18n.ts";
 import { noticeText, WARN } from "./notice-text.ts";
 import { Btn, Icon, toast, useSafe } from "./ui.tsx";
 
@@ -42,13 +42,8 @@ export function NoticeBanner({ devices }: { devices: () => void }) {
     </div></div>;
 }
 
-// ---------- nelle impostazioni: le ultime 30 ----------
-export function ActivityCard() {
-  const s = useSafe(), [, redraw] = useState(0);
-  return <section className="card"><h2>{t("Attività dell'account", "Account activity")}</h2>
-    <p className="muted small">{t("Quello che il server ha visto: accessi, tentativi falliti, dispositivi, cambi di password. Arriva a tutti i tuoi dispositivi collegati; quello che fai da qui non te lo segnala.", "What the server saw: sign-ins, failed attempts, devices, password changes. It reaches all your signed-in devices; what you do from this one is not reported back to it.")}</p>
-    {canAsk() ? <div className="set"><div><b>{t("Notifiche del sistema", "System notifications")}</b><p className="muted small">{t("Per vederle anche con Safe in un'altra scheda.", "To see them even when Safe is in another tab.")}</p></div><Btn sm onClick={() => void Notification.requestPermission().then(() => redraw((x) => x + 1))}>{t("Attiva", "Turn on")}</Btn></div> : null}
-    {s.notices.list.length ? <ul className="lines">{s.notices.list.map((n) => { const x = noticeText(n); return <li key={n.id} className={`line${WARN.has(n.kind) ? " is-warn" : ""}`}><Icon name={x.icon} size={18} /><div className="line__txt"><div className="line__v">{x.title}{n.id > s.notices.seen ? <i className="dot" aria-label={t("Nuovo", "New")} /> : null}</div><small>{x.body.replace(/\.$/, "")} · {dateTime(n.at)}</small></div></li>; })}</ul>
-      : <p className="muted small">{t("Ancora niente da segnalare.", "Nothing to report yet.")}</p>}
-  </section>;
+// ---------- nelle impostazioni: il permesso per le notifiche, finche' non e' stato dato ----------
+export function NotifyRow() {
+  const [, redraw] = useState(0);
+  return canAsk() ? <div className="set"><div><b>{t("Notifiche del sistema", "System notifications")}</b><p className="muted small">{t("Per sapere degli accessi anche con Safe in un'altra scheda.", "To hear about sign-ins even when Safe is in another tab.")}</p></div><Btn sm onClick={() => void Notification.requestPermission().then(() => redraw((x) => x + 1))}>{t("Attiva", "Turn on")}</Btn></div> : null;
 }

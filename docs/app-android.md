@@ -18,7 +18,7 @@ Ogni APK è firmato con la stessa chiave. Un APK firmato con un'altra chiave non
 
 ## Le modalità
 
-Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **Impostazioni > App > Modalità**.
+Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **Impostazioni > I tuoi dati > App > Modalità**.
 
 | Modalità | Per chi | Cosa serve |
 |---|---|---|
@@ -51,7 +51,7 @@ Su un nuovo telefono si sceglie la cartella dove c'è già il caveau: Safe chied
 
 Safe può essere il servizio di compilazione automatica di Android, come quello di Google:
 
-- **Attivarlo.** In Safe, **Impostazioni > Riempimento automatico > Attiva**: Android apre la scelta del servizio; scegli Safe. Oppure dalle impostazioni del telefono: **Password e account** (o **Sistema > Lingue e immissione > Servizio di compilazione automatica**).
+- **Attivarlo.** In Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: Android apre la scelta del servizio; scegli Safe. Oppure dalle impostazioni del telefono: **Password e account** (o **Sistema > Lingue e immissione > Servizio di compilazione automatica**).
 - **Riempire.** Tocca un campo di accesso, in un'app o in un sito: sotto compare **Riempi con Safe**. Dopo l'impronta vedi le voci suggerite per quell'app o quel sito, e puoi cercare fra tutte. Tocchi la voce, e nome utente e password si riempiono. Niente si riempie da solo.
 - **Generare.** Dove c'è un campo password, il pulsante **Genera una password nuova** la scrive al posto tuo: dopo l'accesso Android propone di salvarla in Safe.
 - **Salvare.** Dopo un accesso con una password che Safe non conosce, Android chiede **Salvare in Safe?** Safe si apre su una voce nuova già compilata: controlli e salvi.

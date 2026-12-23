@@ -139,11 +139,14 @@ Copiare il file su un altro Mac non serve a niente. E non basta nemmeno a un alt
 
 Safe può essere il fornitore di password del sistema, come Password di Apple:
 
-- **Attivarlo.** In Safe, **Impostazioni > Riempimento automatico > Attiva**: da macOS 15 il sistema chiede subito se usare Safe; prima apre **Impostazioni di Sistema > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Attivarlo.** In Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: da macOS 15 il sistema chiede subito se usare Safe; prima apre **Impostazioni di Sistema > Generali > Riempimento automatico e password**, dove accendi Safe.
 - **Riempire.** In un campo di accesso, nel browser o in un'app, scegli Safe dal menu che compare sotto il campo. Dopo Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Touch ID.
-- **Salvare.** Il sistema non offre ai fornitori di altri la proposta di salvataggio: una password nuova la salvi in Safe, dove c'è anche il generatore.
+- **Passkey.** Quando un sito propone di creare una passkey scegli Safe: finisce nella voce di quel sito, o in una nuova, e vale da subito per accedere. La chiave privata sta dentro la voce, cifrata, e arriva sugli altri tuoi dispositivi. Nella scheda della voce la vedi e la puoi togliere.
+- **Salvare.** macOS non offre ai gestori di altri la proposta di salvataggio: una password nuova la salvi in Safe, dove c'è anche il generatore.
 
-**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti) chiuso come lo sblocco biometrico: AES-256-GCM con una chiave nata da uno scambio ECDH con una chiave del Secure Enclave che si usa solo con le impronte registrate oggi. L'elenco sta nel contenitore condiviso fra l'app e la sua estensione "Riempimento", si aggiorna a ogni modifica e si tiene solo se Safe è il fornitore scelto. Nel registro dei suggerimenti del sistema vanno solo siti e nomi utente, mai le password. Uscire dal caveau o cambiare modalità cancella tutto.
+**Come funziona.** Mentre il caveau è aperto, l'app tiene un elenco delle voci di accesso (nome, utente, password, siti, passkey) chiuso come lo sblocco biometrico: AES-256-GCM con una chiave nata da uno scambio ECDH con una chiave del Secure Enclave che si usa solo con le impronte registrate oggi. L'elenco sta nel contenitore condiviso fra l'app e la sua estensione "Riempimento", si aggiorna a ogni modifica e si tiene solo se Safe è il fornitore scelto. Nel registro dei suggerimenti del sistema vanno solo siti e nomi utente, mai le password né le chiavi delle passkey. Uscire dal caveau o cambiare modalità cancella tutto.
+
+**Cosa nasce fuori dall'app.** L'estensione non ha le chiavi del caveau. Una passkey o una password nuova la chiude per una chiave che si riapre solo a caveau sbloccato, e la lascia in attesa: entra fra le tue voci la prossima volta che apri Safe. Fino a quel momento c'è solo su questo dispositivo, quindi dopo aver creato una passkey apri Safe appena puoi. Dettagli in [Crittografia](crittografia.md).
 
 **Le build con il riempimento.** L'estensione ha bisogno di una capacità che Apple concede solo con un profilo dell'account sviluppatore (App Group e "AutoFill Credential Provider"). Nelle build senza, la riga non compare nelle impostazioni e il resto dell'app è uguale. Vedi più sotto come si costruisce.
 
@@ -164,7 +167,7 @@ Safe può essere il fornitore di password del sistema, come Password di Apple:
 | `/Applications/Safe.app` | L'app. Contiene anche Node.js, per far girare il server |
 | `~/Library/Application Support/Safe/locale/` | Caveau della modalità locale: `safe.db`, `server.key`, copie giornaliere in `backup/` (le ultime 7), `touchid.json` |
 | `~/Library/Application Support/Safe/server/` | Modalità server: solo il file della sessione e `touchid.json` |
-| `~/Library/WebKit/io.github.mvennarini.safe/` | Dati della vista web: la copia del dispositivo (come nel browser) |
+| `~/Library/WebKit/io.github.mvennarini.safe.mac/` (senza `.mac` fino alla 0.1.7: al primo avvio passa qui da sola) | Dati della vista web: la copia del dispositivo (come nel browser) |
 | `~/Library/Logs/Safe/server.log` | Registro del server interno (niente segreti) |
 | Preferenze `io.github.mvennarini.safe` | Modalità, cartella, indirizzo del server |
 
@@ -193,7 +196,7 @@ Cosa fa lo script, in ordine:
 
 L'app pesa circa 120 MB, quasi tutti di Node.js.
 
-**Distribuirla ad altri.** L'app costruita così non è notarizzata da Apple. Sugli altri Mac, al primo avvio, va aperta con clic destro e poi **Apri**. Per distribuirla a tutti servono un certificato "Developer ID" e la notarizzazione.
+**Distribuirla ad altri.** L'app della pagina delle release è firmata e notarizzata. Quella costruita così non è notarizzata da Apple. Sugli altri Mac, al primo avvio, va aperta con clic destro e poi **Apri**. Per distribuirla a tutti servono un certificato "Developer ID" e la notarizzazione.
 
 **Il riempimento automatico.** L'estensione `Riempimento.appex` entra nell'app solo con due profili Developer ID (dell'app `io.github.mvennarini.safe.mac` e dell'estensione `io.github.mvennarini.safe.mac.autofill`), che abbiano l'App Group `<team>.io.github.mvennarini.safe` e la capacità "AutoFill Credential Provider". Si mettono in `mac/profili/Safe.provisionprofile` e `mac/profili/Riempimento.provisionprofile` (fuori dal repository), o si indicano con `SAFE_PROFILO_APP` e `SAFE_PROFILO_RIEMPIMENTO`. Con i profili l'app prende l'identificativo `io.github.mvennarini.safe.mac` e riprende da sola le scelte della versione senza (modalità, cartella, server); il caveau sta comunque in Application Support. Senza, `build.sh` costruisce l'app senza riempimento.
 

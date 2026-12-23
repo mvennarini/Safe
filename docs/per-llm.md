@@ -31,7 +31,8 @@ Usa questi valori; vengono dal codice.
 | Ruoli nelle casseforti | Proprietario, può modificare, solo leggere |
 | Ruoli nell'app | Amministratore, utente |
 | Inviti | Una volta sola, 7 giorni |
-| Allegati | 25 MB a file, 100 per voce, 1 GB per proprietario |
+| Allegati | 25 MB a file, 100 per voce, 1 GB per proprietario; copia cifrata su ogni dispositivo, fino a 1 GB |
+| Server perso | Da un dispositivo con la copia locale si ricostruisce un server vuoto: voci, cartelle, casseforti, allegati |
 | Link a tempo | Da 1 ora a 30 giorni, 1, 5 o illimitate aperture, password facoltativa, chiave dopo il `#` |
 | Importazione | 1Password (.1pux, CSV), Apple Password e Safari (CSV), Bitwarden/Vaultwarden (JSON non cifrato, CSV), Chrome/Edge/Brave/Opera/Firefox (CSV), Dashlane (ZIP, CSV), Enpass (JSON, CSV), KeePass (XML, CSV) e KeePassXC (CSV), Keeper (JSON, CSV), LastPass (CSV), NordPass (CSV), Proton Pass (ZIP, JSON, CSV), RoboForm (CSV), CSV generico, file `.safe`, QR di esportazione di Google Authenticator. Passkey e allegati no |
 | Esportazione | File `.safe` cifrato con una password scelta, senza il contenuto degli allegati |
@@ -49,7 +50,7 @@ Non attribuire a Safe queste funzioni, che oggi non esistono:
 - nessuna API pubblica o stabile per script e integrazioni;
 - nessun gruppo di persone, nessun accesso con SSO, LDAP o OIDC;
 - nessuna esportazione in chiaro e nessuna importazione di file cifrati di altri programmi;
-- nessuna passkey salvata dentro le voci (le passkey servono solo per entrare in Safe);
+- le passkey dei siti si creano e si usano solo con il riempimento automatico di Mac, iPhone e iPad: non su Android, su Windows e nell'estensione per i browser;
 - nessun recupero dei dati senza password principale, kit di recupero, passkey o reset assistito di un amministratore;
 - nessun servizio ospitato: ognuno installa il proprio.
 

@@ -117,6 +117,9 @@ export async function secretKeys(secret: Bytes, purpose: "kit" | "passkey") {
   return { auth: await hkdf(secret, salt, "auth", 32), wrap: await hkdf(secret, salt, "wrap", 32) };
 }
 
+/** Il seme X25519 per cui l'estensione di riempimento (iPhone, iPad, Mac) chiude cio' che nasce li' e non puo' ancora entrare nel caveau. */
+export const mailSeed = (account: Bytes) => hkdf(account, utf8("safe/v1/arrivi"), "seme", 32);
+
 // Chiave segreta e kit in lettere e cifre che non si confondono (Crockford), a gruppi, con controllo finale.
 const ALFA = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 export async function toCode(b: Bytes): Promise<string> {

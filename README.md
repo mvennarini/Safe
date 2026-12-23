@@ -21,7 +21,8 @@ Safe is a personal project, free and open source (AGPL-3.0). There is no company
 <img src="docs/img/telefono-en.jpg" alt="Safe on a phone" width="170" align="right">
 
 - **Stores** logins, cards, notes, documents and Wi-Fi networks, with 2FA codes, attachments and password history
-- **Works offline:** opens, reads and edits without a network, then syncs
+- **Works offline:** opens, reads and edits without a network, then syncs; attachments included
+- **Every device is a fallback:** if the server breaks, start an empty one and rebuild it from there
 - **Shares** a single item or a whole vault, with permissions for each person
 - **Fills** sign-in forms with the browser extension, only on the right site and only after a click
 - **Checks** for weak, reused and breached passwords
@@ -57,7 +58,7 @@ Open `http://localhost:7233`, enter the code and create the first account. To re
 
 | | Download | Good to know |
 |---|---|---|
-| **Mac** | [Safe.dmg](https://github.com/mvennarini/Safe/releases/latest/download/Safe.dmg) | Apple silicon, macOS 13 or later. Not notarised yet: [first launch](docs/en/app-mac.md) |
+| **Mac** | [Safe.dmg](https://github.com/mvennarini/Safe/releases/latest/download/Safe.dmg) | Apple silicon, macOS 13 or later. Signed and notarised: [guide](docs/en/app-mac.md) |
 | **Windows** | [Installer](https://github.com/mvennarini/Safe/releases/latest/download/Safe-Installa-x64.exe) | Not signed yet, so SmartScreen warns you: [details](docs/en/app-windows.md) |
 | **Android** | [Safe.apk](https://github.com/mvennarini/Safe/releases/latest/download/Safe.apk) | Android 11 or later. Fills passwords in other apps: [details](docs/en/app-android.md) |
 | **iPhone, iPad** | Not in the App Store yet | [Build it with Xcode](docs/en/app-iphone.md) |

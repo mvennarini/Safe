@@ -2,9 +2,10 @@
 
 *[Leggi in italiano](../copie-e-ripristino.md)*
 
-Two different things:
+Three different things:
 
 - **server backups** (the database and `server.key`), which the person running the installation needs if the machine breaks;
+- **rebuilding from a device**, for when there is no server backup;
 - **export** from the app, which each person can do for their own items.
 
 ## What is in the data folder
@@ -150,6 +151,26 @@ What does not come back: accounts, invites, password changes, passkeys, vaults a
 ### Moving Safe to another machine
 
 It is a restore: copy a consistent database (the latest backup in `backup/`, or stop Safe and copy `safe.db`) and `server.key` to the new machine, with the same permissions. If the address (`SAFE_URL`) stays the same, nothing changes for the people. If it changes, passkeys tied to the old address stop working and the installed app has to be reinstalled from the new address: see [Troubleshooting](risoluzione-problemi.md).
+
+## Rebuilding the server from a device
+
+This is the way when the server broke and **there is no backup of it**, or `server.key` is missing. Every connected device keeps items and attachments, encrypted: from one of them everything can be loaded onto an empty server.
+
+1. Do not sign out of Safe on the device and do not clear the site's or the app's data: that copy is what you need.
+2. Start an empty Safe **at the same address**: the browser ties the copy to the address. In the phone and computer apps the address can also be changed.
+3. Open Safe and unlock it: the app tells you that the server is empty. Go to Settings, Your data, "Rebuild".
+4. Enter the setup code, which is in the new server's log (`docker compose logs safe`), and your master password.
+5. Scan the new 2FA code and save the new sheet. Safe then uploads items, folders, vaults and attachments. If you close it halfway, it resumes where it stopped.
+
+**What changes.** It is a new account with the same email and password: the secret key, 2FA code, backup codes and recovery kit are different, and the old sheet is no longer valid. Passkeys for signing in to Safe have to be added again; those for websites, stored in items, are kept.
+
+**Other people.** You send them an invite from the new server. They should not open it as a link: they paste it in Settings, Your data, "Rebuild" on their own device, so their items come back too. Shared vaults are recreated by whoever owned them, who then invites people again; someone who was only a member uploads their own, with "(copy)" in the name.
+
+**Your other devices** still have the old account: once the rebuild is finished and you have checked that everything is there, sign out and back in with the new sheet.
+
+**What does not come back:** attachments the device had not downloaded yet (Safe lists them before starting), time-limited links, the activity log, vaults hidden by travel mode.
+
+It does not replace server backups. Deletions sync: an item deleted by mistake disappears from the devices too, while yesterday's backup still has it.
 
 ## Exporting from the app
 

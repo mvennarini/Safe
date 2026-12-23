@@ -1,18 +1,20 @@
 // La cassaforte: elenco animato, scheda di una voce, modifica e condivisione.
 import { flushSync } from "react-dom";
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, memo, useMemo, useRef, useState, type ReactNode } from "react";
 import * as safe from "./engine.ts";
 import { ago, date, t } from "./i18n.ts";
 import { cipher } from "./cipher.ts";
-import { applyFilter, CHOICES, dragEnd, dragStart, FolderPick, Library, lookOf, Menu, moveTo, setFilter, TagsToFolders, touchRecent, useFilter, type Filter } from "./library.tsx";
+import { applyFilter, canReceive, CHOICES, dragEnd, dragStart, FolderPick, inPath, Library, lookOf, Menu, moveTo, nearest, placeFolder, setFilter, TagsToFolders, touchRecent, useFilter, Where, type Filter } from "./library.tsx";
 import { changePasswordUrl, decodeQr, resizeIcon, sshFingerprint, sshKeygen } from "./tools.ts";
-import { Btn, COLORS, CopyBtn, css, paint, Dialog, Field, Glyph, Icon, IconBtn, Notice, Qr, Seg, Strength, Tile, toast, useAction, useSafe, VaultDot } from "./ui.tsx";
+import { Btn, COLORS, CopyBtn, css, paint, Dialog, Field, folderColor, Glyph, Icon, IconBtn, Notice, Qr, Seg, Strength, Tile, toast, useAction, useSafe, VaultDot, type IconName, PageAction } from "./ui.tsx";
 import { LOCAL } from "./app.ts";
 import { cleanPath, copy, emptyItem, expiryOf, generate, genPrefs, saveGenPrefs, type GenOptions, host, KIND_ORDER, matches, otpCode, parseOtp, rotateDue, safeLink, saveBlob, sshCommand, subtitle, TYPES, wifiQr } from "./util.ts";
 import { DotRead } from "./dotfield.tsx";
+import { GroupHead, GroupRail, hidden, useGroups, type Group, type Groups } from "./gruppi.tsx";
+import { iconSites, SitesDialog } from "./icone.tsx";
 import { daysLeft } from "./trash.ts";
 import { GenControls, Presets } from "./generator.tsx";
-import type { Attachment, Entry, Item, Kind } from "./types.ts";
+import type { Attachment, Entry, Item, Kind, Person, Vault } from "./types.ts";
 
 /** Voce da aprire arrivando da un'altra pagina. */
 let wanted: string | null = null;
@@ -46,13 +48,14 @@ function heading(f: Filter, s: ReturnType<typeof useSafe>): { title: string; sub
 }
 
 export function Items() {
-  const s = useSafe(), f = useFilter(), [q, setQ] = useState(""), dq = useDeferredValue(q), [sel, setSel] = useState<string | null>(() => wanted), [edit, setEdit] = useState<{ id: string | null; data: Item; vault: string; base?: Entry } | null>(null), [picked, setPicked] = useState<Set<string>>(new Set()), anchor = useRef<string | null>(null);
+  const s = useSafe(), f = useFilter(), [q, setQ] = useState(""), dq = useDeferredValue(q), [sel, setSel] = useState<string | null>(() => wanted), [edit, setEdit] = useState<{ id: string | null; data: Item; vault: string; base?: Entry } | null>(null), [picked, setPicked] = useState<Set<string>>(new Set()), anchor = useRef<string | null>(null), [ctx, setCtx] = useState<{ id: string; e: Entry; x: number; y: number } | null>(null);
   const [sort, setSortS] = useState<Sort>(() => (localStorage.getItem("ordine") as Sort) || "name"), [menu, setMenu] = useState(false), [lib, setLib] = useState(false), [kind, setKind] = useState(false);
   const search = useRef<HTMLInputElement>(null), list = useRef<HTMLUListElement>(null);
   useEffect(() => { wanted = null; opener = (id) => { setEdit(null); setSel(id); }; return () => { opener = null; }; }, []);
   useEffect(() => { setPicked(new Set()); }, [f]);
   const setSort = (v: Sort) => { setSortS(v); localStorage.setItem("ordine", v); };
   const all = useMemo(() => [...s.items.values()], [s.items]);
+  const alive = useMemo(() => all.filter((e) => !e.data.trashedAt), [all]), gr = useGroups(f, alive, !!dq.trim()), groups = gr.groups;
   const shown = useMemo(() => {
     const l = applyFilter(all, f).filter((e) => !dq.trim() || matches(e.data, dq.trim()));
     if (f.k === "recent") return l;
@@ -60,10 +63,10 @@ export function Items() {
     const by = sort === "edited" ? (a: Entry, b: Entry) => b.data.updatedAt - a.data.updatedAt : sort === "created" ? (a: Entry, b: Entry) => b.data.createdAt - a.data.createdAt : (a: Entry, b: Entry) => a.data.title.localeCompare(b.data.title, undefined, { sensitivity: "base", numeric: true });
     const abc = sort === "name" && !dq.trim();
     if (f.k === "trash") return l.sort((a, b) => last(a) - last(b) || by(a, b)); // prima le proprie, poi le condivise; in cima quelle che vanno via prima
-    return l.sort((a, b) => (abc ? 0 : Number(!!b.data.fav) - Number(!!a.data.fav)) || by(a, b));
-  }, [all, f, dq, sort, s.vaults, s.profile]); // eslint-disable-line react-hooks/exhaustive-deps
-  const abc = sort === "name" && f.k !== "recent" && f.k !== "trash" && !dq.trim();
-  const cur = sel ? s.items.get(sel) : undefined, live = all.filter((e) => !e.data.trashedAt), head = heading(f, s);
+    return l.sort((a, b) => (groups ? groups.at(a) - groups.at(b) : 0) || (abc ? 0 : Number(!!b.data.fav) - Number(!!a.data.fav)) || by(a, b));
+  }, [all, f, dq, sort, s.vaults, s.profile, groups]); // eslint-disable-line react-hooks/exhaustive-deps
+  const abc = sort === "name" && f.k !== "recent" && f.k !== "trash" && !dq.trim() && !groups;
+  const cur = sel ? s.items.get(sel) : undefined, live = alive, head = heading(f, s);
   const here = f.k === "vault" || f.k === "folder" ? safe.writable().find((v) => v.id === f.vault) : undefined, vault = here ?? safe.writable()[0];
   useEffect(() => { if (pickFirst) { pickFirst = false; if (vault) setKind(true); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const take = () => { if (draft && vault) { const d = draft; draft = null; setSel(null); setEdit({ id: null, data: { ...emptyItem("login"), ...d }, vault: vault.id }); } }; take(); drafted = take; return () => { drafted = null; }; }, [vault?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,9 +78,9 @@ export function Items() {
       anchor.current = e.id; setPicked(n); return;
     }
     if (picked.size) { const n = new Set(picked); if (!n.delete(e.id)) n.add(e.id); setPicked(n); anchor.current = e.id; return; }
-    anchor.current = e.id; touchRecent(e.id); const go = () => { setEdit(null); setSel(e.id); };
-    if (sel || edit) go(); else morph(go);
+    anchor.current = e.id; touchRecent(e.id); show(() => { setEdit(null); setSel(e.id); });
   };
+  const show = (go: () => void) => { if (sel || edit) go(); else morph(go); };
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return; const typing = (e.target as HTMLElement).matches?.("input, textarea, select");
@@ -91,19 +94,20 @@ export function Items() {
   const arrow = (e: React.KeyboardEvent) => { if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return; const b = [...list.current!.querySelectorAll<HTMLButtonElement>(".item:not(.is-out) .item__open")], i = b.indexOf(document.activeElement as HTMLButtonElement) + (e.key === "ArrowDown" ? 1 : -1); e.preventDefault(); if (i < 0) search.current?.focus(); else b[Math.min(i, b.length - 1)]?.focus(); };
   const isOpen = !!cur || !!edit;
   return (
-    <div className={`vault${isOpen ? " is-open" : ""}${abc ? " is-abc" : ""}`}>
+    <div className={`vault${isOpen ? " is-open" : ""}${abc || groups ? " is-abc" : ""}${groups ? " is-grouped" : ""}`}>
       <section className="vault__list" onKeyDown={arrow}>
         <header className="vault__top">
           <IconBtn icon="menu" className="vault__lib" label={t("Cartelle e filtri", "Folders and filters")} onClick={() => setLib(true)} />
           <div className="vault__h">{head.sub ? <small>{head.sub}</small> : null}<h1 key={JSON.stringify(f)}>{head.title} <span className="n">{f.k === "all" ? live.length : applyFilter(all, f).length}</span></h1></div>
-          <span className="vault__menu"><IconBtn icon="sort" label={t("Ordina", "Sort")} aria-expanded={menu} onClick={() => setMenu(!menu)} />{menu ? <Menu close={() => setMenu(false)} items={[...SORTS.map((o) => ({ icon: (o.v === sort ? "check" : "sort") as "check", l: o.l, f: () => setSort(o.v) })), { icon: "select", l: t("Seleziona più voci", "Select several"), f: () => setPicked(new Set(shown.slice(0, 1).map((x) => x.id))) }]} /> : null}</span>
-          <Btn kind="primary" sm icon="plus" onClick={() => setKind(true)} disabled={!vault}>{t("Nuova", "New")}</Btn>
+          <span className="vault__menu"><IconBtn icon="sort" label={t("Ordina", "Sort")} aria-expanded={menu} onClick={() => setMenu(!menu)} />{menu ? <Menu close={() => setMenu(false)} items={[...SORTS.map((o) => ({ icon: (o.v === sort ? "check" : "sort") as "check", l: o.l, f: () => setSort(o.v) })), ...(gr.can ? [{ icon: (gr.off ? "folder" : "check") as "check", l: t("Dividi per cartella", "Group by folder"), f: () => gr.setOff(!gr.off) }] : []), ...(groups ? [{ icon: "chev" as const, l: gr.allShut ? t("Apri tutte le sezioni", "Expand all sections") : t("Chiudi tutte le sezioni", "Collapse all sections"), f: () => gr.setAll(!gr.allShut) }] : []), { icon: "select", l: t("Seleziona più voci", "Select several"), f: () => setPicked(new Set(shown.slice(0, 1).map((x) => x.id))) }]} /> : null}</span>
+          <PageAction onClick={() => setKind(true)} disabled={!vault}>{t("Nuova", "New")}</PageAction>
         </header>
         <div className="search"><Icon name="search" size={18} /><input ref={search} type="search" aria-label={t("Cerca", "Search")} placeholder={f.k === "all" ? t("Cerca in tutte", "Search everything") : t(`Cerca in ${head.title}`, `Search in ${head.title}`)} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />{q ? <IconBtn icon="x" label={t("Pulisci", "Clear")} onClick={() => { setQ(""); search.current?.focus(); }} /> : <kbd>/</kbd>}</div>
         <TagsToFolders />
-        {shown.length ? <><Rows abc={abc} trash={f.k === "trash"} list={list} shown={shown} q={dq.trim()} sel={sel} picked={picked} open={open} scope={JSON.stringify(f)} />{abc ? <Alpha list={list} shown={shown} /> : null}</>
+        {shown.length || groups ? <><Rows groups={groups} head={(g) => <GroupHead key={`G-${g.path}`} g={g} base={gr.base} toggle={() => gr.toggle(g)} select={() => setPicked(new Set(shown.filter((e) => (g.path ? inPath(e.data.folder, g.path) : (e.data.folder ?? "") === gr.base)).map((e) => e.id)))} />} abc={abc} trash={f.k === "trash"} list={list} shown={shown} q={dq.trim()} sel={sel} picked={picked} open={open} scope={JSON.stringify(f)} ctx={ctx?.id ?? null} menu={(e, x, y) => setCtx({ id: e.id, e, x, y })} />{abc ? <Alpha list={list} shown={shown} /> : groups ? <GroupRail list={list} groups={groups} base={gr.base} open={(g) => gr.toggle(g, true)} /> : null}</>
           : <div className="empty"><EmptyMark />{live.length || f.k !== "all" ? <p>{dq ? t(`Niente che somigli a "${dq}".`, `Nothing matches "${dq}".`) : f.k === "folder" ? t("Cartella vuota. Trascina qui delle voci, oppure creane una nuova.", "Empty folder. Drag items here, or create a new one.") : t("Qui non c'è ancora niente.", "Nothing here yet.")}</p> : <><p>{t("Aggiungi la prima password, oppure portale da Bitwarden, Chrome o iPhone in Impostazioni.", "Add your first password, or bring them from Bitwarden, Chrome or iPhone in Settings.")}</p><Btn icon="plus" onClick={() => setKind(true)}>{t("Aggiungi la prima", "Add the first one")}</Btn></>}</div>}
-        {picked.size ? <Bulk ids={[...picked]} trash={f.k === "trash"} clear={() => setPicked(new Set())} all={() => setPicked(new Set(shown.map((x) => x.id)))} /> : null}
+        {picked.size ? <Bulk ids={[...picked]} trash={f.k === "trash"} clear={() => setPicked(new Set())} all={() => setPicked(new Set(shown.map((x) => x.id)))} at={ctx && picked.has(ctx.id) ? ctx : null} closeMenu={() => setCtx(null)} /> : null}
+        {ctx && !picked.has(ctx.id) ? <ItemMenu key={`${ctx.id}${ctx.x},${ctx.y}`} e={s.items.get(ctx.id) ?? ctx.e} at={ctx} close={() => setCtx(null)} open={() => { setPicked(new Set()); touchRecent(ctx.id); show(() => { setEdit(null); setSel(ctx.id); }); }} edit={() => { const e = s.items.get(ctx.id); if (!e) return; setPicked(new Set()); show(() => { setSel(e.id); setEdit({ id: e.id, data: e.data, vault: e.vault, base: e }); }); }} select={() => { anchor.current = ctx.id; setPicked(new Set([...picked, ctx.id])); }} moved={(n) => { if (sel === ctx.id) setSel(n); }} gone={() => { if (sel === ctx.id) morph(() => setSel(null)); }} /> : null}
       </section>
       <section className="vault__detail" aria-live="off">
         {edit ? <Editor key={edit.id ?? "new"} start={edit} close={(id) => { if (id) { setEdit(null); setSel(id); } else morph(() => setEdit(null)); }} /> : cur ? <Detail key={cur.id} e={cur} close={() => morph(() => setSel(null))} edit={() => setEdit({ id: cur.id, data: cur.data, vault: cur.vault, base: cur })} moved={setSel} /> : <Idle n={live.length} />}
@@ -114,45 +118,88 @@ export function Items() {
   );
 }
 
+/** Scorrimento con rotella e trackpad guidato dall'app (22/12/2026, Michele: "non deve esserci vuoto"). Quello nativo sposta l'elenco
+ *  prima che le righe nuove siano disegnate, e in uno scorrimento veloce si vede il vuoto; cosi' ogni fotogramma esce con le righe
+ *  gia' pronte. Il trackpad manda da se' l'inerzia; per la rotella a scatti il movimento si addolcisce qui. Il tocco resta nativo. */
+function drawnScroll(el: HTMLElement) {
+  let goal = 0, raf = 0, last = 0;
+  const glide = (now: number) => { const left = goal - el.scrollTop, k = 1 - Math.exp(-(last ? Math.max(1, now - last) : 16) / 55); last = now; if (Math.abs(left) < 1) { el.scrollTop = goal; raf = 0; return; } const was = el.scrollTop; el.scrollTop = was + (Math.abs(left * k) < 1 ? Math.sign(left) : left * k); raf = el.scrollTop === was ? 0 : requestAnimationFrame(glide); };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+  const wheel = (e: WheelEvent) => {
+    if (e.ctrlKey || e.shiftKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault(); const max = el.scrollHeight - el.clientHeight, step = e.deltaY * (e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? el.clientHeight : 1);
+    const w = Math.abs((e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY ?? 0), notch = e.deltaMode !== 0 || (w > 0 && w % 120 === 0 && w !== Math.round(Math.abs(e.deltaY) * 3)); // il trackpad da' sempre il triplo
+    if (!notch) { stop(); el.scrollTop += step; return; }
+    goal = Math.max(0, Math.min(max, (raf ? goal : el.scrollTop) + step)); if (!raf) { last = 0; raf = requestAnimationFrame(glide); } // il fotogramma puo' avere un orario precedente all'evento: niente performance.now() qui
+  };
+  el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("pointerdown", stop);
+  return () => { stop(); el.removeEventListener("wheel", wheel); el.removeEventListener("pointerdown", stop); };
+}
 // ---------- elenco: le voci che entrano si decifrano, quelle che escono si cifrano ----------
 type Shown = { e: Entry; out: number };
-function Rows({ abc, trash, list, shown, q, sel, picked, open, scope }: { abc: boolean; trash: boolean; list: React.RefObject<HTMLUListElement | null>; shown: Entry[]; q: string; sel: string | null; picked: Set<string>; open: (e: Entry, ev?: React.MouseEvent) => void; scope: string }) {
-  const [rows, setRows] = useState<Shown[]>(() => shown.map((e) => ({ e, out: 0 }))), first = useRef(true), born = useRef<Map<string, number> | null>(null), tops = useRef(new Map<string, number>()), lastScope = useRef(scope);
+/** Righe disegnate subito aprendo l'elenco (piu' di uno schermo alto) e a ogni passo dopo. */
+const FIRST = 32, STEP = 48;
+function Rows({ groups, head: groupHead, abc, trash, list, shown: every, q, sel, picked, open, scope: place, ctx, menu }: { groups: Groups | null; head: (g: Group) => ReactNode; abc: boolean; trash: boolean; list: React.RefObject<HTMLUListElement | null>; shown: Entry[]; q: string; sel: string | null; picked: Set<string>; open: (e: Entry, ev?: React.MouseEvent) => void; scope: string; ctx: string | null; menu: (e: Entry, x: number, y: number) => void }) {
+  // con le sezioni: quelle chiuse non hanno righe, e chiuderne una vale come cambiare posto (niente code di voci che escono)
+  const shown = useMemo(() => (groups ? every.filter((e) => { const i = groups.at(e); return !groups.list[i].shut && !hidden(groups, i); }) : every), [every, groups]), scope = `${place}${groups ? groups.key : "-"}`;
+  const [rows, setRows] = useState<Shown[]>(() => shown.map((e) => ({ e, out: 0 }))), first = useRef(true), born = useRef<Map<string, number> | null>(null), tops = useRef(new Map<string, { x: number; y: number }>()), lastQ = useRef(q), lastScope = useRef(scope), lastPlace = useRef(place);
   // prima di cambiare: dove stava ogni riga visibile, per farla scivolare al posto nuovo (FLIP)
-  const measure = () => { const m = new Map<string, number>(), ul = list.current; if (!ul) return m; const box = ul.getBoundingClientRect(); for (const li of ul.querySelectorAll<HTMLElement>(".item[data-id]")) { const r = li.getBoundingClientRect(); if (r.bottom > box.top - 80 && r.top < box.bottom + 80) m.set(li.dataset.id!, r.top); } return m; };
+  const measure = () => { const m = new Map<string, { x: number; y: number }>(), ul = list.current; if (!ul) return m; const box = ul.getBoundingClientRect(); for (const li of ul.querySelectorAll<HTMLElement>(".item[data-id]")) { const r = li.getBoundingClientRect(); if (r.bottom > box.top - 80 && r.top < box.bottom + 80) m.set(li.dataset.id!, { x: r.left, y: r.top }); } return m; };
   useLayoutEffect(() => {
     if (first.current) { first.current = false; return; }
-    tops.current = measure();
-    const now = performance.now(), keep = new Set(shown.map((e) => e.id)), jump = lastScope.current !== scope; lastScope.current = scope;
+    // una sezione che si apre o si chiude deve rispondere subito: niente scivolamenti ne' decifrature, solo una dissolvenza breve
+    const flip = !!groups && lastPlace.current === place && lastScope.current !== scope; lastPlace.current = place;
+    tops.current = flip ? new Map() : measure();
+    const now = performance.now(), keep = new Set(shown.map((e) => e.id)), jump = lastScope.current !== scope || lastQ.current !== q; lastScope.current = scope; lastQ.current = q;
     setRows((prev) => {
       const next: Shown[] = shown.map((e) => ({ e, out: 0 })), had = new Set(prev.filter((r) => !r.out).map((r) => r.e.id));
-      let k = 0; for (const e of shown) if (!had.has(e.id)) born.current!.set(e.id, k++);
-      if (jump) return next; // cambiando cartella si ricomincia, senza code di voci che escono
+      let k = 0; for (const e of shown) if (!had.has(e.id)) born.current!.set(e.id, flip ? -++k : k++);
+      if (jump) return next; // cambiando cartella o ricerca si ricomincia, senza code: nella griglia chi esce terrebbe una casella vuota
       prev.forEach((r, i) => { if (keep.has(r.e.id)) return; if (r.out && now - r.out > 450) return; next.splice(Math.min(i, next.length), 0, { e: r.e, out: r.out || now }); });
       return next;
     });
   }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    const ul = list.current; if (!ul || !tops.current.size) return;
-    for (const li of ul.querySelectorAll<HTMLElement>(".item[data-id]:not(.is-out)")) { const was = tops.current.get(li.dataset.id!); if (was === undefined) continue; const d = was - li.getBoundingClientRect().top; if (Math.abs(d) > 1) li.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.16, 1, .3, 1)" }); }
+    const ul = list.current; if (!ul) return;
+    for (const li of ul.querySelectorAll<HTMLElement>(".item[data-id]:not(.is-out)")) { const was = tops.current.get(li.dataset.id!); if (was === undefined) continue; const r = li.getBoundingClientRect(), dx = was.x - r.left, dy = was.y - r.top; if (Math.abs(dx) > 1 || Math.abs(dy) > 1) li.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: 520, easing: "cubic-bezier(.16, 1, .3, 1)" }); }
     tops.current = new Map();
     if (rows.some((r) => r.out)) { const h = setTimeout(() => setRows((p) => p.filter((r) => !r.out || performance.now() - r.out < 440)), 460); return () => clearTimeout(h); }
   }, [rows, list]);
+  useEffect(() => (list.current ? drawnScroll(list.current) : undefined), [list]);
+  // aprendo una voce l'elenco diventa una colonna e si allunga: quella scelta resta in vista
+  useLayoutEffect(() => { const u = list.current, r = sel ? u?.querySelector(`.item[data-id="${CSS.escape(sel)}"]`)?.getBoundingClientRect() : null; if (!u || !r || !r.height || u.scrollHeight <= u.clientHeight) return; const b = u.getBoundingClientRect(); if (r.top < b.top + 12 || r.bottom > b.bottom - 24) u.scrollTop += r.top - b.top - (b.height - r.height) / 2; }, [sel, list]);
+  // aprendo la pagina si disegnano le righe che si vedono, le altre subito dopo a gruppi: con centinaia di voci la pagina compare senza attesa.
+  // Appena si tocca, si scorre o si preme un tasto ci sono tutte: chi scorre non trova mai il vuoto
+  const [cut, setCut] = useState(() => (sel && shown.findIndex((e) => e.id === sel) >= FIRST ? Infinity : FIRST)), part0 = cut < rows.length;
+  useEffect(() => {
+    if (!part0) { if (cut !== Infinity) setCut(Infinity); return; }
+    const all = () => flushSync(() => setCut(Infinity)), on = ["pointerdown", "wheel", "touchstart", "keydown"] as const;
+    for (const k of on) window.addEventListener(k, all, { capture: true, passive: true, once: true });
+    let h = 0; const f = requestAnimationFrame(() => { h = window.setTimeout(() => setCut((n) => n + STEP), 0); });
+    return () => { cancelAnimationFrame(f); clearTimeout(h); for (const k of on) window.removeEventListener(k, all, { capture: true }); };
+  }, [part0, cut]);
   if (!born.current) born.current = new Map(shown.map((e, i) => [e.id, i])); // alla prima apertura entrano tutte
   useEffect(() => { born.current!.clear(); }, [rows]);
+  // le righe ricevono sempre lo stesso oggetto, cosi' si ridisegnano solo quelle che cambiano davvero
+  const calls = useRef<Calls>({ open, menu, drag: () => [] }).current; calls.open = open; calls.menu = menu; calls.drag = (id) => (picked.has(id) ? [...picked] : [id]);
   const multi = picked.size > 0;
   const vaults = useSafe().vaults, sharedOf = (e: Entry) => vaults.find((v) => v.id === e.vault)?.kind === "shared";
-  let prev = "", part = "";
-  return <ul className={`items${multi ? " is-picking" : ""}`} ref={list}>{rows.map(({ e, out }) => { const b = born.current!.get(e.id), L = abc && !out ? letterOf(e) : "", head = L && L !== prev; if (L) prev = L;
-    const row = <Row key={e.id} e={e} q={q} out={!!out} enter={b} on={sel === e.id && !multi} picked={picked.has(e.id)} drag={picked.has(e.id) ? [...picked] : [e.id]} open={open} />;
+  let prev = "", part = "", at = -1;
+  // le testate fino alla sezione `to`, anche quelle vuote o chiuse che non hanno righe
+  const heads = (to: number) => { const l: ReactNode[] = []; if (groups) for (; at < to;) { at++; if (!hidden(groups, at)) l.push(groupHead(groups.list[at])); } return l; };
+  return <ul className={`items${multi ? " is-picking" : ""}`} ref={list}>{(part0 ? rows.slice(0, cut) : rows).map(({ e, out }) => { const b = born.current!.get(e.id), L = abc && !out ? letterOf(e) : "", head = L && L !== prev; if (L) prev = L;
+    const row = <Row key={e.id} deep={groups ? groups.list[groups.at(e)].depth : 0} e={e} q={q} out={!!out} enter={b} on={sel === e.id && !multi} picked={picked.has(e.id)} calls={calls} ctx={ctx === e.id} />;
+    if (groups) return out ? row : [...heads(groups.at(e)), row];
     if (trash && !out) {
       const mine = sharedOf(e) ? "shared" : "mine", at = safe.trashGoes(e), when = at === null ? "mai" : String(daysLeft(at)), above: ReactNode[] = [];
       if (mine !== part) { part = mine; prev = ""; above.push(<TrashPart key={`P-${mine}`} shared={mine === "shared"} list={rows.filter((r) => !r.out && (sharedOf(r.e) ? "shared" : "mine") === mine).map((r) => r.e)} can={!q} />); }
       if (when !== prev) { prev = when; above.push(<li key={`G-${mine}-${when}`} className="items__letter items__when"><span>{at === null ? t("Restano finché non le elimini", "Kept until you delete them") : t(`Vengono eliminate ${inDays(daysLeft(at))}`, `Deleted ${inDays(daysLeft(at))}`)}</span></li>); }
       return [...above, row];
     }
-    return head ? [<li key={`L-${L}`} className="items__letter" data-letter={L} aria-hidden="true"><span>{L}</span></li>, row] : row; })}</ul>;
+    return head ? [<li key={`L-${L}`} className="items__letter" data-letter={L} aria-hidden="true"><span>{L}</span></li>, row] : row; })}{groups && !part0 ? heads(groups.list.length - 1) : null}</ul>;
 }
+/** Quello che compare in fondo a una scheda lunga si porta in vista. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
 const inDays = (n: number) => new Intl.RelativeTimeFormat(t("it", "en"), { numeric: "auto" }).format(n, "day");
 /** Testata di una delle due parti del cestino, con il pulsante per svuotarla. */
 function TrashPart({ shared, list, can }: { shared: boolean; list: Entry[]; can: boolean }) {
@@ -170,25 +217,43 @@ function Hl({ text, q }: { text: string; q: string }) {
   for (const [a, b] of marks) { if (a < at) continue; if (a > at) out.push(text.slice(at, a)); out.push(<mark key={a}>{text.slice(a, b)}</mark>); at = b; }
   out.push(text.slice(at)); return <>{out}</>;
 }
-function Row({ e, q, out, enter, on, picked, drag, open }: { e: Entry; q: string; out: boolean; enter?: number; on: boolean; picked: boolean; drag: string[]; open: (e: Entry, ev?: React.MouseEvent) => void }) {
-  const s = useSafe(), v = s.vaults.find((x) => x.id === e.vault), sub = subtitle(e.data), rw = v?.role !== "reader", btn = useRef<HTMLButtonElement>(null), coming = enter !== undefined && enter < 24;
+interface Calls { open: (e: Entry, ev?: React.MouseEvent) => void; menu: (e: Entry, x: number, y: number) => void; drag: (id: string) => string[] }
+/** In che cartella sta, con icona e colore suoi: nei risultati di ricerca e negli elenchi senza sezioni. */
+function InFolder({ vault, path }: { vault: string; path: string }) {
+  const st = lookOf(vault, path);
+  return <em className="item__folder" title={path.split("/").join(" / ")} style={css({ "--c": folderColor(vault, path) ?? "var(--ink-2)" })}><Glyph icon={st.icon} size={13} fallback={<Icon name="folder" size={13} />} /><span>{path.slice(path.lastIndexOf("/") + 1)}</span></em>;
+}
+const Row = memo(function Row({ deep, e, q, out, enter, on, picked, calls, ctx }: { deep: number; ctx: boolean; calls: Calls; e: Entry; q: string; out: boolean; enter?: number; on: boolean; picked: boolean }) {
+  const s = useSafe(), v = s.vaults.find((x) => x.id === e.vault), sub = subtitle(e.data), rw = v?.role !== "reader", btn = useRef<HTMLButtonElement>(null), coming = enter !== undefined && enter >= 0 && enter < 24, [quick] = useState(enter !== undefined && enter < 0 ? (enter > -25 ? " is-quick" : " is-still") : "");
+  // l'ingresso si anima solo per le voci in vista e una volta sola: finito, la classe si toglie, se no scorrendo ripartirebbe
+  const [fresh, setFresh] = useState(coming); useEffect(() => { if (!fresh) return; const h = setTimeout(() => setFresh(false), 1300); return () => clearTimeout(h); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // entrando la voce si decifra, uscendo si cifra (cipher.ts)
   useLayoutEffect(() => { const el = btn.current; if (!el) return; if (out) return cipher(el, { dur: 300, encrypt: true, skip: ".item__pick" }); if (coming) return cipher(el, { delay: Math.min(enter!, 14) * 34, dur: 520, skip: ".item__pick" }); }, [out, coming]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <li data-id={out ? undefined : e.id} className={`item${on ? " is-on" : ""}${picked ? " is-picked" : ""}${out ? " is-out" : enter !== undefined ? " is-in" : ""}`} style={css({ "--i": Math.min(enter ?? 0, 14) })} aria-hidden={out || undefined}>
-    <button ref={btn} type="button" className="item__open" aria-current={on || undefined} aria-pressed={picked || undefined} tabIndex={out ? -1 : 0} draggable={rw && !out} onDragStart={dragStart(drag)} onDragEnd={dragEnd} onClick={(ev) => open(e, ev)}>
-      <span className="item__pick" aria-hidden="true"><Icon name="check" size={14} /></span><Tile e={e} /><span className="item__txt"><b><Hl text={e.data.title || t("Senza nome", "Untitled")} q={q} /></b><small>{sub ? <Hl text={sub} q={q} /> : TYPES[e.data.type].one}{e.data.folder ? <em className="item__folder"> · {e.data.folder.split("/").pop()}</em> : null}</small></span></button>
+  return <li data-id={out ? undefined : e.id} onContextMenu={out ? undefined : (ev) => { ev.preventDefault(); const r = ev.currentTarget.getBoundingClientRect(); calls.menu(e, ev.clientX || r.left + 48, ev.clientY || r.bottom - 8); }} className={`item${quick}${on ? " is-on" : ""}${ctx ? " is-ctx" : ""}${picked ? " is-picked" : ""}${out ? " is-out" : fresh ? " is-in" : ""}`} style={css({ "--i": coming ? Math.min(enter!, 14) : 0, ...(deep ? { "--d": Math.min(deep, 3) } : {}) })} aria-hidden={out || undefined}>
+    <button ref={btn} type="button" className="item__open" aria-current={on || undefined} aria-pressed={picked || undefined} tabIndex={out ? -1 : 0} draggable={rw && !out} onDragStart={(ev) => dragStart(calls.drag(e.id))(ev)} onDragEnd={dragEnd} onClick={(ev) => calls.open(e, ev)}>
+      <span className="item__pick" aria-hidden="true"><Icon name="check" size={14} /></span><Tile e={e} /><span className="item__txt"><b><Hl text={e.data.title || t("Senza nome", "Untitled")} q={q} /></b><small className="item__sub"><span>{sub ? <Hl text={sub} q={q} /> : TYPES[e.data.type].one}</span>{e.data.folder ? <InFolder vault={e.vault} path={e.data.folder} /> : null}</small></span></button>
     <span className="item__end">{e.pending ? <i className="pend" title={t("Da sincronizzare", "Waiting to sync")} /> : null}{e.data.files?.length ? <Icon name="attach" size={14} /> : null}{e.data.fav ? <Icon name="star" size={14} /> : null}{v?.kind === "shared" ? <VaultDot v={v} /> : null}{e.data.password ? <CopyBtn small secret value={e.data.password} label={t("Copia la password", "Copy password")} /> : null}</span></li>;
-}
-function Bulk({ ids, trash, clear, all }: { ids: string[]; trash: boolean; clear: () => void; all: () => void }) {
-  const s = useSafe(), [mv, setMv] = useState(false), [tag, setTag] = useState(false), [kill, setKill] = useState(false), [bin, setBin] = useState(false), { busy, run } = useAction();
+});
+function Bulk({ ids, trash, clear, all, at, closeMenu }: { ids: string[]; trash: boolean; clear: () => void; all: () => void; at: { x: number; y: number } | null; closeMenu: () => void }) {
+  const s = useSafe(), [mv, setMv] = useState(false), [tag, setTag] = useState(false), [kill, setKill] = useState(false), [bin, setBin] = useState(false), [sites, setSites] = useState(false), { busy, run } = useAction();
   const es = ids.map((id) => s.items.get(id)!).filter((e) => e && s.vaults.find((v) => v.id === e.vault)?.role !== "reader"), favs = es.every((e) => e.data.fav);
   const upd = (f: (d: Item) => Item, msg: string) => void run(async () => { const before = es.map((e) => e.data); await safe.saveMany(es.map((e) => ({ e, data: f(e.data) }))); clear(); toast(msg, "ok", () => void safe.saveMany(es.map((e, i) => ({ e: safe.getState().items.get(e.id)!, data: before[i] })).filter((x) => x.e))); });
+  const back = () => upd((d) => ({ ...d, trashedAt: undefined }), t("Ripristinate", "Restored"));
+  const acts: { icon: IconName; l: string; f: () => void; bad?: boolean }[] = [
+    { icon: "move", l: t("Sposta in una cartella", "Move to a folder"), f: () => setMv(true) },
+    { icon: "star", l: favs ? t("Togli dalle preferite", "Remove from favourites") : t("Aggiungi alle preferite", "Add to favourites"), f: () => upd((d) => ({ ...d, fav: !favs }), favs ? t("Tolte dalle preferite", "Removed from favourites") : t("Aggiunte alle preferite", "Added to favourites")) },
+    { icon: "tag", l: t("Aggiungi un'etichetta", "Add a tag"), f: () => setTag(true) },
+    ...(LOCAL ? [] : [{ icon: "globe" as const, l: t("Icone e siti", "Icons and websites"), f: () => setSites(true) }]),
+    { icon: "trash", l: t("Sposta nel cestino", "Move to trash"), f: () => setBin(true), bad: true },
+  ];
   return <div className="bulk" role="toolbar" aria-label={t("Azioni sulle voci scelte", "Actions on selected items")}>
     <span className="bulk__n"><b>{ids.length}</b> {t("scelte", "selected")}</span>
-    {trash ? <><Btn sm busy={busy} onClick={() => upd((d) => ({ ...d, trashedAt: undefined }), t("Ripristinate", "Restored"))}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setKill(true)}>{t("Elimina per sempre", "Delete forever")}</Btn></>
-      : <><IconBtn icon="move" label={t("Sposta in una cartella", "Move to a folder")} onClick={() => setMv(true)} /><IconBtn icon="star" className={favs ? "is-on" : ""} label={favs ? t("Togli dalle preferite", "Remove from favourites") : t("Aggiungi alle preferite", "Add to favourites")} onClick={() => upd((d) => ({ ...d, fav: !favs }), favs ? t("Tolte dalle preferite", "Removed from favourites") : t("Aggiunte alle preferite", "Added to favourites"))} /><IconBtn icon="tag" label={t("Aggiungi un'etichetta", "Add a tag")} onClick={() => setTag(true)} /><IconBtn icon="trash" label={t("Sposta nel cestino", "Move to trash")} onClick={() => setBin(true)} /></>}
+    {trash ? <><Btn sm busy={busy} onClick={back}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setKill(true)}>{t("Elimina per sempre", "Delete forever")}</Btn></>
+      : acts.map((x) => <IconBtn key={x.l} icon={x.icon} className={x.icon === "star" && favs ? "is-on" : ""} label={x.l} onClick={x.f} />)}
     <IconBtn icon="select" label={t("Scegli tutte", "Select all")} onClick={all} /><IconBtn icon="x" label={t("Annulla la scelta", "Clear selection")} onClick={clear} />
+    {at ? <Menu key={`${at.x},${at.y}`} at={at} close={closeMenu} items={[...(trash ? [{ icon: "refresh" as const, l: t("Ripristina", "Restore"), f: back }, { icon: "trash" as const, l: t("Elimina per sempre", "Delete forever"), f: () => setKill(true), bad: true }] : acts), { icon: "x", l: t("Annulla la scelta", "Clear selection"), f: clear }]} /> : null}
     {mv ? <FolderPick title={t(`Sposta ${es.length} voci`, `Move ${es.length} items`)} close={() => setMv(false)} done={async (v, p) => { await moveTo(es.map((e) => e.id), v, p); clear(); toast(t("Spostate", "Moved")); }} /> : null}
+    {sites ? <SitesDialog list={es} close={() => setSites(false)} /> : null}
     {tag ? <TagDialog close={() => setTag(false)} done={(g) => upd((d) => ({ ...d, tags: [...new Set([...(d.tags ?? []), g])] }), t(`Etichetta "${g}" aggiunta`, `Tag "${g}" added`))} /> : null}
     {bin ? <Dialog title={t(`Eliminare ${es.length} ${es.length === 1 ? "voce" : "voci"}?`, `Delete ${es.length} items?`)} close={() => setBin(false)}><p>{t("Vanno nel cestino: da lì puoi ancora ripristinarle.", "They go to the trash: you can still restore them from there.")}</p><div className="dlg__acts"><Btn onClick={() => setBin(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { setBin(false); const now = Date.now(); upd((d) => ({ ...d, trashedAt: now }), t(`${es.length} nel cestino`, `${es.length} moved to trash`)); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
     {kill ? <Dialog title={t(`Eliminare per sempre ${es.length} voci?`, `Delete ${es.length} items forever?`)} close={() => setKill(false)}><p>{t("Spariranno da tutti i dispositivi. Non si può annullare.", "They will disappear from every device. This cannot be undone.")}</p><div className="dlg__acts"><Btn onClick={() => setKill(false)}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" busy={busy} onClick={() => void run(async () => { for (const e of es) { for (const a of e.data.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); } setKill(false); clear(); })}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
@@ -220,16 +285,49 @@ function Totp({ value }: { value: string }) {
 const days = (ms: number) => Math.round(ms / 864e5);
 function When({ at, what }: { at: number; what: string }) { const d = days(at - Date.now()); return <span className={d < 0 ? "danger" : d < 30 ? "wait" : ""}>{date(at)} · {d < 0 ? t(`${what} da ${-d} giorni`, `${what} ${-d} days ago`) : d === 0 ? t("oggi", "today") : t(`tra ${d} giorni`, `in ${d} days`)}</span>; }
 
+type Ask = "move" | "share" | "bin" | "kill";
+/** Le finestre delle azioni su una voce: le stesse dalla scheda e dal tasto destro. */
+function ItemDialogs({ e, ask, close, moved, gone }: { e: Entry; ask: Ask; close: () => void; moved: (id: string) => void; gone: () => void }) {
+  const d = e.data, v = useSafe().vaults.find((x) => x.id === e.vault);
+  const trash = async () => { await safe.save(e.vault, e.id, { ...d, trashedAt: Date.now() }, e); const after = safe.getState().items.get(e.id); gone(); toast(t("Spostata nel cestino", "Moved to trash"), "ok", () => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined }, after)); };
+  return <>
+      {ask === "share" ? <Share e={e} close={() => close()} moved={moved} /> : null}
+      {ask === "move" ? <FolderPick title={t(`Sposta "${d.title}"`, `Move "${d.title}"`)} vault={e.vault} path={d.folder} close={() => close()} done={async (vv, p) => { const [n] = await moveTo([e.id], vv, p); if (n && n !== e.id) moved(n); toast(t("Spostata", "Moved")); }} /> : null}
+      {ask === "bin" ? <Dialog title={t(`Eliminare "${d.title}"?`, `Delete "${d.title}"?`)} close={() => close()}><p>{t(`Va nel cestino${v && v.members.length > 1 ? ", anche per le altre persone della cassaforte" : ""}: da lì puoi ancora ripristinarla.`, `It goes to the trash${v && v.members.length > 1 ? ", for everyone in the vault too" : ""}: you can still restore it from there.`)}</p><div className="dlg__acts"><Btn onClick={() => close()}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { close(); void trash(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+      {ask === "kill" ? <Dialog title={t("Eliminare per sempre?", "Delete forever?")} close={() => close()}><p>{t(`"${d.title}" sparirà da tutti i dispositivi${v && v.members.length > 1 ? " e per tutte le persone della cassaforte" : ""}. Non si può annullare.`, `"${d.title}" will disappear from every device${v && v.members.length > 1 ? " and for everyone in the vault" : ""}. This cannot be undone.`)}</p><div className="dlg__acts"><Btn onClick={() => close()}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" onClick={() => { void (async () => { for (const a of d.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); })(); close(); gone(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+  </>;
+}
+/** Tasto destro su una voce dell'elenco. */
+function ItemMenu({ e, at, close, edit, open, select, moved, gone }: { e: Entry; at: { x: number; y: number }; close: () => void; edit: () => void; open: () => void; select: () => void; moved: (id: string) => void; gone: () => void }) {
+  const s = useSafe(), d = e.data, rw = s.vaults.find((v) => v.id === e.vault)?.role !== "reader", [ask, setAsk] = useState<Ask | null>(null), picking = useRef(false);
+  const cp = (v: string, secret: boolean, msg: string) => void copy(v, secret).then(() => toast(msg)).catch(() => toast(t("Copia non riuscita.", "Copy failed."), "err")), otp = d.totp ? parseOtp(d.totp) : null, link = d.urls?.map((u) => safeLink(u)).find(Boolean), put = (x: Partial<Item>) => void safe.save(e.vault, e.id, { ...d, ...x }).catch((x) => toast(safe.message(x), "err"));
+  const want = (a: Ask) => () => { picking.current = true; setAsk(a); };
+  if (ask) return <ItemDialogs e={e} ask={ask} close={close} moved={moved} gone={gone} />;
+  // il menu si chiude prima di eseguire la scelta: se la scelta apre una finestra, questo componente resta
+  return <Menu at={at} close={() => setTimeout(() => { if (!picking.current) close(); })} items={[
+    { icon: "eye", l: t("Apri", "Open"), f: open },
+    ...(d.trashedAt ? [] : [
+      ...(d.password ? [{ icon: "copy" as const, l: t("Copia la password", "Copy password"), f: () => cp(d.password!, true, t("Password copiata", "Password copied")) }] : []),
+      ...(d.username ? [{ icon: "copy" as const, l: t("Copia il nome utente", "Copy username"), f: () => cp(d.username!, false, t("Nome utente copiato", "Username copied")) }] : []),
+      ...(otp ? [{ icon: "clock" as const, l: t("Copia il codice 2FA", "Copy 2FA code"), f: () => void otpCode(otp).then((c) => cp(c, true, t("Codice 2FA copiato", "2FA code copied"))) }] : []),
+      ...(link ? [{ icon: "open" as const, l: t("Apri il sito", "Open website"), f: () => void window.open(link, "_blank", "noopener,noreferrer") }] : []),
+      ...(rw ? [{ icon: "edit" as const, l: t("Modifica", "Edit"), f: edit }, { icon: "star" as const, l: d.fav ? t("Togli dalle preferite", "Remove from favourites") : t("Aggiungi alle preferite", "Add to favourites"), f: () => put({ fav: !d.fav }) }, { icon: "move" as const, l: t("Sposta", "Move"), f: want("move") }, ...(LOCAL ? [] : [{ icon: "share" as const, l: t("Condividi", "Share"), f: want("share") }])] : []),
+    ]),
+    { icon: "select", l: t("Seleziona", "Select"), f: select },
+    ...(!rw ? [] : d.trashedAt ? [{ icon: "refresh" as const, l: t("Ripristina", "Restore"), f: () => put({ trashedAt: undefined }) }, { icon: "trash" as const, l: t("Elimina per sempre", "Delete forever"), f: want("kill"), bad: true }] : [{ icon: "trash" as const, l: t("Sposta nel cestino", "Move to trash"), f: want("bin"), bad: true }]),
+  ]} />;
+}
+
 function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: () => void; moved: (id: string) => void }) {
-  const s = useSafe(), d = e.data, v = s.vaults.find((x) => x.id === e.vault), rw = v?.role !== "reader", [bin, setBin] = useState(false), [share, setShare] = useState(false), [kill, setKill] = useState(false), [hist, setHist] = useState(false), [mv, setMv] = useState(false), def = TYPES[d.type], x = d.extra ?? {};
-  const trash = async () => { await safe.save(e.vault, e.id, { ...d, trashedAt: Date.now() }, e); const after = safe.getState().items.get(e.id); close(); toast(t("Spostata nel cestino", "Moved to trash"), "ok", () => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined }, after)); };
+  const s = useSafe(), d = e.data, v = s.vaults.find((x) => x.id === e.vault), rw = v?.role !== "reader", [ask, setAsk] = useState<Ask | null>(null), [hist, setHist] = useState(false), def = TYPES[d.type], x = d.extra ?? {};
   const exp = expiryOf(d), due = rotateDue(d), cmd = d.type === "server" ? sshCommand(d) : null, change = d.urls?.map((u) => changePasswordUrl(u)).find(Boolean), look = d.folder ? lookOf(e.vault, d.folder) : {};
   return (
     <article className="card detail">
       <header className="detail__head"><IconBtn icon="back" label={t("Torna all'elenco", "Back to list")} className="detail__back" onClick={close} /><Tile e={e} big /><div className="detail__title"><h2>{d.title || t("Senza nome", "Untitled")}</h2>
         <p className="small muted crumbs"><button type="button" className="textbtn" onClick={() => setFilter({ k: "vault", vault: e.vault })}><VaultDot v={v} /> {v?.name}</button>{d.folder ? d.folder.split("/").map((p, i, a) => <button type="button" key={i} className="textbtn" style={i === a.length - 1 && paint(look.color) ? css({ color: paint(look.color)! }) : undefined} onClick={() => setFilter({ k: "folder", vault: e.vault, path: a.slice(0, i + 1).join("/") })}><Icon name="chev" size={12} />{p}</button>) : null}{v && v.members.length > 1 ? <span> · {t(`${v.members.length} persone`, `${v.members.length} people`)}</span> : null}</p></div>
-        <div className="detail__acts">{d.trashedAt ? null : <IconBtn icon="star" className={d.fav ? "is-on" : ""} aria-pressed={!!d.fav} label={t("Preferita", "Favourite")} disabled={!rw} onClick={() => void safe.save(e.vault, e.id, { ...d, fav: !d.fav })} />}{rw && !d.trashedAt ? <><IconBtn icon="move" label={t("Sposta", "Move")} onClick={() => setMv(true)} />{LOCAL ? null : <IconBtn icon="share" label={t("Condividi", "Share")} onClick={() => setShare(true)} />}<IconBtn icon="edit" label={t("Modifica", "Edit")} onClick={edit} /><IconBtn icon="trash" label={t("Sposta nel cestino", "Move to trash")} onClick={() => setBin(true)} /></> : null}</div></header>
-      {d.trashedAt ? <div className="notice notice--info"><Icon name="trash" size={18} /><div>{t("Nel cestino da", "In trash since")} {date(d.trashedAt)}. {(() => { const at = safe.trashGoes(e); return at === null ? null : t(`Viene eliminata ${inDays(daysLeft(at))}.`, `Deleted ${inDays(daysLeft(at))}.`); })()}{rw ? <div className="row"><Btn sm onClick={() => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined })}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setKill(true)}>{t("Elimina per sempre", "Delete forever")}</Btn></div> : null}</div></div> : null}
+        <div className="detail__acts">{d.trashedAt ? null : <IconBtn icon="star" className={d.fav ? "is-on" : ""} aria-pressed={!!d.fav} label={t("Preferita", "Favourite")} disabled={!rw} onClick={() => void safe.save(e.vault, e.id, { ...d, fav: !d.fav })} />}{rw && !d.trashedAt ? <><IconBtn icon="move" label={t("Sposta", "Move")} onClick={() => setAsk("move")} />{LOCAL ? null : <IconBtn icon="share" label={t("Condividi", "Share")} onClick={() => setAsk("share")} />}<IconBtn icon="edit" label={t("Modifica", "Edit")} onClick={edit} /><IconBtn icon="trash" label={t("Sposta nel cestino", "Move to trash")} onClick={() => setAsk("bin")} /></> : null}<IconBtn icon="x" label={t("Chiudi", "Close")} className="detail__x" onClick={close} /></div></header>
+      <div className="detail__body">
+      {d.trashedAt ? <div className="notice notice--info"><Icon name="trash" size={18} /><div>{t("Nel cestino da", "In trash since")} {date(d.trashedAt)}. {(() => { const at = safe.trashGoes(e); return at === null ? null : t(`Viene eliminata ${inDays(daysLeft(at))}.`, `Deleted ${inDays(daysLeft(at))}.`); })()}{rw ? <div className="row"><Btn sm onClick={() => void safe.save(e.vault, e.id, { ...d, trashedAt: undefined })}>{t("Ripristina", "Restore")}</Btn><Btn sm kind="danger" onClick={() => setAsk("kill")}>{t("Elimina per sempre", "Delete forever")}</Btn></div> : null}</div></div> : null}
       {due && due < Date.now() + 7 * 864e5 ? <div className="notice notice--info"><Icon name="clock" size={18} /><div>{due < Date.now() ? t("È ora di cambiare questa password.", "Time to change this password.") : t("Fra pochi giorni è ora di cambiare questa password.", "This password is due for a change soon.")}{change ? <div className="row"><a className="btn btn--sm" href={change} target="_blank" rel="noopener noreferrer"><Icon name="open" size={16} />{t("Apri la pagina per cambiarla", "Open the change page")}</a></div> : null}</div></div> : null}
       <div className="lines">
         {def.fields.filter((f) => f.k === "host" || f.k === "engine" || f.k === "bank" || f.k === "kind" || f.k === "product").map((f) => (x[f.k] ? <Line key={f.k} label={f.l} copy={x[f.k]}><span className={f.mono ? "mono" : ""}>{x[f.k]}</span></Line> : null))}
@@ -237,10 +335,11 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
         {d.wifi?.ssid ? <Line label={t("Rete", "Network")} copy={d.wifi.ssid}>{d.wifi.ssid}</Line> : null}
         {d.password ? <Secret label="Password" value={d.password} /> : null}
         {d.totp ? <Totp value={d.totp} /> : null}
+        {d.passkeys?.map((k) => <Line key={k.id} label="Passkey"><span>{k.rpId}{k.name && k.name !== d.username ? ` · ${k.name}` : ""}</span><small className="muted"> {t("creata il", "created")} {date(k.createdAt)}</small></Line>)}
         {cmd ? <Line label={t("Comando", "Command")} copy={cmd}><span className="mono">{cmd}</span></Line> : null}
         {d.card?.number ? <Secret label={t("Numero", "Number")} value={d.card.number} /> : null}{d.card?.holder ? <Line label={t("Titolare", "Holder")} copy={d.card.holder}>{d.card.holder}</Line> : null}{d.card?.expiry ? <Line label={t("Scadenza", "Expiry")} copy={d.card.expiry}><span className="mono">{d.card.expiry}</span></Line> : null}{d.card?.cvv ? <Secret label="CVV" value={d.card.cvv} /> : null}{d.card?.pin ? <Secret label="PIN" value={d.card.pin} /> : null}
         {def.fields.filter((f) => !["host", "engine", "bank", "kind", "product"].includes(f.k)).map((f) => (!x[f.k] ? null : f.secret ? <Secret key={f.k} label={f.l} value={x[f.k]} long={f.long} /> : <Line key={f.k} label={f.l} copy={x[f.k]}>{f.long ? <pre className={`keytext${f.mono ? " mono" : ""}`}>{x[f.k]}</pre> : <span className={f.mono ? "mono" : ""}>{x[f.k]}</span>}</Line>))}
-        {d.urls?.filter(Boolean).map((u, i) => { const l = safeLink(u); return <Line key={i} label={t("Sito", "Website")} copy={u} end={l ? <a className="icobtn" href={l} target="_blank" rel="noopener noreferrer" aria-label={t("Apri il sito", "Open website")} title={t("Apri il sito", "Open website")}><Icon name="open" size={18} /></a> : null}>{host(u)}</Line>; })}
+        {d.urls?.filter(Boolean).map((u, i) => { const l = safeLink(u); return <Line key={i} label={t("Sito", "Website")} copy={u} end={l ? <a className="icobtn" href={l} target="_blank" rel="noopener noreferrer" aria-label={t("Apri il sito", "Open website")} data-tip={t("Apri il sito", "Open website")}><Icon name="open" size={18} /></a> : null}>{host(u)}</Line>; })}
         {exp ? <Line label={t("Scadenza", "Expires")}><When at={exp} what={t("scaduta", "expired")} /></Line> : null}
         {due ? <Line label={t(`Da cambiare ogni ${d.rotate} giorni`, `Change every ${d.rotate} days`)}><When at={due} what={t("in ritardo", "overdue")} /></Line> : null}
         {d.fields?.map((f, i) => (f.hidden ? <Secret key={i} label={f.label} value={f.value} /> : <Line key={i} label={f.label} copy={f.value}>{f.value}</Line>))}
@@ -249,12 +348,10 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
       {d.tags?.length ? <div className="chips">{d.tags.map((g) => <button key={g} type="button" className="chip" onClick={() => setFilter({ k: "tag", tag: g })}><Icon name="tag" size={14} />{g}</button>)}</div> : null}
       <Files e={e} rw={rw && !d.trashedAt} />
       {d.type === "wifi" && d.wifi?.ssid ? <div className="qrbox"><Qr text={wifiQr(d)} label={t("Codice QR per collegarsi", "QR code to connect")} /><p className="small muted">{t("Chi lo inquadra con il telefono si collega alla rete, senza scrivere la password.", "Anyone who scans it with their phone joins the network without typing the password.")}</p></div> : null}
+      {hist ? <div className="lines" ref={intoView}>{d.history!.map((h) => <Secret key={h.at} label={date(h.at)} value={h.password} />)}</div> : null}
+      </div>
       <footer className="detail__foot small muted"><span>{t("Modificata", "Edited")} {ago(d.updatedAt)}</span>{change && !due ? <a className="textbtn" href={change} target="_blank" rel="noopener noreferrer">{t("Cambia la password sul sito", "Change password on the site")}</a> : null}{d.history?.length ? <button type="button" className="textbtn" aria-expanded={hist} onClick={() => setHist(!hist)}>{t(`Password precedenti (${d.history.length})`, `Previous passwords (${d.history.length})`)}</button> : null}</footer>
-      {hist ? <div className="lines">{d.history!.map((h) => <Secret key={h.at} label={date(h.at)} value={h.password} />)}</div> : null}
-      {share ? <Share e={e} close={() => setShare(false)} moved={moved} /> : null}
-      {mv ? <FolderPick title={t(`Sposta "${d.title}"`, `Move "${d.title}"`)} vault={e.vault} path={d.folder} close={() => setMv(false)} done={async (vv, p) => { const [n] = await moveTo([e.id], vv, p); if (n && n !== e.id) moved(n); toast(t("Spostata", "Moved")); }} /> : null}
-      {bin ? <Dialog title={t(`Eliminare "${d.title}"?`, `Delete "${d.title}"?`)} close={() => setBin(false)}><p>{t(`Va nel cestino${v && v.members.length > 1 ? ", anche per le altre persone della cassaforte" : ""}: da lì puoi ancora ripristinarla.`, `It goes to the trash${v && v.members.length > 1 ? ", for everyone in the vault too" : ""}: you can still restore it from there.`)}</p><div className="dlg__acts"><Btn onClick={() => setBin(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { setBin(false); void trash(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
-      {kill ? <Dialog title={t("Eliminare per sempre?", "Delete forever?")} close={() => setKill(false)}><p>{t(`"${d.title}" sparirà da tutti i dispositivi${v && v.members.length > 1 ? " e per tutte le persone della cassaforte" : ""}. Non si può annullare.`, `"${d.title}" will disappear from every device${v && v.members.length > 1 ? " and for everyone in the vault" : ""}. This cannot be undone.`)}</p><div className="dlg__acts"><Btn onClick={() => setKill(false)}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" onClick={() => { void (async () => { for (const a of d.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); })(); close(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+      {ask ? <ItemDialogs e={e} ask={ask} close={() => setAsk(null)} moved={moved} gone={close} /> : null}
     </article>
   );
 }
@@ -300,20 +397,56 @@ function ShareLink({ e, close }: { e: Entry; close: () => void }) {
     <div className="dlg__acts"><Btn onClick={close}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" busy={busy} onClick={() => void run(async () => { const { history: _h, files: _f, n: _n, ...data } = e.data; const r = await safe.createSend(data as Item, { expires: exp, views, password: pw || undefined }); setUrl(r.url); })}>{t("Crea il link", "Create link")}</Btn></div>
   </>;
 }
+type ShareRole = "reader" | "editor";
 /** Condividere con persone di Safe vuol dire mettere la voce in una cassaforte con loro; se c'e' gia' si usa quella. */
 function SharePeople({ e, close, moved }: { e: Entry; close: () => void; moved: (id: string) => void }) {
-  const s = useSafe(), others = s.people.filter((p) => p.id !== s.me!.id), [who, setWho] = useState<Set<string>>(new Set()), [role, setRole] = useState<"reader" | "editor">("editor"), [vault, setVault] = useState(""), { busy, error, run } = useAction(), shared = safe.writable().filter((v) => v.kind === "shared" && v.id !== e.vault);
+  const s = useSafe(), others = s.people.filter((p) => p.id !== s.me!.id), [who, setWho] = useState<Set<string>>(new Set()), [role, setRole] = useState<ShareRole>("editor"), [vault, setVault] = useState(""), { busy, error, run } = useAction(), shared = safe.writable().filter((v) => v.kind === "shared" && v.id !== e.vault);
   const go = () => void run(async () => {
     let target = vault;
     if (!target) { const same = shared.find((v) => v.role === "owner" && v.members.length === who.size + 1 && v.members.every((m) => m.id === s.me!.id || (who.has(m.id) && m.role === role))); target = same?.id ?? (await safe.createVault(`${s.me!.name.split(" ")[0]}, ${others.filter((p) => who.has(p.id)).map((p) => p.name.split(" ")[0]).join(", ")}`, 1 + (s.vaults.length % (COLORS.length - 1)), [...who].map((id) => ({ id, role })))); }
     moved(await safe.move(e.id, target)); toast(t("Condivisa", "Shared")); close();
   });
   return others.length ? <><p className="muted">{t("Scegli con chi. La voce si sposta in una cassaforte condivisa solo con queste persone.", "Choose who with. The item moves to a vault shared only with these people.")}</p>
-    <ul className="people">{others.map((p) => <li key={p.id}><label className="pick"><input type="checkbox" disabled={p.changed} checked={who.has(p.id)} onChange={() => { const n = new Set(who); if (!n.delete(p.id)) n.add(p.id); setWho(n); setVault(""); }} /><Avatar name={p.name} /><span><b>{p.name}</b><small>{p.changed ? t("Chiave cambiata: da verificare", "Key changed: needs checking") : p.email}</small></span></label></li>)}</ul>
-    {who.size ? <Seg label={t("Permesso", "Permission")} value={role} set={setRole} options={[{ v: "editor", l: t("Può modificare", "Can edit") }, { v: "reader", l: t("Solo leggere", "Read only") }]} /> : null}
-    {shared.length ? <><h3>{t("Oppure in una cassaforte che hai già", "Or in a vault you already have")}</h3><div className="chips">{shared.map((v) => <button type="button" key={v.id} className="chip" aria-pressed={vault === v.id} style={css({ "--c": COLORS[v.color] ?? COLORS[0] })} onClick={() => { setVault(v.id); setWho(new Set()); }}><VaultDot v={v} />{v.name}</button>)}</div></> : null}
+    <PeoplePick others={others} who={who} setWho={setWho} role={role} setRole={setRole} shared={shared} vault={vault} setVault={setVault} />
     {error ? <Notice>{error}</Notice> : null}<div className="dlg__acts"><Btn onClick={close}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" busy={busy} disabled={!who.size && !vault} onClick={go}>{t("Condividi", "Share")}</Btn></div></>
     : <p className="muted">{t("Per ora ci sei solo tu. Un amministratore può invitare altre persone da Amministrazione; intanto puoi usare un link.", "It is just you for now. An administrator can invite people from Administration; meanwhile you can use a link.")}</p>;
+}
+/** Con chi: le persone e il permesso, oppure una cassaforte condivisa che c'e' gia'. */
+function PeoplePick({ others, who, setWho, role, setRole, shared, vault, setVault, disabled }: { others: Person[]; who: Set<string>; setWho: (s: Set<string>) => void; role: ShareRole; setRole: (r: ShareRole) => void; shared: Vault[]; vault: string; setVault: (v: string) => void; disabled?: boolean }) {
+  return <>
+    <ul className="people">{others.map((p) => <li key={p.id}><label className="pick"><input type="checkbox" disabled={p.changed || disabled} checked={who.has(p.id)} onChange={() => { const n = new Set(who); if (!n.delete(p.id)) n.add(p.id); setWho(n); setVault(""); }} /><Avatar name={p.name} /><span><b>{p.name}</b><small>{p.changed ? t("Chiave cambiata: da verificare", "Key changed: needs checking") : p.email}</small></span></label></li>)}</ul>
+    {who.size ? <Seg label={t("Permesso", "Permission")} value={role} set={setRole} options={[{ v: "editor", l: t("Può modificare", "Can edit") }, { v: "reader", l: t("Solo leggere", "Read only") }]} /> : null}
+    {shared.length ? <><h3>{t("Oppure in una cassaforte che hai già", "Or in a vault you already have")}</h3><div className="chips">{shared.map((v) => <button type="button" key={v.id} className="chip" disabled={disabled} aria-pressed={vault === v.id} style={css({ "--c": COLORS[v.color] ?? COLORS[0] })} onClick={() => { setVault(v.id); setWho(new Set()); }}><VaultDot v={v} />{v.name}</button>)}</div></> : null}
+  </>;
+}
+/** Condividere una cartella: diventa una cassaforte nuova con il suo nome, oppure passa intera in una che c'e' gia'. */
+export function ShareFolder({ vault: from, path, close }: { vault: string; path: string; close: () => void }) {
+  const s = useSafe(), name = path.slice(path.lastIndexOf("/") + 1), others = s.people.filter((p) => p.id !== s.me!.id), [who, setWho] = useState<Set<string>>(new Set()), [role, setRole] = useState<ShareRole>("editor"), [vault, setVault] = useState(""), [n, setN] = useState(0), { busy, error, run } = useAction();
+  const [total] = useState(() => applyFilter([...s.items.values()], { k: "folder", vault: from, path }).length), src = s.vaults.find((v) => v.id === from), shared = safe.writable().filter((v) => v.kind === "shared" && v.id !== from);
+  // se si interrompe a meta', "Condividi" riprende da dov'era, nella stessa cassaforte
+  const [begun, setBegun] = useState<{ vault: string; flat: boolean } | null>(null);
+  const go = () => void run(async () => {
+    let to = begun;
+    if (!to) {
+      const st = lookOf(from, path);
+      if (vault) canReceive({ vault: from, path }, vault, "");
+      to = vault ? { vault, flat: false } : { vault: await safe.createVault(name, nearest(st.color) ?? 1 + (s.vaults.length % (COLORS.length - 1)), [...who].map((id) => ({ id, role }))), flat: true };
+      setBegun(to);
+    }
+    await placeFolder({ vault: from, path }, to.vault, "", { flat: to.flat, resume: true, step: setN });
+    toast(t(`"${name}" condivisa`, `"${name}" shared`)); close();
+  });
+  return <Dialog title={t(`Condividi "${name}"`, `Share "${name}"`)} close={() => { if (!busy) close(); }}>
+    {others.length ? <>
+      <p className="muted">{t(`Scegli con chi. La cartella diventa una cassaforte condivisa: ${total === 1 ? "la sua voce si sposta" : `le sue ${total} voci si spostano`} lì, con le sottocartelle.`, `Choose who with. The folder becomes a shared vault: its ${total === 1 ? "item moves" : `${total} items move`} there, with the subfolders.`)}</p>
+      {src && src.members.length > 1 ? <Notice>{t(`Ora queste voci sono in "${src.name}": chi ne fa parte non le vedrà più lì.`, `These items are now in "${src.name}": its members will no longer see them there.`)}</Notice> : null}
+      <PeoplePick others={others} who={who} setWho={setWho} role={role} setRole={setRole} shared={shared} vault={vault} setVault={setVault} disabled={busy || !!begun} />
+      <p className="muted small">{t("Chi inviti vede anche le voci che aggiungerai lì in futuro.", "The people you add will also see the items you put there later.")}</p>
+      {busy && begun && total ? <p className="muted small" role="status">{t(`Sposto ${Math.min(n + 1, total)} di ${total}`, `Moving ${Math.min(n + 1, total)} of ${total}`)}</p> : null}
+      {error ? <Notice>{error}</Notice> : null}
+      <div className="dlg__acts"><Btn disabled={busy} onClick={close}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" busy={busy} disabled={!who.size && !vault} onClick={go}>{begun && !busy ? t("Riprendi", "Resume") : t("Condividi", "Share")}</Btn></div>
+    </> : <p className="muted">{t("Per ora ci sei solo tu. Un amministratore può invitare altre persone da Amministrazione.", "It is just you for now. An administrator can invite people from Administration.")}</p>}
+  </Dialog>;
 }
 export const Avatar = ({ name }: { name: string }) => <span className="avatar" aria-hidden="true">{name.split(/\s+/).slice(0, 2).map((w) => [...w][0]).join("").toUpperCase()}</span>;
 
@@ -333,12 +466,12 @@ function NewFiles({ list, set }: { list: File[]; set: (l: File[]) => void }) {
 // ---------- icona di una voce ----------
 function IconPick({ d, up }: { d: Item; up: (p: Partial<Item>) => void }) {
   const [open, setOpen] = useState(false), [link, setLink] = useState(""), file = useRef<HTMLInputElement>(null), { busy, error, setError, run } = useAction(), site = d.urls?.find((u) => host(u)) ?? (d.extra?.endpoint || d.extra?.host);
-  const fromBlob = async (b: Blob) => { if (!b.type.startsWith("image/") || b.type === "image/svg+xml") throw safe.fail(t("Non è un'immagine.", "Not an image.")); up({ icon: await resizeIcon(b) }); setOpen(false); };
+  const fromBlob = async (b: Blob) => { if (!b.type.startsWith("image/") || b.type === "image/svg+xml") throw safe.fail(t("Non è un'immagine.", "Not an image.")); up({ icon: await resizeIcon(b).catch((e) => { throw (e as Error).message === "vuota" ? safe.fail(t("L'immagine è vuota.", "The image is blank.")) : e; }) }); setOpen(false); };
   const fake: Entry = { id: "x", vault: "", rev: 0, pending: false, data: d };
   return <div className="field"><span className="field__l">{t("Icona", "Icon")}</span>
     <div className="iconpick"><Tile e={fake} big /><div className="row">
       <Btn sm icon="image" aria-expanded={open} onClick={() => setOpen(!open)}>{t("Scegli", "Choose")}</Btn>
-      {site ? <Btn sm icon="globe" busy={busy} onClick={() => void run(async () => fromBlob(await safe.fetchIcon(site)))}>{t("Dal sito", "From the site")}</Btn> : null}
+      {site ? <Btn sm icon="globe" busy={busy} onClick={() => void run(async () => { let last: unknown; for (const h of iconSites(site)) { try { return await fromBlob(await safe.fetchIcon(`https://${h}/`)); } catch (e) { last = e; } } throw last; })}>{t("Dal sito", "From the site")}</Btn> : null}
       <Btn sm icon="upload" onClick={() => file.current?.click()}>{t("Carica", "Upload")}</Btn>
       {d.icon ? <Btn sm icon="x" onClick={() => up({ icon: undefined })}>{t("Togli", "Remove")}</Btn> : null}
     </div></div>
@@ -352,9 +485,10 @@ function IconPick({ d, up }: { d: Item; up: (p: Partial<Item>) => void }) {
 }
 
 // ---------- modifica ----------
-function Editor({ start, close }: { start: { id: string | null; data: Item; vault: string; base?: Entry }; close: (id?: string) => void }) {
-  const s = useSafe(), [pend, setPend] = useState<File[]>([]), [d, setD] = useState<Item>(start.data), [vault, setVault] = useState(start.vault), [leave, setLeave] = useState(false), [where, setWhere] = useState(false), [tags, setTags] = useState((start.data.tags ?? []).join(", ")), up = (p: Partial<Item>) => setD((x) => ({ ...x, ...p })), { busy, error, setError, run } = useAction(), def = TYPES[d.type];
-  const v = s.vaults.find((x) => x.id === vault), look = d.folder ? lookOf(vault, d.folder) : {};
+/** `types`: per una voce nuova si puo' cambiare tipo da qui, tenendo quello che si e' gia' scritto (finestra dell'estensione). */
+export function Editor({ start, close, types }: { start: { id: string | null; data: Item; vault: string; base?: Entry }; close: (id?: string) => void; types?: boolean }) {
+  const [pend, setPend] = useState<File[]>([]), [d, setD] = useState<Item>(start.data), [vault, setVault] = useState(start.vault), [leave, setLeave] = useState(false), [tags, setTags] = useState((start.data.tags ?? []).join(", ")), up = (p: Partial<Item>) => setD((x) => ({ ...x, ...p })), { busy, error, setError, run } = useAction(), def = TYPES[d.type];
+  const kept = useRef<Partial<Item>>({}); // cambiando tipo e tornando indietro, quello che si era scritto c'e' ancora
   const dirty = pend.length > 0 || JSON.stringify(d) !== JSON.stringify(start.data) || vault !== start.vault || tags !== (start.data.tags ?? []).join(", "), quit = () => (dirty ? setLeave(true) : close());
   const xs = (k: string) => ({ value: d.extra?.[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => up({ extra: { ...d.extra, [k]: e.target.value } }) });
   const save = () => {
@@ -362,7 +496,7 @@ function Editor({ start, close }: { start: { id: string | null; data: Item; vaul
     if (d.totp?.trim() && !parseOtp(d.totp)) return setError(t("La chiave 2FA non è valida.", "The 2FA key is not valid."));
     const extra = Object.fromEntries(Object.entries(d.extra ?? {}).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x));
     const clean: Item = { ...d, title: d.title.trim(), urls: d.urls?.map((u) => u.trim()).filter(Boolean), fields: d.fields?.filter((f) => f.label || f.value), totp: d.totp?.trim() || undefined, extra: Object.keys(extra).length ? extra : undefined, tags: [...new Set(tags.split(",").map((x) => x.trim()).filter(Boolean))].slice(0, 20), folder: d.folder ? cleanPath(d.folder) || undefined : undefined };
-    void run(async () => { let id = await safe.save(start.vault, start.id, clean, start.base); if (vault !== start.vault) id = await safe.move(id, vault); if (pend.length) await attach(id, pend).catch((x) => toast(safe.message(x), "err")); close(id); });
+    void run(async () => { let id = await safe.save(start.id ? start.vault : vault, start.id, clean, start.base); if (start.id && vault !== start.vault) id = await safe.move(id, vault); if (pend.length) await attach(id, pend).catch((x) => toast(safe.message(x), "err")); close(id); });
   };
   // le opzioni del generatore anche qui: cambiandole la password si rigenera subito; restano salvate come nel Generatore
   const [gOpen, setGOpen] = useState(false), [gOpt, setGOpt] = useState(genPrefs);
@@ -378,8 +512,10 @@ function Editor({ start, close }: { start: { id: string | null; data: Item; vaul
   return (
     <form className="card editor" onSubmit={(e) => { e.preventDefault(); save(); }} onKeyDown={(e) => { if (e.key === "s" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } if (e.key === "Escape") quit(); }}>
       <header className="editor__head"><IconBtn icon="back" label={t("Annulla", "Cancel")} className="detail__back" onClick={quit} /><span className="tile"><Glyph icon={d.icon} size={19} fallback={<Icon name={d.type} size={19} />} /></span><h2>{start.id ? t("Modifica", "Edit") : t(`Nuova voce: ${def.one.toLowerCase()}`, `New ${def.one.toLowerCase()}`)}</h2></header>
+      <div className="detail__body">
+      {types ? <div className="field"><label htmlFor="kind">{t("Tipo", "Type")}</label><select id="kind" className="select" value={d.type} onChange={(e) => { const k = e.target.value as Kind, n = emptyItem(k), o = kept.current = { ...kept.current, ...Object.fromEntries(Object.entries(d).filter(([, x]) => x !== undefined)) } as Item; setD({ ...n, title: d.title, notes: d.notes, folder: d.folder, icon: d.icon, fields: d.fields, ...(TYPES[k].user ? { username: o.username ?? "" } : {}), ...(TYPES[k].pass || k === "wifi" ? { password: o.password ?? "" } : {}), ...(TYPES[k].urls ? { urls: o.urls ?? [""] } : {}), ...(TYPES[k].totp && o.totp ? { totp: o.totp } : {}), ...(o.passkeys?.length ? { passkeys: o.passkeys } : {}) }); }}>{KIND_ORDER.map((k) => <option key={k} value={k}>{TYPES[k].one}</option>)}</select></div> : null}
       <Field label={t("Nome", "Name")} value={d.title} onChange={(e) => up({ title: e.target.value })} autoFocus autoCapitalize="sentences" autoComplete="off" maxLength={200} />
-      <div className="field"><span className="field__l">{t("Dove", "Where")}</span><button type="button" className="wherebtn" onClick={() => setWhere(true)} style={paint(look.color) ? css({ "--c": paint(look.color)! }) : undefined}><VaultDot v={v} />{v?.name}{d.folder ? d.folder.split("/").map((p, i) => <span key={i}><Icon name="chev" size={12} />{p}</span>) : null}<Icon name="move" size={16} /></button></div>
+      <Where vault={vault} path={d.folder ?? ""} done={(vv, p) => { setVault(vv); up({ folder: p || undefined }); }} />
       {def.fields.filter((f) => ["kind", "engine", "bank", "product", "host", "port", "db", "endpoint"].includes(f.k)).length ? <div className="grid2">{def.fields.filter((f) => ["kind", "engine", "bank", "product", "host", "port", "db", "endpoint"].includes(f.k)).map(field)}</div> : null}
       {def.user ? <Field label={d.type === "login" ? t("Nome utente o email", "Username or email") : t("Utente", "User")} value={d.username ?? ""} onChange={(e) => up({ username: e.target.value })} autoComplete="off" /> : null}
       {d.type === "wifi" ? <><Field label={t("Nome della rete", "Network name")} value={d.wifi!.ssid} onChange={(e) => up({ wifi: { ...d.wifi!, ssid: e.target.value } })} autoComplete="off" /><Seg label={t("Sicurezza", "Security")} value={d.wifi!.security} set={(x) => up({ wifi: { ...d.wifi!, security: x } })} options={[{ v: "WPA", l: "WPA" }, { v: "WEP", l: "WEP" }, { v: "nopass", l: t("Aperta", "Open") }]} /></> : null}
@@ -389,17 +525,18 @@ function Editor({ start, close }: { start: { id: string | null; data: Item; vaul
       {def.fields.filter((f) => !["kind", "engine", "bank", "product", "host", "port", "db", "endpoint"].includes(f.k)).map(field)}
       {def.urls ? (d.urls?.length ? d.urls : [""]).map((u, i, a) => <div className="with" key={i}><Field label={i ? t(`Sito ${i + 1}`, `Website ${i + 1}`) : t("Sito", "Website")} inputMode="url" value={u} placeholder="esempio.it" onChange={(e) => up({ urls: a.map((x, k) => (k === i ? e.target.value : x)) })} autoComplete="off" />{i === a.length - 1 ? <Btn icon="plus" aria-label={t("Aggiungi un sito", "Add a website")} onClick={() => up({ urls: [...a, ""] })} /> : <Btn icon="x" aria-label={t("Togli il sito", "Remove website")} onClick={() => up({ urls: a.filter((_, k) => k !== i) })} />}</div>) : null}
       {def.totp ? <div className="with with--hint" onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); qr(f); } }}><Field label={t("Chiave 2FA", "2FA key")} className="mono" value={d.totp ?? ""} onChange={(e) => up({ totp: e.target.value })} autoComplete="off" hint={t("Il codice che il sito mostra accanto al QR, oppure incolla qui la schermata del QR.", "The code the site shows next to the QR, or paste a screenshot of the QR here.")} /><Btn icon="qr" busy={busy} onClick={() => qrFile.current?.click()}>QR</Btn><input ref={qrFile} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) qr(f); }} /></div> : null}
+      {d.type === "login" && d.passkeys?.length ? <div className="field"><span className="field__l">Passkey</span><ul className="lines">{d.passkeys.map((k) => <li key={k.id} className="line"><Icon name="key" size={18} /><div className="line__txt"><div className="line__v">{k.rpId}</div><small>{k.name}</small></div><div className="line__end"><IconBtn icon="x" label={t("Togli la passkey", "Remove passkey")} onClick={() => up({ passkeys: d.passkeys!.filter((x) => x.id !== k.id) })} /></div></li>)}</ul><small className="muted">{t("Toglila solo dopo averla tolta anche dal sito, o senza un altro modo per entrare resti fuori.", "Remove it only after removing it from the website too, or you may be locked out if you have no other way in.")}</small></div> : null}
       {def.expires ? <Field label={t("Scadenza", "Expiry")} type="date" value={d.expires ?? ""} onChange={(e) => up({ expires: e.target.value || undefined })} /> : null}
       {d.password !== undefined && d.type !== "wifi" ? <div className="field"><label htmlFor="rot">{t("Ricordami di cambiarla", "Remind me to change it")}</label><select id="rot" className="select" value={d.rotate ?? 0} onChange={(e) => up({ rotate: +e.target.value || undefined })}>{[[0, t("Mai", "Never")], [30, t("Ogni mese", "Every month")], [90, t("Ogni 3 mesi", "Every 3 months")], [180, t("Ogni 6 mesi", "Every 6 months")], [365, t("Ogni anno", "Every year")]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div> : null}
       {d.fields?.map((f, i) => { const set = (p: Partial<typeof f>) => up({ fields: d.fields!.map((x, k) => (k === i ? { ...x, ...p } : x)) }); return <div className="with with--field" key={i}><Field label={t("Campo", "Field")} value={f.label} onChange={(e) => set({ label: e.target.value })} /><Field label={t("Valore", "Value")} type={f.hidden ? "password" : "text"} autoComplete="off" value={f.value} onChange={(e) => set({ value: e.target.value })} /><IconBtn icon={f.hidden ? "lock" : "eye"} label={f.hidden ? t("Segreto", "Secret") : t("Visibile", "Visible")} onClick={() => set({ hidden: !f.hidden })} /><IconBtn icon="x" label={t("Togli il campo", "Remove field")} onClick={() => up({ fields: d.fields!.filter((_, k) => k !== i) })} /></div>; })}
       <div className="field"><label htmlFor="notes">{t("Note", "Notes")}</label><textarea id="notes" rows={d.type === "note" ? 10 : 3} spellCheck={false} autoCorrect="off" autoCapitalize="off" value={d.notes ?? ""} onChange={(e) => up({ notes: e.target.value })} /></div>
       <div className="row"><Btn sm icon="plus" onClick={() => up({ fields: [...(d.fields ?? []), { label: "", value: "", hidden: false }] })}>{t("Aggiungi un campo", "Add a field")}</Btn></div>
       <Field label={t("Etichette", "Tags")} value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("lavoro, famiglia", "work, family")} hint={t("Separate da virgole.", "Separated by commas.")} autoComplete="off" />
-      <NewFiles list={pend} set={setPend} />
+      {safe.borrowed() ? null : <NewFiles list={pend} set={setPend} />}
       <IconPick d={d} up={up} />
+      </div>
       {error ? <Notice>{error}</Notice> : null}
       <div className="editor__acts"><Btn onClick={quit}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" type="submit" busy={busy}>{t("Salva", "Save")}</Btn></div>
-      {where ? <FolderPick title={t("Dove la metto?", "Where should it go?")} vault={vault} path={d.folder} close={() => setWhere(false)} done={(vv, p) => { setVault(vv); up({ folder: p || undefined }); }} /> : null}
       {leave ? <Dialog title={t("Scartare le modifiche?", "Discard changes?")} close={() => setLeave(false)}><p>{t("Quello che hai scritto non è stato salvato.", "What you typed has not been saved.")}</p><div className="dlg__acts"><Btn onClick={() => setLeave(false)}>{t("Continua a modificare", "Keep editing")}</Btn><Btn kind="danger" onClick={() => close()}>{t("Scarta", "Discard")}</Btn></div></Dialog> : null}
     </form>
   );

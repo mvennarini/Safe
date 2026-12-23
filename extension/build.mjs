@@ -14,9 +14,9 @@ const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).ver
 rmSync(out, { recursive: true, force: true });
 const quiet = { logLevel: "error", configFile: false };
 
-// pagine (popup e motore), con il worker di Argon2
+// pagine (popup, scheda di una voce nuova e motore), con il worker di Argon2
 await build({ ...quiet, root: src, base: "/", plugins: [react()], publicDir: false, worker: { format: "es" },
-  build: { outDir: stage, emptyOutDir: true, target: "es2022", modulePreload: { polyfill: false }, chunkSizeWarningLimit: 3000, assetsInlineLimit: 0, rollupOptions: { input: { popup: join(src, "popup.html"), host: join(src, "host.html") } } } });
+  build: { outDir: stage, emptyOutDir: true, target: "es2022", modulePreload: { polyfill: false }, chunkSizeWarningLimit: 3000, assetsInlineLimit: 0, rollupOptions: { input: { popup: join(src, "popup.html"), host: join(src, "host.html"), scheda: join(src, "scheda.html") } } } });
 // script delle pagine e service worker di Chrome: un file solo ciascuno, senza import
 for (const [entry, name, format] of [["content.ts", "content", "iife"], ["bg-chrome.ts", "bg", "es"]]) {
   await build({ ...quiet, publicDir: false, build: { outDir: stage, emptyOutDir: false, target: "es2022", minify: true, lib: { entry: join(src, entry), formats: [format], name: "safe", fileName: () => `${name}.js` } } });
@@ -35,7 +35,7 @@ const manifests = {
   chrome: { manifest_version: 3, ...common, minimum_chrome_version: "116",
     action: { default_popup: "popup.html", default_title: "__MSG_action__", default_icon: icons },
     background: { service_worker: "bg.js", type: "module" },
-    permissions: ["storage", "offscreen", "activeTab", "clipboardWrite", "notifications"], host_permissions: ["http://*/*", "https://*/*"],
+    permissions: ["storage", "offscreen", "scripting", "activeTab", "clipboardWrite", "notifications"], host_permissions: ["http://*/*", "https://*/*"],
     content_scripts: content, content_security_policy: { extension_pages: csp },
     commands: { _execute_action: { suggested_key: { default: "Ctrl+Shift+L", mac: "Command+Shift+L" } } } },
   firefox: { manifest_version: 2, ...common,
@@ -53,7 +53,7 @@ const manifests = {
 };
 for (const [b, m] of Object.entries(manifests)) {
   const dir = join(out, b); cpSync(stage, dir, { recursive: true });
-  if (b !== "chrome") rmSync(join(dir, "bg.js"));
+  if (b !== "chrome") rmSync(join(dir, "bg.js")); else cpSync(join(src, "passkey.js"), join(dir, "passkey.js"));
   writeFileSync(join(dir, "manifest.json"), JSON.stringify(m, null, 2));
   if (b !== "safari") execFileSync("zip", ["-qr", join(out, `Safe-${b}-${version}.zip`), "."], { cwd: dir });
 }

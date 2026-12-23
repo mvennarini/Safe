@@ -139,11 +139,14 @@ Copying the file to another Mac is of no use. It is not enough for another progr
 
 Safe can be the system's password provider, like Apple's Passwords:
 
-- **Turning it on.** In Safe, **Settings > AutoFill > Turn on**: from macOS 15 the system asks right away whether to use Safe; before that it opens **System Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **Turning it on.** In Safe, **Settings > Behaviour > AutoFill > Turn on**: from macOS 15 the system asks right away whether to use Safe; before that it opens **System Settings > General > AutoFill & Passwords**, where you turn Safe on.
 - **Filling.** In a sign-in field, in the browser or in an app, choose Safe from the menu that appears under the field. After Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Touch ID.
-- **Saving.** The system does not offer other providers the save prompt: you save a new password in Safe, where the generator already is.
+- **Passkeys.** When a website offers to create a passkey, choose Safe: it goes into that site's item, or into a new one, and works for signing in right away. The private key is inside the item, encrypted, and reaches your other devices. You can see it and remove it in the item's card.
+- **Saving.** macOS does not offer other managers the save prompt: you save a new password in Safe, where the generator already is.
 
-**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites) sealed like biometric unlock: AES-256-GCM with a key born from an ECDH exchange with a Secure Enclave key that can only be used with the fingerprints enrolled today. The list lives in the container shared by the app and its "Riempimento" extension, updates on every change and is kept only while Safe is the chosen provider. Only sites and usernames go into the system's suggestion store, never passwords. Signing out of the vault or changing mode deletes everything.
+**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites, passkeys) sealed like biometric unlock: AES-256-GCM with a key born from an ECDH exchange with a Secure Enclave key that can only be used with the fingerprints enrolled today. The list lives in the container shared by the app and its "Riempimento" extension, updates on every change and is kept only while Safe is the chosen provider. Only sites and usernames go into the system's suggestion store, never passwords or passkey keys. Signing out of the vault or changing mode deletes everything.
+
+**What is created outside the app.** The extension does not have the vault's keys. It seals a new passkey or password for a key that can only be reopened with the vault unlocked, and leaves it waiting: it joins your items the next time you open Safe. Until then it is only on this device, so after creating a passkey open Safe as soon as you can. Details in [Cryptography](crittografia.md).
 
 **Builds with AutoFill.** The extension needs a capability Apple grants only with a developer account profile (App Group and "AutoFill Credential Provider"). In builds without it the row does not appear in the settings and the rest of the app is the same. See below for how to build it.
 
@@ -164,7 +167,7 @@ Safe can be the system's password provider, like Apple's Passwords:
 | `/Applications/Safe.app` | The app. It also contains Node.js, to run the server |
 | `~/Library/Application Support/Safe/locale/` | Vault for the local mode: `safe.db`, `server.key`, daily backups in `backup/` (the last 7), `touchid.json` |
 | `~/Library/Application Support/Safe/server/` | Server mode: only the session file and `touchid.json` |
-| `~/Library/WebKit/io.github.mvennarini.safe/` | Web view data: the device's copy (as in the browser) |
+| `~/Library/WebKit/io.github.mvennarini.safe.mac/` (without `.mac` up to 0.1.7: it moves here by itself on first launch) | Web view data: the device's copy (as in the browser) |
 | `~/Library/Logs/Safe/server.log` | Internal server log (no secrets) |
 | Preferences `io.github.mvennarini.safe` | Mode, folder, server address |
 
@@ -193,7 +196,7 @@ What the script does, in order:
 
 The app is about 120 MB, almost all of it Node.js.
 
-**Distributing it to others.** An app built this way is not notarized by Apple. On other Macs, on first launch, it has to be opened with a right-click and then **Open**. To distribute it to everyone you need a "Developer ID" certificate and notarization.
+**Distributing it to others.** The app on the releases page is signed and notarized. An app built this way is not notarized by Apple. On other Macs, on first launch, it has to be opened with a right-click and then **Open**. To distribute it to everyone you need a "Developer ID" certificate and notarization.
 
 **AutoFill.** The `Riempimento.appex` extension goes into the app only with two Developer ID profiles (for the app `io.github.mvennarini.safe.mac` and the extension `io.github.mvennarini.safe.mac.autofill`) that have the App Group `<team>.io.github.mvennarini.safe` and the "AutoFill Credential Provider" capability. Put them in `mac/profili/Safe.provisionprofile` and `mac/profili/Riempimento.provisionprofile` (outside the repository), or point to them with `SAFE_PROFILO_APP` and `SAFE_PROFILO_RIEMPIMENTO`. With the profiles the app takes the identifier `io.github.mvennarini.safe.mac` and picks up the choices of the version without them (mode, folder, server) by itself; the vault lives in Application Support anyway. Without them, `build.sh` builds the app without AutoFill.
 

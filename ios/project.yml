@@ -6,8 +6,8 @@ options:
   developmentLanguage: en
 settings:
   base:
-    MARKETING_VERSION: "0.1.7"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.1.8"
+    CURRENT_PROJECT_VERSION: "2"
     SWIFT_VERSION: "5.0"
   # Debug: prove sul simulatore e sul proprio iPhone (team personale, firma automatica).
   # Release: App Store (team del titolare dell'account sviluppatore, firma manuale con il profilo "Safe App Store").
@@ -27,6 +27,8 @@ targets:
       - path: App/Sources
       # il riempimento automatico, condiviso con l'app per Mac (si attiva solo con l'estensione: vedi riempimento.yml)
       - path: ../mac/Sources/Safe/Riempimento.swift
+      - path: ../mac/Sources/Safe/Arrivi.swift
+      - path: ../mac/Sources/Safe/Passkey.swift
       - path: App/Assets.xcassets
       - path: App/PrivacyInfo.xcprivacy
         buildPhase: resources

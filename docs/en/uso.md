@@ -68,6 +68,22 @@ The left panel (on a phone it opens with the menu button) filters the list: all,
 
 The list can be sorted by name (with letters on the right to jump, like an address book), by recently edited or by recently created.
 
+### The list grouped by folder
+
+When you open a vault, or a folder that has subfolders, the list is split into sections: one per folder, with its icon, colour and number of items. Subfolders sit under their parent, with a smaller header.
+
+- Folders start collapsed: clicking a header expands or collapses it, and Safe remembers it on that device. The arrow at the end opens only that folder.
+- The icons on the right jump to a section. Dragging an item onto a header moves it to that folder.
+- From the sort menu you can collapse or expand them all, and "Group by folder" switches back to a single A to Z list.
+
+## Right-click
+
+Right-clicking an item in the list opens its actions without opening the item: copy password, username and 2FA code, open the website, edit, add to favourites, move, share, move to trash. If you have selected several items, the actions apply to all of them.
+
+### Icons and websites for many items
+
+After an import, items only show their initial. Select the items and press "Icons and websites": Safe gets each website's icon and saves it encrypted in the items. Where it finds none you can name another website to take it from, an image link or one of Safe's own icons. Below are the items with no website, with a suggestion when the name is a well-known service: check them before saving, because Safe offers the password on that website and its subdomains.
+
 ## Selecting several items
 
 Cmd or Ctrl and click adds an item to the selection, Shift and click selects a range; the sort menu also has "Select several". With the selected items you can: move them to a folder, add them to or remove them from favourites, add a tag, move them to the trash. In the trash: restore them or delete them forever. After favourites, tags, trash and restore, an option to undo appears for a few seconds.
@@ -171,7 +187,7 @@ What this protects and what it does not: see [Security](sicurezza.md).
 Before a border check, or in any situation where someone might force you to unlock your phone: the vaults you mark disappear from all your devices, including the offline copy, until you turn the mode off. Whoever looks sees only the rest, with no sign that anything is missing.
 
 1. Put what you want to hide in a vault other than Personal (from Shared you can create one just for yourself). The Personal vault cannot be hidden.
-2. Settings, Travel mode: mark the vaults to hide ("Hidden while travelling").
+2. Settings, Your data, Travel mode: mark the vaults to hide ("Hidden while travelling").
 3. "Turn on travel mode", confirming with your password or a passkey. If those vaults contain changes that have not synced yet, Safe asks you to wait until they are sent.
 4. Check that every device has synced: a device that is off or offline keeps the vaults until it comes back online.
 5. When you are back: "Turn off travel mode", again with your password or a passkey. The vaults come back in full.
@@ -194,7 +210,7 @@ When you copy a secret (password, 2FA code, card number and CVV, secret fields, 
 
 ## AutoFill in the apps
 
-In the Android, iPhone, iPad and Mac apps, Safe can fill passwords in other apps and websites instead of the system's password manager: **Settings > AutoFill > Turn on**. Tap the sign-in field, choose Safe, give your fingerprint or face and pick the item. On Android, after a new sign-in, Safe also offers to save the password. Details in the app guides: [Android](app-android.md#autofill), [iPhone and iPad](app-iphone.md#autofill), [Mac](app-mac.md#autofill). In the browser there is [the extension](estensione.md).
+In the Android, iPhone, iPad and Mac apps, Safe can fill passwords in other apps and websites instead of the system's password manager: **Settings > Behaviour > AutoFill > Turn on**. Tap the sign-in field, choose Safe, give your fingerprint or face and pick the item. On iPhone, iPad and Mac it also creates and uses passkeys for websites. On Android and on iOS 26.2 or later, after a new sign-in, Safe also offers to save the password. Details in the app guides: [Android](app-android.md#autofill), [iPhone and iPad](app-iphone.md#autofill), [Mac](app-mac.md#autofill). In the browser there is [the extension](estensione.md).
 
 ## Offline use and sync
 
@@ -202,10 +218,15 @@ On every device Safe keeps a copy of the same encrypted blocks that the server h
 
 - open the app (after opening it online at least once) and unlock it with your password or with a passkey that opens Safe;
 - read, search, copy, see 2FA codes;
+- open the attachments the device has already downloaded;
 - create, edit, move to trash and delete items, and move them between folders and between vaults (if they have no attachments);
 - use the generator and the local checks on the Health page.
 
-Without a network you **cannot**: open or upload attachments, create or close links, download icons, check for breached passwords, change travel mode, manage vaults and people, see devices, or administer. The first sign-in on a new device requires a network connection.
+Without a network you **cannot**: upload attachments or open those not downloaded yet, create or close links, download icons, check for breached passwords, change travel mode, manage vaults and people, see devices, or administer. The first sign-in on a new device requires a network connection.
+
+**Attachments.** After every sync Safe downloads the missing attachments by itself, encrypted as they are on the server, up to 1 GB per device. Settings, Your data, "Copy on this device" shows how many items and attachments are there. Those no item uses any more are removed. The browser extension only keeps items.
+
+**If the server breaks** and you have no backup of it, you can rebuild it from any device that has everything: see [Backup and restore](copie-e-ripristino.md#rebuilding-the-server-from-a-device).
 
 Changes made offline wait in a queue on the device, encrypted with your account key, and are sent automatically: when the network comes back, when you reopen the app, when the server reports something new. The status in the bottom left corner shows how many are "waiting".
 
@@ -225,8 +246,8 @@ The internals are described in [Architecture](architettura.md).
 Safe tells you what happens to your account, on all your signed-in devices: a new sign-in (with the device and IP address), an attempt with the wrong password, the right password with the wrong 2FA code, a sign-in with the recovery kit, a change of master password or 2FA app, new backup codes or kit, passkeys added or removed, a device signed out, and what an administrator does to your account (password reset, suspension, role change).
 
 - **At the top of the app**: an "Account activity" box with the unread notices. **It was me** marks them as read on all devices; **Check devices** takes you to the settings, where you can sign out anything you do not recognise. Failed attempts and unusual sign-ins are in red.
-- **As system notifications**: in the Mac, Windows, iPhone and Android apps, and in the browser extension. In the browser it needs permission: Settings, Account activity, System notifications, **Turn on**.
-- **In Settings, Account activity**: the last 30 notices, with date and time.
+- **As system notifications**: in the Mac, Windows, iPhone and Android apps, and in the browser extension. In the browser it needs permission: Settings, Devices, Account activity, System notifications, **Turn on**.
+- **In Settings, Devices, Account activity**: the latest lines, and with **See all** everything that is kept, divided by day. Identical lines in a row become one, with the count.
 
 What you do from a device is not reported to that device, only to the others. On a newly signed-in device old notices appear in the list but do not ring as notifications.
 

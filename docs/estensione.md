@@ -33,7 +33,7 @@ Safari vuole le estensioni dentro un'app per Mac: `Safe-safari.zip` nella pagina
 1. Sposta `Safe for Safari.app` in Applicazioni e aprila una volta: dice se l'estensione è accesa e porta alle impostazioni di Safari.
 2. In Safari apri **Impostazioni**, **Estensioni**, e accendi **Safe**. Alla prima richiesta permetti l'accesso ai siti: senza permesso Safe non può riempire i moduli.
 
-Finché l'app non è notarizzata da Apple, al primo avvio macOS può dire che lo sviluppatore non è verificato: aprila con clic destro e poi **Apri**. Se la costruisci senza un certificato Developer ID, Safari mostra l'estensione solo dopo **Impostazioni**, **Avanzate**, **Mostra le funzioni per sviluppatori web** e poi, nel menu **Sviluppo**, **Consenti estensioni non firmate** (da rifare a ogni riavvio di Safari).
+L'app della pagina delle release è firmata e notarizzata da Apple. Se la costruisci tu, al primo avvio può servire il clic destro e poi **Apri**. Se la costruisci senza un certificato Developer ID, Safari mostra l'estensione solo dopo **Impostazioni**, **Avanzate**, **Mostra le funzioni per sviluppatori web** e poi, nel menu **Sviluppo**, **Consenti estensioni non firmate** (da rifare a ogni riavvio di Safari).
 
 ## Collegarla e accedere
 
@@ -62,14 +62,23 @@ Se il tuo server si raggiunge solo dalla rete di casa, fuori l'estensione funzio
 ## Riempire un modulo
 
 - **Dal campo**: nei campi di accesso dei siti compare la serratura di Safe. Cliccala e scegli la voce: Safe riempie nome utente e password.
+- **Se Safe è bloccata**: lo stesso menu ha **Sblocca Safe**. Si apre una finestrella dove scrivi la password principale o usi l'impronta. Se l'impronta è attiva, il menu ha **Sblocca con l'impronta**, che chiede subito il dito; se non lo è, la attivi lì con **La prossima volta usa l'impronta**. Se per quel sito c'è una voce sola, la riempie subito, altrimenti riapre il menu. Con **Ribloccala appena ho finito** Safe si richiude da sola dopo aver riempito o salvato, e comunque dopo 3 minuti. La scelta si ricorda. Nel menu c'è anche **Blocca Safe**.
 - **Dalla finestra dell'estensione**: in cima ci sono le voci di quel sito. Il pulsante con la freccia riempie la pagina; gli altri copiano nome utente, password o codice 2FA. A differenza dell'app, l'estensione non svuota gli appunti da sola: quando puoi, usa il riempimento.
 - **Cercare**: nella finestra puoi cercare fra tutte le voci, per esempio quando un sito ha cambiato indirizzo.
+
+Nei browser Chromium alcuni siti fanno comparire sopra il menu di Safe i suggerimenti del browser, per esempio "Usa una passkey da un altro dispositivo". Per toglierli, spunta **Nascondi le passkey del browser nei campi** nella finestra dell'estensione e ricarica la pagina. Sparisce solo il suggerimento nel campo: il pulsante del sito per accedere con una passkey funziona come prima.
 
 Safe offre una voce a un sito solo se l'indirizzo salvato nella voce è lo stesso sito o un suo sottodominio (una voce per `google.com` vale anche su `accounts.google.com`). Su un sito diverso, anche se ha un nome simile, il menu del campo resta vuoto: è la difesa contro le pagine che imitano un sito vero. Non riempie mai niente da sola, senza un tuo clic.
 
 ## Salvare e aggiornare le password
 
-Dopo che hai inviato un modulo di accesso, in alto a destra compare **Salvare questa password in Safe?**. **Salva** crea una voce di accesso nella cassaforte personale, con il sito, il nome utente e la password; se la voce c'era già con un'altra password, il pulsante diventa **Aggiorna**. **Non ora** chiude la proposta.
+Dopo che hai inviato un modulo di accesso, in alto a destra compare **Salvare questa password in Safe?**. **Salva** crea una voce di accesso nella cassaforte personale, con il sito, il nome utente e la password; se la voce c'era già con un'altra password, il pulsante diventa **Aggiorna**. **Scegli...** apre la scheda completa. **Non ora** chiude la proposta.
+
+**La scheda completa** è la stessa della web app, già compilata con sito, nome utente e password: scegli tipo, cassaforte, cartella (anche nuova), icona, etichette, note, chiave 2FA e campi aggiuntivi. Solo gli allegati si aggiungono dopo, dall'app. La apri anche da **Crea una voce...** nel menu del campo e dal pulsante **+** nella finestra dell'estensione.
+
+**Quando cambi la password di un sito**, **Usa questa password nuova** la scrive nei campi della nuova e della conferma, non in quello della vecchia. Dopo l'invio Safe chiede di aggiornare la voce che aveva la vecchia password; se non la riconosce e ci sono più voci, ti fa scegliere quale. Non aggiorna mai da sola: premi **Aggiorna** quando il sito ha accettato il cambio. La password di prima resta nella cronologia della voce.
+
+**Quando ti registri**, il menu nel campo della password ne propone una nuova: **Usa questa password nuova** la scrive anche nel campo di conferma, e dopo l'invio Safe chiede di salvarla. Se invii una registrazione con Safe bloccata, il pulsante diventa **Sblocca e salva**.
 
 ## Generare una password
 
@@ -83,6 +92,8 @@ L'estensione riceve gli stessi avvisi sull'account degli altri dispositivi (vedi
 
 - **Cosa tiene**: l'indirizzo del server e la sessione nella memoria dell'estensione, una copia cifrata delle voci come la web app. La chiave per aprirle sta solo nella memoria del browser e sparisce quando Safe si blocca.
 - **L'impronta**: è una passkey dell'estensione, che nessun sito e nessun'altra estensione può usare. Il chip, dopo aver riconosciuto te, dà un segreto da cui nasce la chiave che apre la copia cifrata della chiave dell'account. Quella copia sta solo su questo computer e sparisce quando esci, quando scolleghi il dispositivo o cambi tutte le chiavi. Il server non ne sa niente.
+- **Sbloccare da una pagina**: la password principale si scrive solo in una finestra dell'estensione, mai dentro la pagina, che quindi non può leggerla. Una pagina però può disegnare una finestra finta: quella vera è una finestra separata del browser, che puoi spostare fuori dalla pagina, e l'indirizzo comincia con quello dell'estensione.
+- **Password in attesa**: quella appena inviata resta in memoria al massimo 3 minuti, in attesa della tua risposta. A Safe bloccata succede solo per una registrazione; per un accesso normale non si tiene niente.
 - **A chi dà le password**: alla finestra dell'estensione, e alla pagina di un sito solo per le voci di quel sito, dopo un tuo clic. Lo script che l'estensione mette nelle pagine vede solo titolo e nome utente delle voci di quel sito, mai quelle degli altri.
 - **Siti che somigliano**: la voce si offre solo sui siti dello stesso proprietario (secondo la Public Suffix List, la stessa dei browser) e, se è salvata con `https`, mai su pagine `http`. Per usarla altrove la scegli dalla finestra dell'estensione, che mostra i due indirizzi e chiede conferma. I riquadri di altri siti dentro una pagina non ricevono niente.
 - **Pagine che ingannano i clic**: Safe riempie solo dopo un clic vero su un menu davvero visibile. Se la pagina lo copre o lo nasconde, chiede conferma in una finestra del browser.

@@ -18,13 +18,19 @@ export interface State {
   alerts: string[]; device: Device | null; invite: Invite | null; prefill: { email: string; key: string } | null; update: boolean;
   /** avvisi sull'account visti dal server (accessi, tentativi falliti, dispositivi); seen: fin dove sono stati letti */
   notices: { seen: number; list: Notice[] };
+  /** il server risponde ma non ha nessun account: e' nuovo, o ha perso i dati */
+  empty: boolean;
+  /** gli allegati tenuti anche qui; null finche' non si e' guardato */
+  copy: { files: number; here: number } | null;
+  /** ricostruzione del server: iscrizione da finire (reg), poi quante cose restano da caricare */
+  rebuild: { reg: Registration | null; left: number; error: string | null } | null;
 }
 export interface Notice { id: number; at: number; kind: string; ip: string; detail: string | null; device: string | null }
 export interface Device { userId: string; email: string; name: string; secretKey: string }
 interface Outgoing { id: string; vault: string; baseRev: number; stamp: string; box: string | null; /** l'id era gia' preso sul server */ taken?: boolean }
 
 const PREFS: Prefs = { autoLock: 5, clearClipboard: 30 };
-let state: State = { phase: "boot", link: "offline", syncing: false, pending: 0, me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], device: null, invite: null, prefill: null, update: false, notices: { seen: 0, list: [] } };
+let state: State = { phase: "boot", link: "offline", syncing: false, pending: 0, me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], device: null, invite: null, prefill: null, update: false, notices: { seen: 0, list: [] }, empty: false, copy: null, rebuild: null };
 const subs = new Set<() => void>();
 export const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
 export const getState = () => state;
@@ -106,7 +112,7 @@ const deviceName = () => {
 const X = {
   account: (u: string, how: "password" | "passkey" | "kit" | "estensione") => `conto|${u}|${how}`, secret: (u: string) => `segreta|${u}`, private: (u: string) => `privato|${u}`, profile: (u: string) => `profilo|${u}`,
   recover: (u: string) => `recupero|${u}`, share: (u: string) => `quota|${u}`, item: (v: string, i: string) => `voce|${v}|${i}`, meta: (v: string) => `cassaforte-meta|${v}`, out: (i: string, v: string) => `uscita|${v}|${i}`, outOld: (i: string) => `uscita|${i}`,
-  file: (f: string) => `allegato|${f}`, link: (l: string) => `link|${l}`, linkLabel: (u: string, l: string) => `link-etichetta|${u}|${l}`,
+  file: (f: string) => `allegato|${f}`, rescue: (u: string) => `ricostruzione|${u}`, link: (l: string) => `link|${l}`, linkLabel: (u: string, l: string) => `link-etichetta|${u}|${l}`,
 };
 const uuid = () => crypto.randomUUID();
 const hashes = new Map<string, Promise<string>>();
@@ -140,8 +146,16 @@ export async function boot() {
 /** Nell'app c'e' una persona sola: l'email serve solo al server, che la vuole, e non esce mai dal Mac. */
 export const APP_EMAIL = "mac@safe.locale";
 export interface Registration { token: string; userId: string; role: "admin" | "user"; totp: string; otpauth: string; recoveryPub: c.PublicId | null; email: string; name: string; password: string }
+/** Il resto di una ricostruzione vale solo per l'account che l'ha cominciata. */
+async function guardRescue(next?: string) {
+  const r = await db.get<{ user: string }>("ricostruzione");
+  if (r && r.user !== next) throw fail(t("Su questo dispositivo c'è una ricostruzione del server da finire: rientra con quell'account, altrimenti le voci andrebbero perse.", "This device has a server rebuild to finish: sign in with that account, or its items would be lost."));
+}
 export async function registerBegin(a: { code?: string; email: string; name: string; password: string }): Promise<Registration> {
-  await guardPending();
+  await guardPending(); await guardRescue();
+  // un'iscrizione nuova cancella la copia che c'e' qui: se il server si e' rotto potrebbe essere l'unica
+  const was = await db.get<Device>("device");
+  if (was && !LOCAL && (await db.all("items")).length) throw fail(t(`Su questo dispositivo c'è ancora la copia di ${was.email}. Ricarica la pagina e sblocca Safe: per portare le voci su un server nuovo usa Impostazioni, I tuoi dati, "Ricostruisci il server" (l'invito si incolla lì). Se invece non ti serve più, esci da quell'account.`, `This device still has ${was.email}'s copy. Reload the page and unlock Safe: to bring the items to a new server use Settings, Your data, "Rebuild the server" (paste the invite there). If you no longer need it, sign out of that account.`));
   const email = LOCAL ? APP_EMAIL : a.email;
   const r = await call("POST", "/registrazione", { code: a.code, invite: state.invite?.token, email });
   return { ...r, email: email.trim().toLowerCase(), name: a.name.trim(), password: a.password };
@@ -162,7 +176,7 @@ export async function registerFinish(r: Registration, code: string): Promise<{ c
       if (!state.invite || !recoveryPub || (await c.idHash(recoveryPub)) !== state.invite.recovery) throw fail(t("L'invito non corrisponde a questo server. Non continuare e avvisa chi te l'ha mandato.", "The invite does not match this server. Stop here and tell whoever sent it."));
       pins[state.invite.admin] = state.invite.adminHash;
     }
-    const profile: Profile = { n: 1, vaults: {}, pins, recovery: await c.idHash(recoveryPub!), prefs: PREFS };
+    const profile: Profile = { ...rescue?.profile(vault), n: 1, vaults: {}, pins, recovery: await c.idHash(recoveryPub!), prefs: rescue?.prefs ?? PREFS };
     prepared = {
       token: r.token, kit, account, body: {
         token: r.token, name: r.name, device: deviceName(), ...(await makeCredentials(r.userId, r.password, secret, account)), publicId: me.pub,
@@ -173,15 +187,22 @@ export async function registerFinish(r: Registration, code: string): Promise<{ c
     };
   }
   const p = prepared, out = await call("POST", "/registrazione/fine", { ...p.body, code });
-  await db.wipe();
+  const secretBytes = await c.open(p.account, X.secret(out.me.id), c.unb64(out.me.secretBox)), secretKey = await c.toCode(secretBytes);
+  if (rescue) {
+    // l'account nuovo prende il posto della copia vecchia in un colpo solo, con dentro tutto cio' che resta da caricare:
+    // da qui in poi si puo' chiudere l'app in qualsiasi momento e si riprende con la password
+    const device: Device = { userId: out.me.id, email: out.me.email, name: out.me.name, secretKey: c.b64(secretBytes) };
+    await db.restart({ device, me: out.me, ricostruzione: { user: out.me.id, box: await c.sealJson(p.account, X.rescue(out.me.id), rescue.todo) } });
+    rescue = null; patch({ device });
+    if (APP) await native("touchid-togli").catch(() => {}); // apriva l'account di prima
+  } else await db.wipe();
   pendingOpen = { me: out.me, account: p.account };
-  const secretKey = await c.toCode(await c.open(p.account, X.secret(out.me.id), c.unb64(out.me.secretBox)));
   prepared = null;
   return { codes: out.codes, secretKey, kit: p.kit };
 }
 let pendingOpen: { me: RawMe; account: Bytes } | null = null;
 /** Si entra dopo aver salvato i codici: prima, chiudere la pagina vorrebbe dire perderli senza saperlo. */
-export async function enter() { if (pendingOpen) { const p = pendingOpen; pendingOpen = null; patch({ invite: null, prefill: null }); await openWith(p.me, p.account); } }
+export async function enter() { if (pendingOpen) { const p = pendingOpen; pendingOpen = null; patch({ invite: null, prefill: null, rebuild: null }); await openWith(p.me, p.account); } }
 
 // ---------- accesso ----------
 export async function login(email: string, password: string, secretCode: string | null): Promise<string> {
@@ -280,7 +301,7 @@ export async function unlockBio(prf: string) {
 async function openWith(me: RawMe, account: Bytes) {
   const id = await c.loadIdentity(c.text(await c.open(account, X.private(me.id), c.unb64(me.privateBox))));
   if ((await c.idHash(id.pub)) !== (await c.idHash(me.publicId))) throw fail(t("Il server mostra una chiave diversa dalla tua. Non continuare e avvisa l'amministratore.", "The server shows a key that is not yours. Stop here and tell the administrator."));
-  await guardPending(me.id);
+  await guardPending(me.id); await guardRescue(me.id);
   const secretKey = c.b64(await c.open(account, X.secret(me.id), c.unb64(me.secretBox)));
   const prev = await db.get<Device>("device");
   if (prev && prev.userId !== me.id) await db.wipe();
@@ -331,6 +352,8 @@ async function examine(myId: string, myHash: string, v: RawVault, known: string 
 
 /** Ricostruisce lo stato in chiaro dalla copia locale. */
 const care = new Map<string, string>();
+/** Voci che non si leggono: finche' ce ne sono, i loro allegati non si riconoscono e dalla copia non si toglie niente. */
+let unread = 0;
 async function load() {
   const k = keys; if (!k) return;
   const me = (await db.get<RawMe>("me"))!, all = (await db.get<RawPerson[]>("people")) ?? [], raw = (await db.get<RawVault[]>("vaults")) ?? [], rawOffers = (await db.get<RawOffer[]>("offers")) ?? [];
@@ -369,6 +392,7 @@ async function load() {
     const vk = k.vaults.get(i.vault); if (!vk || !i.blob || !vaults.some((v) => v.id === i.vault)) return;
     try { items.set(i.id, { id: i.id, vault: i.vault, rev: i.rev, pending: false, data: fit(await c.openJson<Item>(vk.key, X.item(i.vault, i.id), i.blob)) }); } catch { broken++; }
   }));
+  unread = broken;
   if (broken) alerts.push(t(`${broken} voci non si possono leggere: dati alterati o cassaforte in aggiornamento.`, `${broken} items cannot be read: altered data or vault being updated.`));
   // in viaggio una modifica rimasta in coda per una cassaforte nascosta (fatta su un altro dispositivo, offline) non si mostra
   const away = (o: Outgoing) => !!me.travel && !vaults.some((v) => v.id === o.vault);
@@ -394,6 +418,7 @@ function fit(d: any): Item {
     extra: d.extra && typeof d.extra === "object" && !Array.isArray(d.extra) ? Object.fromEntries(Object.entries(d.extra).filter(([, v]) => typeof v === "string")) as Record<string, string> : undefined,
     // l'id di un allegato finisce in un indirizzo: solo quelli fatti da Safe (UUID), non qualsiasi testo scritto da chi condivide
     files: Array.isArray(d.files) ? d.files.filter((f: any) => f && typeof f.id === "string" && UUID.test(f.id) && typeof f.key === "string").map((f: any) => ({ id: f.id, key: f.key, name: String(f.name ?? "file").slice(0, 255), type: String(f.type ?? "").slice(0, 120), size: num(f.size) ?? 0 })) : undefined,
+    passkeys: Array.isArray(d.passkeys) ? d.passkeys.filter((k: any) => k && [k.id, k.rpId, k.user, k.key].every((x) => typeof x === "string")).map((k: any) => ({ id: k.id, rpId: k.rpId, user: k.user, name: str(k.name) ?? "", key: k.key, createdAt: num(k.createdAt) ?? 0 })) : undefined,
     history: Array.isArray(d.history) ? d.history.filter((h: any) => h && typeof h.password === "string") : undefined,
     createdAt: num(d.createdAt) ?? 0, updatedAt: num(d.updatedAt) ?? 0, passwordAt: num(d.passwordAt), trashedAt: num(d.trashedAt), rotate: num(d.rotate), n: num(d.n), fav: !!d.fav };
 }
@@ -433,7 +458,7 @@ async function resume(): Promise<boolean> {
 }
 
 // ---------- blocco ----------
-const CLOSED = { me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], notices: { seen: 0, list: [] } };
+const CLOSED = { me: null, people: [], vaults: [], offers: [], items: new Map(), profile: null, alerts: [], notices: { seen: 0, list: [] }, copy: null, rebuild: null };
 const tabs = new BroadcastChannel("safe");
 /** Vale per tutte le schede, e chiude anche la conferma recente: una console aperta non puo' approfittarne. */
 let fx: (() => Promise<void>) | null = null, locking = false;
@@ -445,12 +470,12 @@ export function lock() {
   drop(); shut();
 }
 /** Toglie subito chiavi, ripresa e sessione: l'animazione della porta e' solo grafica e non tiene aperto niente. */
-function drop() { dispatchEvent(new Event("safe-chiusa")); for (const d of document.querySelectorAll("dialog[open]")) (d as HTMLDialogElement).close(); if (keys) void call("POST", "/blocco").catch(() => {}); tabs.postMessage("blocca"); forget(); keys = null; prepared = null; pendingOpen = null; newKeys = null; stopLive(); }
+function drop() { dispatchEvent(new Event("safe-chiusa")); for (const d of document.querySelectorAll("dialog[open]")) (d as HTMLDialogElement).close(); if (keys) void call("POST", "/blocco").catch(() => {}); tabs.postMessage("blocca"); forget(); keys = null; prepared = null; pendingOpen = null; newKeys = null; rescue = null; stopLive(); }
 function shut() {
   dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; pubs.clear(); care.clear(); stopLive(); loginWrap = null; half = null;
   patch({ ...CLOSED, phase: state.device ? "locked" : "login", syncing: false });
 }
-function left() { dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; prepared = null; pendingOpen = null; pubs.clear(); care.clear(); stopLive(); patch({ ...CLOSED, phase: "login", device: null, pending: 0 }); }
+function left() { dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; prepared = null; pendingOpen = null; rescue = null; pubs.clear(); care.clear(); stopLive(); patch({ ...CLOSED, phase: "login", device: null, pending: 0 }); }
 tabs.onmessage = (e) => { if (e.data === "tocco") last = Date.now(); else if (e.data === "blocca" && state.phase === "open") shut(); else if (e.data === "esci" && (state.phase === "open" || state.phase === "locked")) left(); };
 let last = Date.now(), told = 0;
 export const touch = () => { last = Date.now(); mark(); if (state.phase === "open" && last - told > 10000) { told = last; tabs.postMessage("tocco"); } };
@@ -479,11 +504,22 @@ async function erase() {
 }
 export const signInAgain = () => { forget(); keys = null; stopLive(); patch({ ...CLOSED, phase: "login" }); };
 
+/** La chiave con cui la pagina legge gli arrivi dell'estensione di riempimento. Nasce dalla chiave dell'account, uguale su ogni dispositivo. */
+export const arrivalSeed = async () => (state.profile?.mail ? c.unb64(state.profile.mail) : c.mailSeed(keys!.account));
+
 // ---------- voci ----------
 export const writable = () => state.vaults.filter((v) => v.role !== "reader");
 const conflicting = (d: Item): Item => ({ ...d, title: `${d.title} (${t("copia in conflitto", "conflicting copy")})`, n: 1 });
 /** `base` e' la voce com'era quando si e' iniziato a modificarla: se nel frattempo e' cambiata, nessuna delle due versioni si perde. */
+/** La finestra dell'estensione che crea una voce usa la scheda della web app ma non ha chiavi: il motore vero le presta quello che
+ *  serve a disegnarla (nomi di casseforti e cartelle), e salvataggi, cartelle nuove e icone tornano a lui. */
+export interface Lender { save: (vault: string, data: Item) => Promise<string>; profile: (p: Partial<Profile>) => Promise<Profile>; icon: (url: string) => Promise<Blob> }
+let lender: Lender | null = null;
+export const borrowed = () => lender !== null;
+export function borrow(view: Pick<State, "vaults" | "profile" | "items">, l: Lender) { lender = l; patch({ ...view, phase: "open" }); }
+
 export async function save(vault: string, id: string | null, data: Item, base?: Entry): Promise<string> {
+  if (lender) return lender.save(vault, data);
   const k = keys!, iid = id ?? uuid(), cur = state.items.get(iid), from = base ?? cur;
   const same = !base || (cur?.data.n === base.data.n && cur?.data.updatedAt === base.data.updatedAt);
   if (!same && cur?.pending) return save(vault, null, conflicting(data));
@@ -548,13 +584,13 @@ export function sync(): Promise<void> {
     try {
       let round = 0;
       do { queued = false; await navigator.locks.request("safe-sync", async () => { try { await pull(); if (await push()) await pull(); } catch (e) { if (!(e instanceof Moved)) throw e; queued = true; } }); } while (queued && keys && ++round < 5);
-      patch({ link: "online" }); ok = true;
+      patch({ link: "online", empty: false }); ok = true;
     } catch (e) {
       if (!(e instanceof ApiError)) console.error(e);
       else if (e.status === 401 && e.code === "revocato") { await erase(); }
-      else if (e.status === 401) patch({ link: "login" });
+      else if (e.status === 401) { patch({ link: "login" }); if (!LOCAL && !remote.base) patch({ empty: !!(await call("GET", "/stato").catch(() => null))?.setup }); }
       else patch({ link: "offline" });
-    } finally { running = null; patch({ syncing: false }); if (ok) void upkeep(); }
+    } finally { running = null; patch({ syncing: false }); if (ok) void upkeep().then(restore).then(keepFiles); }
   })();
   return running;
 }
@@ -748,6 +784,7 @@ async function upkeep() {
 }
 /** Chiavi conosciute e registri si aggiungono a quelli di adesso, anche se nel frattempo un altro dispositivo ne ha salvati. */
 export async function saveProfile(p: Partial<Profile>) {
+  if (lender) { patch({ profile: await lender.profile(p) }); return; }
   for (let i = 0; ; i++) {
     const k = keys!, me = state.me!, now = state.profile!, next: Profile = { ...now, ...p, pins: { ...now.pins, ...p.pins }, vaults: { ...now.vaults, ...p.vaults }, n: now.n + 1 }, profileBox = await c.sealJson(k.account, X.profile(me.id), next);
     let rev: number;
@@ -782,8 +819,8 @@ function liveFetch() {
 // ---------- casseforti e persone ----------
 const person = (id: string) => { const p = state.people.find((x) => x.id === id); if (!p) throw new ApiError(404, { error: "non_trovato" }); if (p.changed) throw fail(t(`La chiave di ${p.name} è cambiata: prima confrontate i numeri di sicurezza.`, `${p.name}'s key has changed: compare safety numbers first.`)); return p; };
 const member = async (id: string, role: Role): Promise<Member> => ({ id, role, hash: await hashOf(id === state.me!.id ? keys!.id.pub : person(id).publicId) });
-export async function createVault(name: string, color: number, members: { id: string; role: Role }[]): Promise<string> {
-  const k = keys!, id = uuid(), key = c.random(32), me = state.me!, all = [await member(me.id, "owner"), ...(await Promise.all(members.map((m) => member(m.id, m.role))))];
+export async function createVault(name: string, color: number, members: { id: string; role: Role }[], id: string = uuid()): Promise<string> {
+  const k = keys!, key = c.random(32), me = state.me!, all = [await member(me.id, "owner"), ...(await Promise.all(members.map((m) => member(m.id, m.role))))];
   await call("POST", "/casseforti", {
     id, meta: await c.sealJson(key, X.meta(id), { name, color }), box: await c.grantKey(id, 1, me.id, k.id.pub, key),
     members: await Promise.all(members.map(async (m) => ({ ...m, box: await c.grantKey(id, 1, m.id, person(m.id).publicId, key) }))),
@@ -854,6 +891,7 @@ export const forgetKeys = () => { newKeys = null; };
 /** Torna i codici di riserva nuovi (null nell'app, che non li ha). */
 export async function changeKeys(): Promise<string[] | null> {
   const f = newKeys; if (!f) throw new ApiError(410, { error: "scaduto" });
+  if (await db.get("ricostruzione")) throw fail(t("Prima lascia finire la ricostruzione del server.", "Let the server rebuild finish first."));
   await sync();
   if (state.link !== "online") throw new ApiError(0, { error: "rete" });
     const done = await navigator.locks.request("safe-sync", async () => {
@@ -865,7 +903,7 @@ export async function changeKeys(): Promise<string[] | null> {
     for (const v of own) vaults.push({ id: v.id, ...(await renewal(v.id, f.id.pub)) });
     const rec = me.recoveryShare ? (f.rec ?? (await recoveryIdentity())) : null, recPub = f.rec?.pub ?? me.recoveryPub;
     if (!f.rec && (await hashOf(recPub)) !== profile.recovery) throw fail(t("La chiave di recupero del server è cambiata. Avvisa l'amministratore.", "The server's recovery key has changed. Tell the administrator."));
-    const next: Profile = { ...profile, n: profile.n + 1, recovery: await hashOf(recPub), vaults: Object.fromEntries(vaults.map((v) => [v.id, v.roster.body])) };
+    const next: Profile = { ...profile, n: profile.n + 1, recovery: await hashOf(recPub), mail: c.b64(await arrivalSeed()), vaults: Object.fromEntries(vaults.map((v) => [v.id, v.roster.body])) };
     const links = LOCAL ? [] : (await call("GET", "/link")).sends as { id: string; label: string }[];
     const body = {
       ...f.creds, profileRev: me.profileRev, vaults, publicId: f.id.pub, kit: f.kit,
@@ -965,7 +1003,7 @@ async function bytes(method: string, path: string, body?: Bytes): Promise<Respon
   if (!(r.headers.get("content-type") ?? "").includes("application/json")) throw new ApiError(0, { error: "rete" });
   throw new ApiError(r.status, await r.json());
 }
-/** Allegati, link e icone vivono solo sul server: senza rete si dice chiaro, invece del generico "non risponde". */
+/** Link e icone vivono solo sul server, e gli allegati finche' non sono arrivati anche qui: senza rete si dice chiaro, invece del generico "non risponde". */
 const offline = (e: unknown) => (e instanceof ApiError && e.status === 0 ? fail(t("Per allegati, link e icone serve la rete: ora il server non si raggiunge. Riprova quando sei collegato.", "Attachments, links and icons need the network: the server cannot be reached right now. Try again when you are online.")) : e);
 /** La voce deve essere gia' sul server: un file si lega solo a una voce che esiste, cosi' se ne va con lei e non resta orfano. */
 async function arrived(vault: string, item: string) {
@@ -987,22 +1025,128 @@ export async function uploadFile(vault: string, item: string, file: Blob, name: 
     await arrived(vault, item);
     const id = uuid(), key = c.random(32), box = await c.seal(key, X.file(id), new Uint8Array(await file.arrayBuffer()));
     await bytes("PUT", `/allegati/${id}?vault=${vault}&item=${item}`, box);
+    if (mirror()) await db.files.put(id, box).catch(() => {}); // senza spazio qui, resta comunque sul server
     return { id, name: name.trim().slice(0, 255) || "file", size: file.size, type: file.type.slice(0, 120) || "application/octet-stream", key: c.b64(key) };
   } catch (e) { throw offline(e); }
 }
 /** Tipi che il browser mostra senza eseguire niente; il resto (HTML, SVG, script) torna come byte qualsiasi, da scaricare. */
 const SHOWN = /^(image\/(png|jpeg|gif|webp|avif|bmp)|application\/pdf|text\/plain|audio\/[\w.+-]+|video\/[\w.+-]+)$/;
 export async function openFile(vault: string, a: Attachment): Promise<Blob> {
-  let r: Response; try { r = await bytes("GET", `/allegati/${a.id}?vault=${vault}`); } catch (e) { throw offline(e); }
-  const plain = await c.open(c.unb64(a.key), X.file(a.id), new Uint8Array(await r.arrayBuffer()));
+  const open = (b: Bytes) => c.open(c.unb64(a.key), X.file(a.id), b), here = await db.files.get(a.id).catch(() => null);
+  let plain: Bytes | null = here ? await open(here).catch(() => null) : null; // rovinato qui: si riprende dal server
+  if (!plain) { let r: Response; try { r = await bytes("GET", `/allegati/${a.id}?vault=${vault}`); } catch (e) { throw offline(e); } plain = await open(new Uint8Array(await r.arrayBuffer())); }
   return new Blob([plain], { type: SHOWN.test(a.type) ? a.type : "application/octet-stream" });
 }
 /** Da chiamare dopo aver salvato la voce senza quel file: se si chiama prima e il salvataggio non va, la voce punta a un file che non c'e' piu'. */
-export async function dropFile(id: string): Promise<void> { try { await call("DELETE", `/allegati/${id}`); } catch (e) { throw offline(e); } }
+export async function dropFile(id: string): Promise<void> { try { await call("DELETE", `/allegati/${id}`); } catch (e) { throw offline(e); } await db.files.drop(id).catch(() => {}); }
+
+/** Quanto spazio possono prendere gli allegati su un dispositivo. */
+const COPY_MAX = 1024 ** 3;
+/** Nell'app senza server gli allegati sono gia' qui; l'estensione del browser tiene solo le voci. */
+const mirror = () => !LOCAL && !remote.base;
+let copying = false;
+/** Dopo ogni sincronizzazione: scarica gli allegati che mancano e toglie quelli che nessuna voce usa piu'. */
+async function keepFiles() {
+  const k = keys; if (copying || !k || !mirror() || state.link !== "online" || (await db.get("ricostruzione"))) return; copying = true;
+  try {
+    const list = [...state.items.values()].flatMap((e) => (e.data.files ?? []).map((f) => ({ f, vault: e.vault }))), want = new Set(list.map((x) => x.f.id)), here = await db.files.ids();
+    if (keys !== k || state.phase !== "open") return;
+    if (!unread) for (const id of here) if (!want.has(id)) { await db.files.drop(id); here.delete(id); }
+    const count = () => patch({ copy: { files: want.size, here: [...want].filter((id) => here.has(id)).length } }); count();
+    let used = list.reduce((n, x) => n + (here.has(x.f.id) ? x.f.size : 0), 0);
+    for (const { f, vault } of list) {
+      if (here.has(f.id) || used + f.size > COPY_MAX) continue;
+      let box: Bytes;
+      try { box = new Uint8Array(await (await bytes("GET", `/allegati/${f.id}?vault=${vault}`)).arrayBuffer()); }
+      catch (e) { if (e instanceof ApiError && e.status === 404) continue; return; } // rete o troppe richieste: al prossimo giro
+      try { await c.open(c.unb64(f.key), X.file(f.id), box); } catch { continue; } // non e' quello giusto: non si tiene
+      if (keys !== k) return;
+      await db.files.put(f.id, box); here.add(f.id); used += f.size;
+      if (keys !== k) { if (!(await db.get("device"))) await db.files.clear(); return; } // usciti nel frattempo
+      count();
+    }
+  } catch (e) { console.error(e); /* spazio finito: le voci non ne risentono */ } finally { copying = false; }
+}
+
+// ---------- ricostruire il server da questo dispositivo ----------
+// Il server si e' rotto e ne parte uno vuoto: si crea un account nuovo (chiavi nuove, stessa password) e ci si ricarica tutto
+// quello che c'e' qui. Il server non sa niente di particolare: vede un'iscrizione e dei salvataggi normali.
+interface Todo {
+  vaults: { id: string; name: string; color: number }[];
+  items: { id: string; /** null = Personale */ vault: string | null; data: Item }[];
+  /** ogni allegato si ricifra con una chiave nuova: gli id di prima possono essere gia' presi da un'altra persona */
+  files: { from: string; fromKey: string; id: string; key: string; item: string; vault: string | null }[];
+}
+let rescue: { todo: Todo; prefs: Prefs; profile: (personal: string) => Partial<Profile> } | null = null;
+/** Cosa si puo' ricaricare da qui; missing: allegati che questo dispositivo non ha. */
+export async function rebuildInfo() {
+  const files = [...state.items.values()].flatMap((e) => (e.data.files ?? []).map((f) => ({ id: f.id, name: f.name, item: e.data.title }))), here = await db.files.ids();
+  return { items: state.items.size, files: files.length, missing: files.filter((f) => !here.has(f.id)), unread, travel: !!state.me?.travel };
+}
+/** `code`: il codice di avvio del server nuovo, oppure l'invito di chi l'ha gia' ricostruito. */
+export async function rebuildBegin(code: string, password: string): Promise<void> {
+  const k = keys, me = state.me, d = state.device; if (!k || !me || !d) throw new ApiError(401, { error: "accesso" });
+  if (await db.get("ricostruzione")) throw fail(t("C'è già una ricostruzione in corso.", "A rebuild is already in progress."));
+  await unwrap(me, password, c.unb64(d.secretKey));
+  const inv = /#(?:.*&)?invito=([^&\s]+)/.exec(code)?.[1].split("."), invite: Invite | null = inv?.length === 4 ? { token: inv[0], admin: inv[1], adminHash: inv[2], recovery: inv[3] } : null;
+  if (!invite && !(await call("GET", "/stato")).setup) throw fail(t("Questo server ha già degli account: si può ricostruire solo un server vuoto. Se l'ha già ricostruito qualcun altro, fatti mandare un invito e incollalo qui.", "This server already has accounts: only an empty server can be rebuilt. If someone else has already rebuilt it, ask them for an invite and paste it here."));
+  const r = await call("POST", "/registrazione", { code: invite ? undefined : code.trim(), invite: invite?.token, email: d.email });
+  const here = await db.files.ids(), shared = state.vaults.filter((v) => v.kind === "shared"), ids = new Map<string, string | null>(shared.map((v) => [v.id, uuid()])), files: Todo["files"] = [], items: Todo["items"] = [];
+  for (const v of state.vaults) if (v.kind === "personal") ids.set(v.id, null);
+  for (const e of state.items.values()) {
+    const id = uuid(), vault = ids.get(e.vault) ?? null, keep = (e.data.files ?? []).filter((f) => here.has(f.id)).map((f) => { const n = { ...f, id: uuid(), key: c.b64(c.random(32)) }; files.push({ from: f.id, fromKey: f.key, id: n.id, key: n.key, item: id, vault }); return n; });
+    items.push({ id, vault, data: { ...e.data, files: keep.length ? keep : undefined, n: 1, ...(e.data.trashedAt ? { trashedAt: Date.now() } : {}) } });
+  }
+  // chi non era proprietario tiene una copia sua: quella vera la ricrea il proprietario
+  const todo: Todo = { vaults: shared.map((v) => ({ id: ids.get(v.id)!, name: v.role === "owner" ? v.name : t(`${v.name} (copia)`, `${v.name} (copy)`), color: v.color })), items, files };
+  const p = state.profile!, mail = c.b64(await arrivalSeed()), move = <T,>(m: Record<string, T> | undefined, personal: string) => (m ? Object.fromEntries(Object.entries(m).filter(([v]) => ids.has(v)).map(([v, x]) => [ids.get(v) ?? personal, x])) : undefined);
+  if (keys !== k) throw new ApiError(401, { error: "accesso" });
+  drop();
+  rescue = { todo, prefs: p.prefs, profile: (personal) => ({ folders: move(p.folders, personal), folderStyle: move(p.folderStyle, personal), mail, ...(p.trash ? { trash: { ...p.trash, since: Date.now(), shared: Date.now() } } : {}) }) };
+  patch({ ...CLOSED, phase: "register", invite, syncing: false, rebuild: { reg: { ...r, email: d.email, name: me.name, password }, left: 0, error: null } });
+}
+/** Ci si ripensa prima di aver finito l'iscrizione: qui non e' cambiato niente. */
+export function rebuildCancel() { rescue = null; prepared = null; patch({ phase: "locked", invite: null, rebuild: null }); }
+let restoring = false;
+/** Carica quello che resta. Ogni passo si puo' ripetere senza doppioni: gli id sono gia' decisi. */
+async function restore(): Promise<void> {
+  const k = keys, me = state.me; if (restoring || !k || !me || state.link !== "online") return;
+  const raw = await db.get<{ user: string; box: string }>("ricostruzione"); if (!raw || raw.user !== me.id) { if (state.rebuild && !state.rebuild.reg) patch({ rebuild: null }); return; }
+  restoring = true; let left = 0;
+  const show = (error: string | null = null) => { if (keys === k) patch({ rebuild: { reg: null, left, error } }); };
+  try {
+    await navigator.locks.request("safe-ricostruzione", async () => {
+      const now = await db.get<{ user: string; box: string }>("ricostruzione"); if (!now) return;
+      const todo = await c.openJson<Todo>(k.account, X.rescue(me.id), now.box), personal = state.vaults.find((v) => v.kind === "personal")!.id, box = (x: Todo) => c.sealJson(k.account, X.rescue(me.id), x);
+      const same = () => { if (keys !== k) throw new ApiError(0, { error: "rete" }); };
+      left = todo.items.length + todo.files.length; show();
+      for (const v of todo.vaults) if (!state.vaults.some((x) => x.id === v.id)) { await createVault(v.name, v.color, [], v.id); same(); }
+      if (todo.items.length) {
+        const outs: Outgoing[] = await Promise.all(todo.items.map(async (i) => { const vault = i.vault ?? personal; return { id: i.id, vault, baseRev: 0, stamp: uuid(), box: await c.sealJson(k.account, X.out(i.id, vault), i.data) }; }));
+        todo.items = []; const next = { user: me.id, box: await box(todo) }; same();
+        await db.write((s) => { for (const o of outs) s("outbox").put(o); s("kv").put(next, "ricostruzione"); }); await load();
+      }
+      await sync(); same();
+      const waiting = (await db.all("outbox")).length; left = waiting + todo.files.length; show();
+      if (waiting) return; // un'altra sincronizzazione riprende da qui
+      while (todo.files.length) {
+        const f = todo.files[0], vault = f.vault ?? personal, old = await db.files.get(f.from);
+        if (old && state.items.get(f.item)?.data.files?.some((x) => x.id === f.id)) {
+          const data = await c.seal(c.unb64(f.key), X.file(f.id), await c.open(c.unb64(f.fromKey), X.file(f.from), old)); same();
+          try { await arrived(vault, f.item); await bytes("PUT", `/allegati/${f.id}?vault=${vault}&item=${f.item}`, data); } catch (e) { if (!(e instanceof ApiError) || e.status !== 409 || e.code !== "conflitto") throw e; } // gia' arrivato, si era persa la risposta
+          same(); await db.files.put(f.id, data);
+        }
+        todo.files.shift(); const next = { user: me.id, box: await box(todo) }; same(); await db.set("ricostruzione", next); left = todo.files.length; show();
+      }
+      same(); await db.write((s) => { s("kv").delete("ricostruzione"); });
+      patch({ rebuild: null });
+    });
+  } catch (e) { if (!(e instanceof ApiError && e.status === 0)) { console.error(e); show(message(e)); } } finally { restoring = false; }
+}
 
 // ---------- link per chi non ha Safe ----------
-/** Solo cio' che serve a chi riceve: niente cronologia, allegati, cartelle, preferiti, contatore. */
-const snapshot = (d: Item): Item => { const { history: _h, files: _f, n: _n, folder: _d, fav: _v, trashedAt: _t, tags: _g, rotate: _r, passwordAt: _p, ...rest } = d; return rest; };
+/** Solo cio' che serve a chi riceve: niente passkey (la chiave privata non esce mai), cronologia, allegati, cartelle, preferiti, contatore. */
+const snapshot = (d: Item): Item => { const { history: _h, files: _f, n: _n, folder: _d, fav: _v, trashedAt: _t, tags: _g, rotate: _r, passwordAt: _p, passkeys: _k, ...rest } = d; return rest; };
 const LINK = /^#?(?:s=)?([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/;
 export async function createSend(data: Item, o: { expires: number; views: number | null; password?: string }): Promise<{ id: string; url: string }> {
   const k = keys!, me = state.me!, id = c.b64(c.random(16)), link = c.random(32), pw = o.password ? o.password : null, salt = pw ? c.random(32) : undefined;
@@ -1059,6 +1203,7 @@ export async function breached(passwords: string[]): Promise<Map<string, number>
 // ---------- icone ----------
 /** Il server scarica l'immagine per noi (con i controlli contro gli indirizzi interni) e la manda come file da non interpretare. */
 export async function fetchIcon(url: string): Promise<Blob> {
+  if (lender) return lender.icon(url);
   let r: Response; try { r = await bytes("GET", `/icona?url=${encodeURIComponent(url)}`); } catch (e) { throw offline(e); }
   const type = r.headers.get("content-type") ?? "";
   if (!/^image\/(png|jpeg|gif|webp|x-icon|avif|bmp)$/.test(type)) throw new ApiError(415, { error: "immagine" });

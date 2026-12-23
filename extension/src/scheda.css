@@ -1,0 +1,6 @@
+/* La scheda della web app da sola in una finestra: niente riquadro attorno, pulsanti fermi in basso. */
+html, body, #root { height: 100%; } body { overflow: hidden; }
+.editor.card { height: 100dvh; display: flex; flex-direction: column; gap: .9rem; border: 0; border-radius: 0; padding: 1rem 1.1rem; background: var(--bg); backdrop-filter: none; overflow: hidden; }
+.editor.card .detail__back { display: none; } .editor.card .detail__body { flex: 1; min-height: 0; display: grid; gap: 1rem; align-content: start; overflow-y: auto; padding: .2rem .2rem 1rem; margin: 0 -.2rem; }
+.editor.card .editor__acts { position: static; margin: 0; padding: .8rem 0 0; border-top: 1px solid var(--line); background: none; }
+.scheda__ok { display: grid; place-content: center; min-height: 100dvh; margin: 0; padding: 1.2rem; font: 500 1.05rem var(--display); }

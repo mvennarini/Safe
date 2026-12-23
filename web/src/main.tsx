@@ -16,7 +16,7 @@ import { Gate } from "./gate.tsx";
 import { Items, newWith } from "./items.tsx";
 import { Library } from "./library.tsx";
 import { cipher } from "./cipher.ts";
-import { Admin, ConfirmHost, Settings, Shared } from "./pages.tsx";
+import { Admin, ConfirmHost, openSettings, Settings, Shared } from "./pages.tsx";
 import { Health } from "./health.tsx";
 
 // iOS, app sulla schermata Home a schermo intero: la finestra dichiarata e' piu' bassa dello schermo (resta una fascia vuota in
@@ -63,10 +63,11 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
         <div className="rail__me"><Link /><span className="rail__email">{s.me!.name}</span><IconBtn icon="lock" label={t("Blocca", "Lock")} className="rail__out" onClick={safe.lock} /></div></aside>
       <main className={`work${page === "items" ? " work--fixed" : page === "home" ? " work--home" : ""}`} ref={work}>
         <TopSearch go={go} page={page} />
-        {s.link === "login" ? <div className="notice notice--info"><Icon name="warn" size={18} /><div>{t("La sessione è finita: puoi leggere e modificare, ma per sincronizzare devi accedere di nuovo.", "Your session has ended: you can read and edit, but you need to sign in again to sync.")}</div><Btn sm onClick={safe.signInAgain}>{t("Accedi", "Sign in")}</Btn></div> : null}
+        {s.empty && s.link === "login" ? <div className="notice notice--info"><Icon name="warn" size={18} /><div>{t("Il server risponde ma è vuoto. Le tue voci sono ancora su questo dispositivo: puoi ricaricarle da qui.", "The server answers but it is empty. Your items are still on this device: you can load them back from here.")}</div><Btn sm onClick={() => { openSettings("data"); go("settings"); }}>{t("Ricostruisci", "Rebuild")}</Btn></div> : s.link === "login" ? <div className="notice notice--info"><Icon name="warn" size={18} /><div>{t("La sessione è finita: puoi leggere e modificare, ma per sincronizzare devi accedere di nuovo.", "Your session has ended: you can read and edit, but you need to sign in again to sync.")}</div><Btn sm onClick={safe.signInAgain}>{t("Accedi", "Sign in")}</Btn></div> : null}
         {s.alerts.map((a) => <Notice key={a}>{a}</Notice>)}
+        {s.rebuild ? <div className={`notice${s.rebuild.error ? "" : " notice--info"}`} role="status"><Icon name={s.rebuild.error ? "warn" : "up"} size={18} /><div>{s.rebuild.error ? t(`La ricostruzione si è fermata: ${s.rebuild.error} Riprova da sola alla prossima sincronizzazione.`, `The rebuild has stopped: ${s.rebuild.error} It will retry at the next sync.`) : t(`Sto ricostruendo il server: ${s.rebuild.left === 1 ? "manca una cosa" : `mancano ${s.rebuild.left} cose`} tra voci e allegati. Tieni Safe aperta; se la chiudi riprende da qui.`, `Rebuilding the server: ${s.rebuild.left} ${s.rebuild.left === 1 ? "thing" : "things"} left, items and attachments. Keep Safe open; if you close it, it resumes from here.`)}</div></div> : null}
         <UpdateNotice />
-        {LOCAL ? null : <NoticeBanner devices={() => go("settings")} />}
+        {LOCAL ? null : <NoticeBanner devices={() => { openSettings("devices"); go("settings"); }} />}
         {s.offers.map((o) => <OfferCard key={o.id} o={o} />)}
         {s.me!.resetAt && s.profile!.seenReset !== s.me!.resetAt ? <div className="notice notice--info"><Icon name="key" size={18} /><div>{t(`La tua password è stata reimpostata da ${s.me!.resetBy}. Se non eri presente, cambiala subito.`, `Your password was reset by ${s.me!.resetBy}. If you were not there, change it now.`)}</div><Btn sm onClick={() => void safe.saveProfile({ seenReset: s.me!.resetAt! })}>{t("Ero presente", "I was there")}</Btn></div> : null}
         <Palette go={go} /><TipHost /><div className="page" key={page}>{Cur ? <Cur /> : page === "home" ? <Home go={go} /> : page === "gen" ? <Generator go={go} /> : <Health go={go} />}</div>
@@ -115,6 +116,8 @@ class Guard extends Component<{ children: ReactNode }, { err: boolean }> {
   componentDidCatch(e: unknown) { console.error(e); safe.lock(); }
   render() { return this.state.err ? <div className="gate gate--center"><div className="card" role="alert"><h1>{t("Qualcosa non va", "Something went wrong")}</h1><p className="muted">{t("Safe si è bloccata per sicurezza. Le tue voci sono al loro posto. Ricarica: se c'è una versione nuova, si aggiorna da sola.", "Safe locked itself for safety. Your items are where you left them. Reload: if there is a new version, it updates by itself.")}</p><button type="button" className="btn btn--primary" onClick={(e) => { e.currentTarget.disabled = true; void reloadFresh(); }}>{t("Ricarica", "Reload")}</button></div></div> : this.props.children; }
 }
+// Il menu del browser (Indietro, Salva, Stampa...) qui non serve: resta solo dove e' utile, cioe' nei campi, sui link e sul testo selezionato
+addEventListener("contextmenu", (e) => { if (!(e.target as Element).closest?.("input, textarea, [contenteditable], a[href]") && !getSelection()?.toString()) e.preventDefault(); });
 if (sending) void import("./send.tsx").then(({ SendView }) => createRoot(document.getElementById("root")!).render(<StrictMode><SendView /></StrictMode>));
 else { createRoot(document.getElementById("root")!).render(<StrictMode><Guard><App /></Guard></StrictMode>); wireNotices(); wireAutofill(); void safe.boot(); }
 addEventListener("hashchange", () => { if (/^#(invito|chiave|s)=/.test(location.hash)) location.reload(); });

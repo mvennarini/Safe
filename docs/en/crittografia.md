@@ -234,7 +234,15 @@ Session tokens (256 random bits) and invite tokens are stored as SHA-512. 2FA is
 
 ## Offline
 
-IndexedDB holds the same encrypted blocks as the server, plus the device's secret key. Pending changes are encrypted with the account key. If the same item changes in two places, the server's version is kept and the other becomes a copy.
+IndexedDB holds the same encrypted blocks as the server, attachments included, plus the device's secret key. Pending changes are encrypted with the account key. If the same item changes in two places, the server's version is kept and the other becomes a copy.
+
+While a server is being rebuilt, the device keeps the list of what is left to upload in a block encrypted with the new account key (context `ricostruzione|<persona>`). Every attachment is re-encrypted with a new key and id.
+
+## Website passkeys and arrivals
+
+A website passkey is an ECDSA P-256 (ES256) pair created on the device. The private key is stored in the item (`passkeys`) and encrypted with it; it never goes into links. Attestation is `none` and the counter stays at zero, because the same passkey works on several devices.
+
+The system extension on iPhone and Mac does not have the vault's keys. What it creates is sealed for an X25519 key whose secret is `HKDF-SHA-512(account key, "safe/v1/arrivi", "seme", 32 bytes)`: an exchange with a throwaway key, HKDF-SHA-256, AES-256-GCM. The secret reaches the app only while the vault is open; the app saves the arrivals as items and then deletes them. If the account key changes, the previous secret stays in the encrypted profile, so waiting arrivals can still be opened. This step stays on the device and is classical only: it does not have the post-quantum part used for sharing. Code: `mac/Sources/Safe/Arrivi.swift`.
 
 ## What the server sees
 

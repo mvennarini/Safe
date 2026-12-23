@@ -13,6 +13,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   func applicationDidFinishLaunching(_ n: Notification) {
     bridge.app = self
     NSApp.mainMenu = makeMenu()
+    // nelle prove (SAFE_APP_DATA) i dati veri non si toccano
+    if ProcessInfo.processInfo.environment["SAFE_APP_DATA"] == nil, !Trasloco.run(library: FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]) {
+      let al = NSAlert(); al.messageText = say("La versione precedente di Safe è aperta", "The previous version of Safe is open")
+      al.informativeText = say("Chiudila e riapri questa: prenderà con sé i dati di questo Mac.", "Quit it and open this one again: it will take this Mac's data with it.")
+      al.addButton(withTitle: say("Esci", "Quit")); al.runModal(); NSApp.terminate(nil); return
+    }
     if let m = Settings.mode { launch(m) } else { showSetup() }
     // il Mac va in stop o lo schermo si blocca: Safe si chiude
     let lock: (Notification) -> Void = { [weak self] _ in self?.lockNow() }

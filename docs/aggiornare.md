@@ -81,7 +81,7 @@ Le app per Mac, Windows e Android (dalla 0.1.4) avvisano quando esce una version
 2. scarica lo stesso tipo di file che avevi installato;
 3. chiudi Safe e installa sopra: le voci restano dove sono. Con la versione portatile per Windows, sostituisci la cartella del programma.
 
-Prima di un aggiornamento conviene fare un'[esportazione](uso.md#esportare). L'avviso si spegne in **Impostazioni > Aggiornamenti**; cosa viene chiesto e a chi è in [Sicurezza](sicurezza.md#versioni-nuove-delle-app). L'estensione del browser installata a mano non avvisa: si aggiorna come la si è installata.
+Prima di un aggiornamento conviene fare un'[esportazione](uso.md#esportare). L'avviso si spegne in **Impostazioni > Comportamento > Aggiornamenti**; cosa viene chiesto e a chi è in [Sicurezza](sicurezza.md#versioni-nuove-delle-app). L'estensione del browser installata a mano non avvisa: si aggiorna come la si è installata.
 
 ## Tornare indietro
 

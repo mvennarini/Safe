@@ -18,7 +18,7 @@ Every APK is signed with the same key. An APK signed with a different key cannot
 
 ## The modes
 
-The first time you open the app, it asks where the vault lives. You can change this later from **Settings > App > Mode**.
+The first time you open the app, it asks where the vault lives. You can change this later from **Settings > Your data > App > Mode**.
 
 | Mode | For whom | What you need |
 |---|---|---|
@@ -51,7 +51,7 @@ On a new phone you choose the folder that already holds the vault: Safe asks for
 
 Safe can be Android's autofill service, like Google's:
 
-- **Turning it on.** In Safe, **Settings > AutoFill > Turn on**: Android opens the service picker; choose Safe. Or from the phone's settings: **Passwords & accounts** (or **System > Languages & input > Autofill service**).
+- **Turning it on.** In Safe, **Settings > Behaviour > AutoFill > Turn on**: Android opens the service picker; choose Safe. Or from the phone's settings: **Passwords & accounts** (or **System > Languages & input > Autofill service**).
 - **Filling.** Tap a sign-in field, in an app or on a website: **Fill with Safe** appears below it. After your fingerprint you see the suggested items for that app or site, and you can search all of them. Tap the item and the username and password are filled in. Nothing is filled on its own.
 - **Generating.** Where there is a password field, the **Generate a new password** button writes one for you: after you sign in, Android offers to save it in Safe.
 - **Saving.** After you sign in with a password Safe does not know, Android asks **Save to Safe?** Safe opens on a new item already filled in: you check it and save.

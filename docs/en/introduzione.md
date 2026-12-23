@@ -48,7 +48,7 @@ These things do not exist today. If you need them, Safe is not the right tool ye
 - **No certification** from any body.
 - No user groups, no SSO, no documented public API for outside integrations (the API exists, but it is the app's internal one, described in [Architecture](architettura.md)).
 - No import from encrypted files of other managers (Bitwarden's encrypted export, Proton Pass's PGP one, KeePass's `.kdbx` database): Safe recognises them and tells you how to export again. Passkeys and attachments from other managers are not imported.
-- Passkeys stored in items (for signing in to sites) are not supported: Safe uses passkeys only to sign in to Safe.
+- Website passkeys are created and used with the iPhone, iPad and Mac apps; on Android, on Windows and in the browser extension they are shown but cannot be used yet. The passkey PRF extension is not supported.
 
 ## Project status
 

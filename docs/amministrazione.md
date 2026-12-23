@@ -122,7 +122,7 @@ Il registro annota cosa succede, con data, chi, a chi, indirizzo IP ed eventuale
 | Invito creato, Ruolo cambiato, Account sospeso, Account riattivato, Account eliminato | Amministrazione |
 
 - Gli amministratori vedono gli ultimi 200 eventi di tutto il server, in Amministrazione.
-- Ogni persona vede gli ultimi 40 eventi che la riguardano, in Impostazioni, Attività recente: utile per accorgersi di accessi che non riconosce.
+- Ogni persona vede gli ultimi 100 eventi che la riguardano, in Impostazioni, Dispositivi, Attività dell'account: utile per accorgersi di accessi che non riconosce.
 - La modalità viaggio non viene mai annotata, di proposito: chi guarda il telefono a un controllo la leggerebbe lì.
 - Il registro non contiene password né contenuti delle voci. Contiene nomi, indirizzi IP e, per gli inviti, l'etichetta scritta da chi invita.
 - Safe non cancella da solo gli eventi vecchi: il registro cresce con il database.

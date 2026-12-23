@@ -8,7 +8,7 @@ The code is in the [`ios/`](../../ios) folder of the repository. It requires iOS
 
 ## The three modes
 
-The first time you open the app, it asks where the vault lives. You can change this later from **Settings > App > Mode**.
+The first time you open the app, it asks where the vault lives. You can change this later from **Settings > Your data > App > Mode**.
 
 | Mode | For whom | What you need |
 |---|---|---|
@@ -25,17 +25,20 @@ The folder is the same one used by the Mac and Windows apps: a vault can be on e
 - **iPhone backups.** The iCloud or computer backup includes the encrypted vault, not the secret key: on a restored iPhone you sign in with the master password and the secret key from the kit. Keep the kit in a safe place.
 - **Locking.** The vault locks if the app stays in the background for more than a minute. In the app switcher the content is covered.
 - **Files.** Exports and the recovery sheet are saved through the share sheet.
-- **Deletion.** The local vault is erased from **Settings > App**. In server mode, **Settings > Account > Delete account** erases the account from the server, as the App Store requires.
+- **Deletion.** The local vault is erased from **Settings > Your data > App**. In server mode, **Settings > Your data > Account > Delete account** erases the account from the server, as the App Store requires.
 
 ## AutoFill
 
 Safe can be the system's password provider, like Apple's Passwords:
 
-- **Turning it on.** In Safe, **Settings > AutoFill > Turn on**: from iOS 18 the system asks right away whether to use Safe; on iOS 17 it opens **Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **Turning it on.** In Safe, **Settings > Behaviour > AutoFill > Turn on**: from iOS 18 the system asks right away whether to use Safe; on iOS 17 it opens **Settings > General > AutoFill & Passwords**, where you turn Safe on.
 - **Filling.** In a sign-in field, tap **Passwords** above the keyboard (or the suggestion with the username) and choose Safe. After Face ID or Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Face ID or Touch ID.
-- **Saving.** The system does not offer other providers the save prompt: you save a new password in Safe, where the generator already is.
+- **Passkeys.** When a website offers to create a passkey, choose Safe: it goes into that site's item, or into a new one, and works for signing in right away. The private key is inside the item, encrypted, and reaches your other devices. You can see it and remove it in the item's card.
+- **Saving.** From iOS 26.2, after signing in or signing up, the system offers to save the password in Safe, or to update the one already there. Earlier versions do not offer this to other managers: you save it in Safe, where the generator already is.
 
-**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites) sealed like biometric unlock: AES-256-GCM with a key born from an ECDH exchange with a Secure Enclave key that can only be used with the faces or fingerprints enrolled today. The list lives in the container shared by the app and its "Riempimento" extension, updates on every change and is kept only while Safe is the chosen provider. Only sites and usernames go into the system's suggestion store, never passwords. Signing out of the vault or changing mode deletes everything.
+**How it works.** While the vault is open, the app keeps a list of the login items (name, username, password, sites, passkeys) sealed like biometric unlock: AES-256-GCM with a key born from an ECDH exchange with a Secure Enclave key that can only be used with the faces or fingerprints enrolled today. The list lives in the container shared by the app and its "Riempimento" extension, updates on every change and is kept only while Safe is the chosen provider. Only sites and usernames go into the system's suggestion store, never passwords or passkey keys. Signing out of the vault or changing mode deletes everything.
+
+**What is created outside the app.** The extension does not have the vault's keys. It seals a new passkey or password for a key that can only be reopened with the vault unlocked, and leaves it waiting: it joins your items the next time you open Safe. Until then it is only on this device, so after creating a passkey open Safe as soon as you can. Details in [Cryptography](crittografia.md).
 
 **Builds with AutoFill.** The extension needs a capability Apple grants only with a developer account profile (App Group and "AutoFill Credential Provider"). In builds without it the row does not appear in the settings and the rest of the app is the same. See below for how to build it.
 

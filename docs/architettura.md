@@ -42,7 +42,7 @@ browser (app React, PWA)                       server (Node.js)                 
 | `server/fuori.ts` | Le sole richieste verso Internet: icone e password violate, con le difese contro SSRF; nelle app anche le versioni uscite |
 | `server/versioni.ts` | Nelle app: legge l'elenco delle release e ne tiene solo i numeri |
 | `web/src/engine.ts` | Il cuore dell'app: accesso, chiavi in memoria, sincronizzazione, coda offline, conflitti, condivisione, rinnovo delle chiavi |
-| `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
+| `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`, `files` con gli allegati cifrati) |
 | `web/src/trust.ts` | Fiducia nelle chiavi delle persone e nei registri |
 | `web/src/passkey.ts` | Passkey con estensione PRF |
 | `web/src/notices.tsx`, `notice-text.ts` | Avvisi sull'account: riquadro, elenco, notifiche di sistema |

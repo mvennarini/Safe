@@ -44,7 +44,7 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `server/fuori.ts` | The only requests to the Internet: icons and breached passwords, with defences against SSRF; in the apps also the released versions |
 | `server/versioni.ts` | In the apps: reads the list of releases and keeps only the numbers |
 | `web/src/engine.ts` | The heart of the app: sign-in, keys in memory, sync, offline queue, conflicts, sharing, key renewal |
-| `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`) |
+| `web/src/local.ts` | IndexedDB (`safe`: `kv`, `items`, `outbox`, `files` with the encrypted attachments) |
 | `web/src/trust.ts` | Trust in people's keys and in rosters |
 | `web/src/passkey.ts` | Passkeys with the PRF extension |
 | `web/src/notices.tsx`, `notice-text.ts` | Account notices: banner, list, system notifications |

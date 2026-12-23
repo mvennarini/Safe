@@ -84,7 +84,7 @@ Someone who copies a device's session (not the keys) reads nothing: the items st
 - **A dishonest administrator.** Assisted reset exists because administrators hold a recovery key. The person's 2FA code is required by the server, not by the maths: an administrator who also controls the server can get around it with their own password. Give that role only to people you really trust.
 - **A former administrator.** Removing the role does not change the recovery key. Someone who kept it and also gets a copy of the database can open the accounts.
 - **Someone who has already seen a shared password.** Removing a person changes the key, but what they read stays read: change the password on the site. Attachments are not re-encrypted.
-- **What a compromised device has already read.** If you think someone used one of your devices with Safe open, changing the password is not enough: use **Settings > Account keys > Change all** ([how it works](#changing-all-the-keys)). Passwords already seen stay seen: change them on the sites, starting with the most important.
+- **What a compromised device has already read.** If you think someone used one of your devices with Safe open, changing the password is not enough: use **Settings > Access > Account keys > Change all** ([how it works](#changing-all-the-keys)). Passwords already seen stay seen: change them on the sites, starting with the most important.
 - **A disconnected device that stays offline.** It does not receive the order to erase itself. It remains protected by the master password.
 - **The first meeting.** A person's key is remembered the first time it is seen. Between the person who invites and the person invited, the invite link protects it; between two invited people, a malicious server could swap it exactly that first time. Compare the safety number in Shared.
 - **A new device and a server that lies.** Devices already in use reject data older than what they have seen. A newly connected one has no memory: a malicious server could show it a past state.
@@ -96,7 +96,7 @@ Someone who copies a device's session (not the keys) reads nothing: the items st
 
 ## Changing all the keys
 
-**Settings > Account keys > Change all** is for when someone may have taken the keys from an unlocked device. In one go it changes the master password, the secret key, the account key, the identity (encryption and signing), the kit, the backup codes and the key of every vault you own, with its items encrypted again.
+**Settings > Access > Account keys > Change all** is for when someone may have taken the keys from an unlocked device. In one go it changes the master password, the secret key, the account key, the identity (encryption and signing), the kit, the backup codes and the key of every vault you own, with its items encrypted again.
 
 - **The sheet comes first.** Safe shows the new secret key and kit and changes the keys only after you have saved them. The server applies everything or nothing.
 - **The handover is signed.** The old identity signs the last page of each vault's log, which replaces it with the new one. From then on the old one can sign nothing.
@@ -116,7 +116,7 @@ With a synced folder the change does not start, because a device left behind wou
 
 | Where | What | Protection |
 |---|---|---|
-| IndexedDB (`safe`) | The same encrypted blocks as the server, the encrypted profile, pending changes (encrypted with the account key), the list of people (names, emails, public keys), your account data as sent by the server | Encrypted, except for the list of people and the metadata |
+| IndexedDB (`safe`) | The same encrypted blocks as the server, attachments included, the encrypted profile, pending changes (encrypted with the account key), the list of people (names, emails, public keys), your account data as sent by the server | Encrypted, except for the list of people and the metadata |
 | IndexedDB (`safe`) | **The secret key**, with email and name, so it is not asked for at every unlock | In plain text. On its own it opens nothing: the password is needed |
 | IndexedDB (`safe`) | A non-exportable browser AES key, only while Safe is open, for resuming after a reload | Deleted on lock, on sign-out and on expiry |
 | sessionStorage | The account key encrypted with that key, only in the open tab | Valid only for a real reload, within the auto-lock time |
@@ -179,7 +179,7 @@ Failures are counted in the database, so they still apply after a restart. After
 | Link proof | Link | 5 |
 | Link proof | IP address | 20 |
 
-Other limits, kept in memory: 20 failures on the same link delete its content; 30 link openings and 60 link information requests per minute per IP address; 60 new links per hour, 200 attachment uploads and 600 downloads per hour per person; 120 icons and 3000 breached-password checks per hour per person; 300 pages of full vault re-reads per minute per person.
+Other limits, kept in memory: 20 failures on the same link delete its content; 30 link openings and 60 link information requests per minute per IP address; 60 new links per hour, 200 attachment uploads and 600 downloads per hour per person; 900 icons and 3000 breached-password checks per hour per person; 300 pages of full vault re-reads per minute per person.
 
 With IPv6 the `/64` network is counted, not the single address: a home has billions of them. Mass failed attempts on an account are written to the log at most 10 times an hour, and have a few places of their own in the notices: they can neither fill the log nor hide a successful sign-in. `test/resistenza.mjs` measures how the server holds up under load.
 
@@ -206,13 +206,13 @@ An app installed by hand does not update itself, and people who do not know that
 - **What is sent.** A request to `api.github.com` for the public list of releases. It contains nothing of yours, not even the version you have. GitHub sees the IP address it comes from, as with any visit.
 - **What is kept.** Only the version numbers and whether a release fixes security problems. Titles, texts and addresses in the response do not enter the app.
 - **What happens.** A notice appears with a **Download** button, which opens the releases page in the browser. Safe downloads and installs nothing by itself.
-- **How to turn it off.** Settings > Updates > Tell me about new versions. When off, the request is made only if you press **Check now**.
+- **How to turn it off.** Settings > Behaviour > Updates > Tell me about new versions. When off, the request is made only if you press **Check now**.
 
 The check is made by the app even when it uses a Safe server. The server does not do it.
 
 ## Attachments
 
-Each file is encrypted in the browser with a random 256-bit key, which exists only inside the item (itself encrypted). The server holds the encrypted block and knows which item and vault it belongs to: it hands it to members who have accepted, and lets only owners and editors upload or delete it. A file can only be uploaded for an item that is already on the server: this way, when the item is deleted for good or the vault is deleted, the file goes too. A file that was uploaded but never put into the item (save cancelled) stays tied to the item for as long as the item exists: it takes up space, and nobody can read it. Limits: 25 MB per file, 100 per item, 1 GB per owner.
+Each file is encrypted in the browser with a random 256-bit key, which exists only inside the item (itself encrypted). The server holds the encrypted block and knows which item and vault it belongs to: it hands it to members who have accepted, and lets only owners and editors upload or delete it. A file can only be uploaded for an item that is already on the server: this way, when the item is deleted for good or the vault is deleted, the file goes too. A file that was uploaded but never put into the item (save cancelled) stays tied to the item for as long as the item exists: it takes up space, and nobody can read it. Limits: 25 MB per file, 100 per item, 1 GB per owner. The apps and the browser keep a copy of attachments on the device, in the same encrypted form as the server: the key stays only inside the item.
 
 ## Links for people without Safe
 

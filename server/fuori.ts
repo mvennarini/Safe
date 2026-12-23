@@ -44,7 +44,7 @@ function target(u: URL, net: Net) {
 }
 
 /** GET con redirect seguiti a mano (al massimo 3), DNS e indirizzo controllati a ogni passo, corpo al massimo `max` byte. */
-export async function safeGet(start: string, o: { max: number; accept: string; signal: AbortSignal; net?: Net }): Promise<{ url: URL; type: string; body: Buffer }> {
+export async function safeGet(start: string, o: { max: number; accept: string; signal: AbortSignal; net?: Net; /** oltre `max` ci si ferma e si tiene l'inizio, invece di rifiutare */ cut?: boolean }): Promise<{ url: URL; type: string; body: Buffer }> {
   const net = o.net ?? {};
   let u: URL; try { u = new URL(start); } catch { throw new Err(400, "indirizzo"); }
   for (let hop = 0; ; hop++) {
@@ -66,9 +66,9 @@ export async function safeGet(start: string, o: { max: number; accept: string; s
       continue;
     }
     if (res.statusCode !== 200) { res.destroy(); throw new Err(502, "icona", { motivo: `http ${res.statusCode}` }); }
-    if (Number(res.headers["content-length"] ?? 0) > o.max) { res.destroy(); throw new Err(413, "troppo_grande"); }
+    if (!o.cut && Number(res.headers["content-length"] ?? 0) > o.max) { res.destroy(); throw new Err(413, "troppo_grande"); }
     const parts: Buffer[] = []; let n = 0;
-    try { for await (const c of res) { n += c.length; if (n > o.max) { res.destroy(); throw new Err(413, "troppo_grande"); } parts.push(c); } }
+    try { for await (const c of res) { n += c.length; if (n > o.max && o.cut) { parts.push(c.subarray(0, c.length - (n - o.max))); res.destroy(); break; } if (n > o.max) { res.destroy(); throw new Err(413, "troppo_grande"); } parts.push(c); } }
     catch (e) { throw e instanceof Err ? e : new Err(502, "icona", { motivo: o.signal.aborted ? "tempo" : "rete" }); }
     return { url: u, type: String(res.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase(), body: Buffer.concat(parts) };
   }
@@ -98,7 +98,7 @@ async function image(url: string, signal: AbortSignal, net?: Net): Promise<{ typ
 /** Le icone dichiarate nella pagina: prima quelle grandi (apple-touch-icon), mai SVG o data:. */
 function declared(html: string, base: URL): string[] {
   const out: { href: string; score: number }[] = [];
-  for (const tag of html.slice(0, 256 * 1024).match(/<link\b[^>]*>/gi) ?? []) {
+  for (const tag of html.match(/<link\b[^>]*>/gi) ?? []) {
     const attr = (n: string) => new RegExp(`\\b${n}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag)?.slice(1).find((x) => x !== undefined) ?? "";
     const rel = attr("rel").toLowerCase(), href = attr("href").trim(), type = attr("type").toLowerCase(), size = Number(/(\d+)x\d+/.exec(attr("sizes"))?.[1] ?? 0);
     if (!/\bicon\b|apple-touch-icon/.test(rel) || !href || /^data:/i.test(href) || type.includes("svg") || /\.svg(\?|$)/i.test(href)) continue;
@@ -115,7 +115,7 @@ export async function fetchIcon(input: string, net?: Net): Promise<{ type: strin
   const tries: (() => Promise<{ type: string; body: Buffer }>)[] = [
     () => image(new URL("/apple-touch-icon.png", u).href, signal, net),
     async () => {
-      const home = await safeGet(u.href, { max: 512 * 1024, accept: "text/html", signal, net });
+      const home = await safeGet(u.href, { max: 512 * 1024, accept: "text/html", signal, net, cut: true });
       if (!home.type.includes("html")) throw new Err(415, "immagine");
       for (const href of declared(home.body.toString("utf8"), home.url)) { try { return await image(href, signal, net); } catch (e) { if (e instanceof Err && e.code === "indirizzo") throw e; } }
       throw new Err(404, "icona");

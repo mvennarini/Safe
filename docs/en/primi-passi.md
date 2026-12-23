@@ -137,7 +137,7 @@ The manager is recognised from the content of the file, not from its name. Login
 
 **What does not come in**: passkeys (create them again on each site) and attachments, which Safe counts and points out; encrypted files, which Safe recognises, explaining how to export again.
 
-Before importing, Safe tells you how many items it found and how many are already there (same type, name, username and password): those are skipped. If you can write to more than one vault, you choose where to put them.
+Before importing, Safe tells you how many items it found and how many are already there (same type, name, username and password): those are skipped. It also skips logins you already have under another name, if site, username and password are the same and the file holds nothing more (notes, 2FA, fields). With **Where** you choose the vault and the folder to put them in, a new one too; the file's folders are created again inside it.
 
 **After importing, delete the file exported from the other manager**: it contains your passwords in plain text.
 
