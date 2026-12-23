@@ -115,7 +115,7 @@ The app and the server must be the same version of Safe, or close versions. Upda
 
 ## Touch ID
 
-You turn it on in **Settings > Access > Touch ID**, after signing in with the password. When the app opens, it asks for your fingerprint straight away. **Use password** is always available.
+Safe offers it after you first sign in with the password; you can also turn it on in **Settings > Access > Touch ID**. If you answer **Not now** it does not ask again on this Mac. When the app opens, it asks for your fingerprint straight away. **Use password** is always available.
 
 **How it works.** The account key (256 bits) is sealed with AES-256-GCM. The sealing key comes from an ECDH P-256 exchange with a key in the Mac's **Secure Enclave**. That key has three properties:
 
@@ -139,8 +139,8 @@ Copying the file to another Mac is of no use. It is not enough for another progr
 
 Safe can be the system's password provider, like Apple's Passwords:
 
-- **Turning it on.** In Safe, **Settings > Behaviour > AutoFill > Turn on**: from macOS 15 the system asks right away whether to use Safe; before that it opens **System Settings > General > AutoFill & Passwords**, where you turn Safe on.
-- **Filling.** In a sign-in field, in the browser or in an app, choose Safe from the menu that appears under the field. After Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Touch ID.
+- **Turning it on.** Safe offers it after you sign in, together with Touch ID. Or, in Safe, **Settings > Behaviour > AutoFill > Turn on**: from macOS 15 the system asks right away whether to use Safe; before that it opens **System Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **Filling.** In a sign-in field, in the browser or in an app, choose Safe from the menu that appears under the field. After Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Touch ID. If your fingerprint is not recognised you try again in the same window.
 - **Passkeys.** When a website offers to create a passkey, choose Safe: it goes into that site's item, or into a new one, and works for signing in right away. The private key is inside the item, encrypted, and reaches your other devices. You can see it and remove it in the item's card.
 - **Saving.** macOS does not offer other managers the save prompt: you save a new password in Safe, where the generator already is.
 

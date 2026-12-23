@@ -146,15 +146,35 @@ final class Fornitore: ASCredentialProviderViewController {
   // ---------- ----------
 
   private func unlock(_ reason: String = say("accedere con Safe", "sign in with Safe"), _ then: @escaping ([Credenziale]) -> Void) {
-    Riempimento.open(reason: reason) { [weak self] r in
-      switch r {
-      case .success(let list): then(list)
-      case .failure(let e):
-        if e.localizedDescription == "SAFE_ANNULLATO" { self?.cancel(); return }
-        self?.trouble(e)
+    whenVisible { [weak self] in
+      Riempimento.open(reason: reason) { r in
+        switch r {
+        case .success(let list): then(list)
+        case .failure(let e as Riempimento.Riprova):
+          self?.show(Avviso(text: e.text, button: say("Riprova", "Try again"), done: { self?.unlock(reason, then) }, close: { self?.cancel() }))
+        case .failure(let e):
+          if e.localizedDescription == "SAFE_ANNULLATO" { self?.cancel(); return }
+          self?.trouble(e)
+        }
       }
     }
   }
+
+  /** Il sistema chiama l'estensione prima di mostrarla, e un volto chiesto allora puo' essere rifiutato: si aspetta la finestra
+   *  (con un limite, se il sistema non dicesse che e' comparsa). */
+  private var visible = false
+  private var waiting: (() -> Void)?
+  private func whenVisible(_ f: @escaping () -> Void) {
+    if visible { f(); return }
+    waiting = f
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.appeared() }
+  }
+  private func appeared() { visible = true; let f = waiting; waiting = nil; f?() }
+  #if os(iOS)
+  override func viewDidAppear(_ animated: Bool) { super.viewDidAppear(animated); appeared() }
+  #else
+  override func viewDidAppear() { super.viewDidAppear(); appeared() }
+  #endif
 
   private func trouble(_ e: Error) { show(Avviso(text: e.localizedDescription, button: say("Chiudi", "Close")) { [weak self] in self?.cancel() }) }
 

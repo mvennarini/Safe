@@ -20,7 +20,7 @@ La cartella è la stessa dell'app per Mac e per Windows: un caveau può stare su
 
 ## Cosa fa l'app
 
-- **Face ID e Touch ID.** La chiave dell'account si chiude con una chiave del Secure Enclave, che si usa solo con i volti o le impronte registrati oggi. Se ne aggiungi uno, si torna alla password.
+- **Face ID e Touch ID.** La chiave dell'account si chiude con una chiave del Secure Enclave, che si usa solo con i volti o le impronte registrati oggi. Se ne aggiungi uno, si torna alla password. Safe li propone dopo l'accesso; se rispondi **Non ora** non lo chiede più su questo dispositivo, e li trovi nelle impostazioni.
 - **Gli appunti.** Una password copiata resta solo su questo dispositivo, senza Appunti universali, e iOS la toglie da solo dopo il tempo scelto.
 - **Le copie di sicurezza dell'iPhone.** Nella copia di iCloud o del computer entra il caveau cifrato, non la chiave segreta: su un iPhone ripristinato si rientra con la password principale e la chiave segreta del kit. Tieni il kit in un posto sicuro.
 - **Il blocco.** Il caveau si blocca se l'app resta in secondo piano più di un minuto. Nelle app recenti il contenuto è coperto.
@@ -31,7 +31,8 @@ La cartella è la stessa dell'app per Mac e per Windows: un caveau può stare su
 
 Safe può essere il fornitore di password del sistema, come Password di Apple:
 
-- **Attivarlo.** In Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: da iOS 18 il sistema chiede subito se usare Safe; su iOS 17 apre **Impostazioni > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Attivarlo.** Safe lo propone dopo l'accesso, insieme a Face ID o Touch ID. Oppure, in Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: da iOS 18 il sistema chiede subito se usare Safe; su iOS 17 apre **Impostazioni > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Se Safe non è pronta.** Safe si apre una volta sola, dopo averla scelta come fornitore: da lì in poi basta Face ID o Touch ID nella finestra di accesso, anche se l'app è chiusa. Se il volto non viene riconosciuto riprovi lì. Si torna nell'app solo dopo un nuovo accesso al caveau o se cambiano i volti o le impronte registrati.
 - **Riempire.** In un campo di accesso, tocca **Password** sopra la tastiera (o il suggerimento con il nome utente) e scegli Safe. Dopo Face ID o Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Face ID o Touch ID.
 - **Passkey.** Quando un sito propone di creare una passkey scegli Safe: finisce nella voce di quel sito, o in una nuova, e vale da subito per accedere. La chiave privata sta dentro la voce, cifrata, e arriva sugli altri tuoi dispositivi. Nella scheda della voce la vedi e la puoi togliere.
 - **Salvare.** Da iOS 26.2, dopo un accesso o un'iscrizione, il sistema propone di salvare la password in Safe, o di aggiornare quella che c'è. Sulle versioni precedenti il sistema non lo offre ai gestori di altri: la salvi in Safe, dove c'è anche il generatore.

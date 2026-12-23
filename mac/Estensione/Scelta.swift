@@ -160,14 +160,19 @@ struct Salva: View {
   }
 }
 
-/** Un messaggio (manca l'elenco, impronte cambiate, configurazione) con un solo pulsante. */
+/** Un messaggio (manca l'elenco, impronte cambiate, configurazione) con un pulsante; con `close` anche Annulla in alto. */
 struct Avviso: View {
   let text: String
   let button: String
   let done: () -> Void
+  var close: (() -> Void)? = nil
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text("Safe").font(.system(size: 24, weight: .bold)).foregroundStyle(Tinta.ink)
+      HStack {
+        Text("Safe").font(.system(size: 24, weight: .bold)).foregroundStyle(Tinta.ink)
+        Spacer()
+        if let close { Button(say("Annulla", "Cancel"), action: close).buttonStyle(.plain).foregroundStyle(Tinta.muted) }
+      }
       Text(text).font(.body).foregroundStyle(Tinta.muted).fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
       Button(action: done) { Text(button).font(.body.weight(.semibold)).frame(maxWidth: .infinity).padding(12) }

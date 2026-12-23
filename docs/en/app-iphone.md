@@ -20,7 +20,7 @@ The folder is the same one used by the Mac and Windows apps: a vault can be on e
 
 ## What the app does
 
-- **Face ID and Touch ID.** The account key is locked with a Secure Enclave key, which can only be used with the faces or fingerprints enrolled today. If you add a new one, you go back to the password.
+- **Face ID and Touch ID.** The account key is locked with a Secure Enclave key, which can only be used with the faces or fingerprints enrolled today. If you add a new one, you go back to the password. Safe offers them after you sign in; if you answer **Not now** it does not ask again on this device, and you find them in the settings.
 - **The clipboard.** A copied password stays only on this device, without Universal Clipboard, and iOS clears it on its own after the time you chose.
 - **iPhone backups.** The iCloud or computer backup includes the encrypted vault, not the secret key: on a restored iPhone you sign in with the master password and the secret key from the kit. Keep the kit in a safe place.
 - **Locking.** The vault locks if the app stays in the background for more than a minute. In the app switcher the content is covered.
@@ -31,7 +31,8 @@ The folder is the same one used by the Mac and Windows apps: a vault can be on e
 
 Safe can be the system's password provider, like Apple's Passwords:
 
-- **Turning it on.** In Safe, **Settings > Behaviour > AutoFill > Turn on**: from iOS 18 the system asks right away whether to use Safe; on iOS 17 it opens **Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **Turning it on.** Safe offers it after you sign in, together with Face ID or Touch ID. Or, in Safe, **Settings > Behaviour > AutoFill > Turn on**: from iOS 18 the system asks right away whether to use Safe; on iOS 17 it opens **Settings > General > AutoFill & Passwords**, where you turn Safe on.
+- **If Safe is not ready.** You open Safe only once, after choosing it as the provider: from then on Face ID or Touch ID in the sign-in window is enough, even with the app closed. If your face is not recognised you try again right there. You go back to the app only after signing in to the vault again, or if the enrolled faces or fingerprints change.
 - **Filling.** In a sign-in field, tap **Passwords** above the keyboard (or the suggestion with the username) and choose Safe. After Face ID or Touch ID you see the suggested items for that site and can search all of them; tap the item and the username and password are filled in. Nothing is filled on its own, not even by tapping a suggestion: the password leaves only after Face ID or Touch ID.
 - **Passkeys.** When a website offers to create a passkey, choose Safe: it goes into that site's item, or into a new one, and works for signing in right away. The private key is inside the item, encrypted, and reaches your other devices. You can see it and remove it in the item's card.
 - **Saving.** From iOS 26.2, after signing in or signing up, the system offers to save the password in Safe, or to update the one already there. Earlier versions do not offer this to other managers: you save it in Safe, where the generator already is.

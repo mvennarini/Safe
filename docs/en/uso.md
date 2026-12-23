@@ -210,7 +210,7 @@ When you copy a secret (password, 2FA code, card number and CVV, secret fields, 
 
 ## AutoFill in the apps
 
-In the Android, iPhone, iPad and Mac apps, Safe can fill passwords in other apps and websites instead of the system's password manager: **Settings > Behaviour > AutoFill > Turn on**. Tap the sign-in field, choose Safe, give your fingerprint or face and pick the item. On iPhone, iPad and Mac it also creates and uses passkeys for websites. On Android and on iOS 26.2 or later, after a new sign-in, Safe also offers to save the password. Details in the app guides: [Android](app-android.md#autofill), [iPhone and iPad](app-iphone.md#autofill), [Mac](app-mac.md#autofill). In the browser there is [the extension](estensione.md).
+In the Android, iPhone, iPad and Mac apps, Safe can fill passwords in other apps and websites instead of the system's password manager: the app offers it after you sign in, together with face or fingerprint unlock, and you find it in **Settings > Behaviour > AutoFill > Turn on**. Tap the sign-in field, choose Safe, give your fingerprint or face and pick the item, without opening the app. On iPhone, iPad and Mac it also creates and uses passkeys for websites. On Android and on iOS 26.2 or later, after a new sign-in, Safe also offers to save the password. Details in the app guides: [Android](app-android.md#autofill), [iPhone and iPad](app-iphone.md#autofill), [Mac](app-mac.md#autofill). In the browser there is [the extension](estensione.md).
 
 ## Offline use and sync
 

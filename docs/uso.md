@@ -210,7 +210,7 @@ Quando copi un dato segreto (password, codice 2FA, numero e CVV della carta, cam
 
 ## Riempimento automatico nelle app
 
-Nelle app per Android, iPhone, iPad e Mac, Safe può riempire le password nelle altre app e nei siti al posto del gestore del sistema: **Impostazioni > Comportamento > Riempimento automatico > Attiva**. Tocchi il campo di accesso, scegli Safe, dai l'impronta o il volto e scegli la voce. Su iPhone, iPad e Mac crea e usa anche le passkey dei siti. Su Android e su iOS 26.2 o successivo, dopo un accesso nuovo, Safe propone anche di salvare la password. Dettagli nelle guide delle app: [Android](app-android.md#il-riempimento-automatico), [iPhone e iPad](app-iphone.md#il-riempimento-automatico), [Mac](app-mac.md#il-riempimento-automatico). Nel browser c'è [l'estensione](estensione.md).
+Nelle app per Android, iPhone, iPad e Mac, Safe può riempire le password nelle altre app e nei siti al posto del gestore del sistema: l'app lo propone dopo l'accesso, insieme allo sblocco con il volto o l'impronta, e lo trovi in **Impostazioni > Comportamento > Riempimento automatico > Attiva**. Tocchi il campo di accesso, scegli Safe, dai l'impronta o il volto e scegli la voce, senza aprire l'app. Su iPhone, iPad e Mac crea e usa anche le passkey dei siti. Su Android e su iOS 26.2 o successivo, dopo un accesso nuovo, Safe propone anche di salvare la password. Dettagli nelle guide delle app: [Android](app-android.md#il-riempimento-automatico), [iPhone e iPad](app-iphone.md#il-riempimento-automatico), [Mac](app-mac.md#il-riempimento-automatico). Nel browser c'è [l'estensione](estensione.md).
 
 ## Uso offline e sincronizzazione
 

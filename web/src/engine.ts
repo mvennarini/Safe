@@ -233,7 +233,7 @@ export async function unlockTouchId() {
   await openWith(me, c.unb64(k));
 }
 export async function setTouchId(on: boolean) {
-  if (on) await native("touchid-salva", { user: state.me!.id, key: c.b64(keys!.account) }); else await native("touchid-togli");
+  if (on) { await native("touchid-salva", { user: state.me!.id, key: c.b64(keys!.account) }); localStorage.removeItem("volto-no"); } else { await native("touchid-togli"); localStorage.setItem("volto-no", "1"); } // tolto apposta: non si ripropone (vedi comodo.tsx)
 }
 export async function loginCode(token: string, code: string) {
   const { me } = await call("POST", "/accesso/codice", { token, code, device: deviceName() });
@@ -499,7 +499,7 @@ async function erase() {
   // anche l'elenco per il riempimento automatico del sistema (vedi autofill.ts)
   if (APP) { await native("touchid-togli").catch(() => {}); await native("riempimento-togli").catch(() => {}); }
   // anche cio' che dice qualcosa delle voci: recenti e cartelle aperte
-  for (const k of ["recenti", "cartelle-aperte", "etichette-ok"]) try { localStorage.removeItem(k); } catch { /* niente */ }
+  for (const k of ["recenti", "cartelle-aperte", "etichette-ok", "volto-no", "riempi-no"]) try { localStorage.removeItem(k); } catch { /* niente */ }
   void navigator.locks.request("safe-sync", async () => { if (!keys && !(await db.get("device"))) await db.wipe(); });
 }
 export const signInAgain = () => { forget(); keys = null; stopLive(); patch({ ...CLOSED, phase: "login" }); };

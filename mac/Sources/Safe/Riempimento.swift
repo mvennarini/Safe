@@ -45,6 +45,14 @@ enum Riempimento {
     #endif
   }
 
+  /** Nessun volto o impronta registrati (o niente codice): l'elenco non si aprirebbe piu'. Un blocco per troppi tentativi, o il
+   *  Mac con lo schermo chiuso, invece passano da soli, e l'elenco resta. */
+  static var lost: Bool {
+    var e: NSError?
+    if LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e) { return false }
+    return [LAError.biometryNotEnrolled, .passcodeNotSet].map(\.rawValue).contains(e?.code ?? 0)
+  }
+
   // ---------- l'app: scrive e cancella ----------
 
   /** Non chiede l'impronta: si chiude con la parte pubblica di una chiave nuova del chip. */
@@ -121,26 +129,55 @@ enum Riempimento {
 
   // ---------- l'estensione: apre ----------
 
-  /** Chiede il volto o l'impronta e restituisce le voci. Se sono cambiati, la scatola non si apre piu' e si cancella. */
+  /** Il volto o l'impronta non sono andati, ma l'elenco c'e' ancora: si puo' riprovare subito. */
+  struct Riprova: LocalizedError { let text: String; var errorDescription: String? { text } }
+
+  /** Chiede il volto o l'impronta e restituisce le voci. Prima il riconoscimento, poi la chiave: se fallisce il primo l'elenco
+   *  resta e si riprova; se dopo un riconoscimento riuscito la chiave non si apre, volti o impronte sono cambiati e si cancella. */
   static func open(reason: String, done: @escaping (Result<[Credenziale], Error>) -> Void) {
     DispatchQueue.global(qos: .userInitiated).async {
       let r: Result<[Credenziale], Error>
       do {
         guard let file, let d = try? Data(contentsOf: file) else { throw msg(say("Apri Safe e sblocca il caveau una volta: poi il riempimento è pronto.", "Open Safe and unlock your vault once: then AutoFill is ready.")) }
         let s = try JSONDecoder().decode(Stored.self, from: d)
-        let ctx = LAContext(); ctx.localizedReason = reason
+        let ctx = LAContext(); ctx.localizedReason = reason; ctx.localizedFallbackTitle = ""
+        #if !targetEnvironment(simulator)
+        try recognize(ctx, reason: reason)
+        #endif
         do {
           let chip = try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: s.chip, authenticationContext: ctx)
           let shared = try chip.sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PublicKey(rawRepresentation: s.peer))
           let plain = try AES.GCM.open(AES.GCM.SealedBox(combined: s.box), using: key(shared), authenticating: aad)
           r = .success(try JSONDecoder().decode([Credenziale].self, from: plain))
         } catch {
-          if cancelled(error) { throw msg("SAFE_ANNULLATO") }
+          if (error as NSError).domain == LAErrorDomain || cancelled(error) { throw outcome(error) }
           try? FileManager.default.removeItem(at: file)
           throw msg(say("Volti o impronte registrati sono cambiati. Apri Safe e sbloccala per riattivare il riempimento.", "The enrolled faces or fingerprints have changed. Open Safe and unlock it to turn AutoFill back on."))
         }
       } catch { r = .failure(error) }
       DispatchQueue.main.async { done(r) }
+    }
+  }
+
+  /** Aspetta il riconoscimento; lo stesso contesto apre poi la chiave senza chiedere una seconda volta. */
+  private static func recognize(_ ctx: LAContext, reason: String) throws {
+    let wait = DispatchSemaphore(value: 0); var err: Error?
+    ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) { ok, e in
+      if !ok { err = e ?? LAError(.authenticationFailed) }
+      wait.signal()
+    }
+    wait.wait()
+    if let err { throw outcome(err) }
+  }
+  /** Annullato da chi usa il dispositivo: si chiude. Tutto il resto si puo' riprovare, e l'elenco non si tocca. */
+  static func outcome(_ e: Error) -> Error {
+    let ns = e as NSError, code = ns.domain == LAErrorDomain ? LAError.Code(rawValue: ns.code) : nil
+    switch code {
+    case .userCancel: return msg("SAFE_ANNULLATO")
+    case .biometryLockout: return Riprova(text: say("Troppi tentativi non riusciti. Blocca lo schermo, sbloccalo con il codice o la password e riprova.", "Too many failed attempts. Lock the screen, unlock it with your passcode or password and try again."))
+    case .biometryNotEnrolled, .passcodeNotSet: return msg(say("Su questo dispositivo non ci sono volti o impronte registrati.", "No faces or fingerprints are enrolled on this device."))
+    case nil where cancelled(e): return msg("SAFE_ANNULLATO")
+    default: return Riprova(text: say("Non ti ho riconosciuto. Riprova.", "You were not recognised. Try again."))
     }
   }
 

@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."; T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 cat > "$T/main.swift" <<'SWIFT'
 import CryptoKit
 import Foundation
+import LocalAuthentication
 let suf = try! String(contentsOfFile: "nativa/suffissi.txt", encoding: .utf8)
 Riempimento.suffixes = Set(suf.split(separator: "\n").map(String.init))
 let p = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: "test/siti-prove.json"))) as! [String: Any]
@@ -30,6 +31,10 @@ let files = try! FileManager.default.contentsOfDirectory(atPath: dir.path)
 check(files.count == 3 && files.allSatisfy { !(try! String(contentsOf: dir.appendingPathComponent($0), encoding: .utf8)).contains("anna") }, "arrivi: niente in chiaro")
 Arrivi.remove(["a/../x"], dir: dir); check(try! Arrivi.list(seed: seme, dir: dir).map(\.id) == ["b"], "arrivi: tolto uno")
 Arrivi.removeAll(to: qui, dir: dir); check(try! Arrivi.list(seed: seme, dir: dir).isEmpty && Arrivi.list(seed: altro, dir: dir).count == 1, "arrivi: eliminato il caveau")
+
+// un riconoscimento non riuscito si riprova; solo "Annulla" chiude senza messaggi
+for c in [LAError.authenticationFailed, .systemCancel, .appCancel, .notInteractive, .biometryLockout, .biometryNotAvailable] { check(Riempimento.outcome(LAError(c)) is Riempimento.Riprova, "da riprovare: \(c.rawValue)") }
+check(Riempimento.outcome(LAError(.userCancel)).localizedDescription == "SAFE_ANNULLATO", "annullato")
 
 // passkey: qui nasce e firma, la verifica la fa Node
 let rp = "esempio.it", k = Passkey.create(rpId: rp, user: Data("anna-1".utf8), name: "anna@esempio.it")

@@ -28,6 +28,7 @@ if (matchMedia("(display-mode: standalone)").matches || (navigator as { standalo
 }
 import { Ambient, Btn, Icon, IconBtn, Notice, TipHost, Toasts, useAction, useSafe, Wordmark, type IconName } from "./ui.tsx";
 import { NoticeBanner, wireNotices } from "./notices.tsx";
+import { Comodo } from "./comodo.tsx";
 import { onOffer, takeOffer, wireAutofill } from "./autofill.ts";
 import { DOWNLOAD, later, useUpdate, watchUpdates } from "./update.ts";
 
@@ -70,7 +71,7 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
         {LOCAL ? null : <NoticeBanner devices={() => { openSettings("devices"); go("settings"); }} />}
         {s.offers.map((o) => <OfferCard key={o.id} o={o} />)}
         {s.me!.resetAt && s.profile!.seenReset !== s.me!.resetAt ? <div className="notice notice--info"><Icon name="key" size={18} /><div>{t(`La tua password è stata reimpostata da ${s.me!.resetBy}. Se non eri presente, cambiala subito.`, `Your password was reset by ${s.me!.resetBy}. If you were not there, change it now.`)}</div><Btn sm onClick={() => void safe.saveProfile({ seenReset: s.me!.resetAt! })}>{t("Ero presente", "I was there")}</Btn></div> : null}
-        <Palette go={go} /><TipHost /><div className="page" key={page}>{Cur ? <Cur /> : page === "home" ? <Home go={go} /> : page === "gen" ? <Generator go={go} /> : <Health go={go} />}</div>
+        <Palette go={go} /><TipHost /><Comodo ready={!entering && !closing} /><div className="page" key={page}>{Cur ? <Cur /> : page === "home" ? <Home go={go} /> : page === "gen" ? <Generator go={go} /> : <Health go={go} />}</div>
       </main>
     </div>
   );

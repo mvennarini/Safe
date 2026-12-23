@@ -32,6 +32,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
       Biometria.forget(mode); replyHandler(true, nil)
     case "riempimento":
       // si tiene solo se Safe e' scelta come fornitore di password (e c'e' Face ID o Touch ID): altrimenti niente elenco
+      if Riempimento.ready, !Riempimento.lost, !Biometria.available { return replyHandler(false, nil) } // bloccata per ora: l'elenco che c'e' resta
       guard Riempimento.ready, Biometria.available, let raw = body["list"], let d = try? JSONSerialization.data(withJSONObject: raw),
             let list = try? JSONDecoder().decode([Credenziale].self, from: d) else { Riempimento.clear(); return replyHandler(false, nil) }
       Riempimento.enabled { on in
@@ -49,7 +50,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
     case "riempimento-stato":
       let ok = Riempimento.ready && Biometria.available
       Riempimento.enabled { on in
-        replyHandler(["supported": ok, "enabled": ok && on, "why": ok ? NSNull() : say("Per il riempimento con Safe serve \(Biometria.name).", "AutoFill with Safe needs \(Biometria.name).") as Any], nil)
+        replyHandler(["supported": ok, "enabled": ok && on, "present": Riempimento.present, "why": ok ? NSNull() : say("Per il riempimento con Safe serve \(Biometria.name).", "AutoFill with Safe needs \(Biometria.name).") as Any], nil)
       }
     case "riempimento-attiva":
       // iOS 18: il sistema chiede direttamente se usare Safe; iOS 17: apre le impostazioni giuste

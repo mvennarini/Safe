@@ -55,6 +55,7 @@ browser (app React, PWA)                       server (Node.js)                 
 | `web/src/*.tsx` | Interfaccia: accesso (`gate`), home, voci (`items`, `library`), generatore, salute, impostazioni e amministrazione (`pages`), ricerca rapida (`palette`), pagina dei link (`send`) |
 | `web/src/app.ts` | Ponte con le app (Mac, Windows, iPhone, Android): modalità, Touch ID, appunti, scelta della cartella |
 | `web/src/autofill.ts` | Riempimento automatico nelle app: manda all'app le voci di accesso da sigillare (`riempimento`), ne legge lo stato, riceve le password da salvare proposte dal sistema |
+| `web/src/comodo.tsx` | Nelle app, dopo l'accesso: propone lo sblocco con il volto o l'impronta e poi il riempimento automatico |
 | `mac/Sources/Safe/Riempimento.swift`, `mac/Estensione/` | Riempimento su Mac, iPhone e iPad: elenco sigillato dal Secure Enclave nel gruppo di app, estensione "Riempimento" |
 | `android/.../Riempimento.kt`, `ServizioRiempimento.kt`, `SceltaRiempimento.kt` | Riempimento su Android: elenco sigillato dal Keystore, servizio di compilazione, scelta con l'impronta |
 | `mac/` | L'app per Mac in Swift: finestra, avvio del server interno, Touch ID, menu. Vedi [L'app per Mac](app-mac.md) |
@@ -268,6 +269,7 @@ In locale (`SAFE_URL` non impostato o `http://localhost:7233`) il server accetta
 - `test/api.test.ts`: le regole del server, rotta per rotta (permessi, quote, limiti, conferme, registro, modalità viaggio, reset).
 - `test/tools.test.ts`: chiavi SSH, importazioni, QR.
 - `test/e2e.mjs`: una prova completa in un browser vero con Playwright, dalla registrazione alla condivisione, all'uso offline, anche contro un server che mente.
+- `test/e2e-comodo.mjs`: la proposta di Face ID e riempimento dopo l'accesso, e l'elenco per l'estensione che si riscrive quando manca.
 - `test/e2e-estensione.mjs`: gli avvisi fra due dispositivi e l'estensione per Chrome, dal collegamento al riempimento, contro un server vero.
 - `test/e2e-attacchi.mjs`: gli attacchi già corretti, provati contro app ed estensione vere.
 - `test/e2e-chiavi.mjs`: il cambio di tutte le chiavi, con due persone, tre dispositivi e chi ha rubato le chiavi vecchie.

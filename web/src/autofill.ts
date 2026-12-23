@@ -12,7 +12,7 @@ import { luogo } from "./siti.ts";
 
 /** Una voce come la vede il servizio di riempimento: niente note, allegati o cronologia. */
 export interface Cred { id: string; title: string; username: string; password: string; /** domini, o app Android (androidapp://com.esempio) */ sites: string[]; /** quelli che valgono anche su una pagina http */ http: string[]; totp?: string; passkeys?: Passkey[]; /** in una cassaforte di sola lettura: l'estensione non propone di aggiornarla */ ro?: boolean }
-export interface AutofillState { supported: boolean; enabled: boolean; why?: string }
+export interface AutofillState { supported: boolean; enabled: boolean; why?: string; /** l'elenco c'e' (iPhone, iPad e Mac) */ present?: boolean }
 
 /** Le app che lo sanno fare lo dicono in safeApp.autofill. */
 export const AUTOFILL = !!(APP as { autofill?: boolean } | null)?.autofill;
@@ -68,7 +68,7 @@ let wired = false, timer = 0, last = "";
 export function wireAutofill() {
   if (wired || !AUTOFILL) return; wired = true;
   let items: unknown = null;
-  const push = () => {
+  const push = (wait = 800) => {
     clearTimeout(timer);
     timer = window.setTimeout(async () => {
       // prima gli arrivi: l'elenco nuovo sostituisce quello dell'estensione, che una passkey appena nata ce l'ha gia'
@@ -77,19 +77,23 @@ export function wireAutofill() {
       const list = creds(), sig = JSON.stringify(list);
       if (sig === last) return;
       last = sig;
-      void send(list).catch(() => { last = ""; });
-    }, 800);
+      // rifiutato (Safe non e' ancora il fornitore scelto, impronta non disponibile): la prossima volta si riprova
+      void send(list).then((ok) => { if (ok === false) last = ""; }).catch(() => { last = ""; });
+    }, wait);
   };
+  // l'elenco puo' mancare anche se nessuna voce e' cambiata: Safe scelta nelle impostazioni del sistema dopo lo sblocco, o tolto dall'estensione
+  const mend = async () => { const n = await autofillState(); if (n.supported && n.enabled && (n.present === false || !last) && safe.getState().phase === "open") { last = ""; push(0); } };
   // tornando in Safe dopo aver creato una passkey altrove
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && safe.getState().phase === "open") void takeArrivals().catch((e) => console.error(e)); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && safe.getState().phase === "open") void takeArrivals().then(mend).catch((e) => console.error(e)); });
   safe.subscribe(() => {
     const s = safe.getState();
-    if (s.phase === "open" && s.items !== items) { items = s.items; push(); }
-    if (s.phase !== "open") items = null; // allo sblocco si manda sempre, anche se nessuna voce e' cambiata
+    // allo sblocco si manda sempre, anche se nessuna voce e' cambiata, e subito: chi apre Safe solo per questo torna indietro dopo un attimo
+    if (s.phase === "open" && s.items !== items) { const first = items === null; items = s.items; push(first ? 0 : 800); }
+    if (s.phase !== "open") { items = null; last = ""; }
   });
   if (safe.getState().phase === "open") { items = safe.getState().items; push(); }
 }
-const send = async (list: Cred[]) => native("riempimento", { list, ...(APPLE ? { seed: b64(await safe.arrivalSeed()) } : {}) });
+const send = async (list: Cred[]) => native<boolean>("riempimento", { list, ...(APPLE ? { seed: b64(await safe.arrivalSeed()) } : {}) });
 /** Ricalcola e manda subito (dopo averlo acceso nelle impostazioni del sistema). */
 export const refreshAutofill = () => { last = ""; if (safe.getState().phase === "open") return send(creds()); return Promise.resolve(); };
 export const autofillState = () => native<AutofillState>("riempimento-stato");

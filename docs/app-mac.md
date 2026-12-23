@@ -115,7 +115,7 @@ L'app e il server devono essere della stessa versione di Safe, o vicine. Aggiorn
 
 ## Touch ID
 
-Si attiva in **Impostazioni > Accesso > Touch ID**, dopo essere entrati con la password. All'apertura l'app chiede subito l'impronta. **Usa la password** resta sempre possibile.
+Safe lo propone dopo il primo accesso con la password; si attiva anche in **Impostazioni > Accesso > Touch ID**. Se rispondi **Non ora** non lo chiede più su questo Mac. All'apertura l'app chiede subito l'impronta. **Usa la password** resta sempre possibile.
 
 **Come funziona.** La chiave dell'account (256 bit) viene chiusa con AES-256-GCM. La chiave di chiusura nasce da uno scambio ECDH P-256 con una chiave del **Secure Enclave** del Mac. Quella chiave ha tre proprietà:
 
@@ -139,8 +139,8 @@ Copiare il file su un altro Mac non serve a niente. E non basta nemmeno a un alt
 
 Safe può essere il fornitore di password del sistema, come Password di Apple:
 
-- **Attivarlo.** In Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: da macOS 15 il sistema chiede subito se usare Safe; prima apre **Impostazioni di Sistema > Generali > Riempimento automatico e password**, dove accendi Safe.
-- **Riempire.** In un campo di accesso, nel browser o in un'app, scegli Safe dal menu che compare sotto il campo. Dopo Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Touch ID.
+- **Attivarlo.** Safe lo propone dopo l'accesso, insieme a Touch ID. Oppure, in Safe, **Impostazioni > Comportamento > Riempimento automatico > Attiva**: da macOS 15 il sistema chiede subito se usare Safe; prima apre **Impostazioni di Sistema > Generali > Riempimento automatico e password**, dove accendi Safe.
+- **Riempire.** In un campo di accesso, nel browser o in un'app, scegli Safe dal menu che compare sotto il campo. Dopo Touch ID vedi le voci suggerite per quel sito e puoi cercare fra tutte; tocchi la voce e nome utente e password si riempiono. Niente si riempie da solo, nemmeno toccando un suggerimento: la password esce solo dopo Touch ID. Se l'impronta non viene riconosciuta riprovi nella stessa finestra.
 - **Passkey.** Quando un sito propone di creare una passkey scegli Safe: finisce nella voce di quel sito, o in una nuova, e vale da subito per accedere. La chiave privata sta dentro la voce, cifrata, e arriva sugli altri tuoi dispositivi. Nella scheda della voce la vedi e la puoi togliere.
 - **Salvare.** macOS non offre ai gestori di altri la proposta di salvataggio: una password nuova la salvi in Safe, dove c'è anche il generatore.
 

@@ -82,7 +82,7 @@ function AutofillCard() {
     : st.enabled ? t(`Safe propone le tue password${APPLE ? " e le tue passkey" : ""} nei campi di accesso delle app e dei siti, dopo ${BIO === "Face ID" ? "Face ID" : BIO === "Touch ID" ? "Touch ID" : "l'impronta"}.`, `Safe offers your passwords${APPLE ? " and passkeys" : ""} in the sign-in fields of apps and websites, after ${BIO === "Face ID" || BIO === "Touch ID" ? BIO : "your fingerprint"}.`)
     : t("Fai proporre a Safe le password nelle altre app e nei siti, al posto del gestore del sistema.", "Let Safe offer passwords in other apps and websites, instead of the system's password manager."));
   return <section className="card"><h2>{t("Altre app e siti", "Other apps and websites")}</h2><div className="set"><div><b><Icon name="login" size={18} /> {t("Riempimento automatico", "AutoFill")}</b><p className="muted small">{text}</p></div>
-    {st.supported && !st.enabled ? <Btn sm busy={busy} onClick={() => void run(async () => { await openAutofillSettings(); })}>{t("Attiva", "Turn on")}</Btn> : null}</div></section>;
+    {st.supported && !st.enabled ? <Btn sm busy={busy} onClick={() => void run(async () => { await openAutofillSettings(); const n = await autofillState(); setSt(n); if (n.enabled) await refreshAutofill(); })}>{t("Attiva", "Turn on")}</Btn> : null}</div></section>;
 }
 /** La cartella sincronizzata dell'app: iCloud Drive, Google Drive, Dropbox o un disco di rete portano il caveau sugli altri dispositivi. */
 function FolderCard() {

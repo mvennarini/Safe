@@ -57,6 +57,7 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `web/src/*.tsx` | Interface: sign-in (`gate`), home, items (`items`, `library`), generator, health, settings and administration (`pages`), quick search (`palette`), link page (`send`) |
 | `web/src/app.ts` | Bridge to the apps (Mac, Windows, iPhone, Android): mode, Touch ID, clipboard, folder selection |
 | `web/src/autofill.ts` | AutoFill in the apps: sends the login items to the app to be sealed (`riempimento`), reads its state, receives the passwords to save offered by the system |
+| `web/src/comodo.tsx` | In the apps, after signing in: offers face or fingerprint unlock, then AutoFill |
 | `mac/Sources/Safe/Riempimento.swift`, `mac/Estensione/` | AutoFill on Mac, iPhone and iPad: list sealed by the Secure Enclave in the app group, "Riempimento" extension |
 | `android/.../Riempimento.kt`, `ServizioRiempimento.kt`, `SceltaRiempimento.kt` | AutoFill on Android: list sealed by the Keystore, autofill service, choice with the fingerprint |
 | `mac/` | The Mac app in Swift: window, starting the internal server, Touch ID, menus. See [The Mac app](app-mac.md) |
@@ -270,6 +271,7 @@ Locally (`SAFE_URL` not set or `http://localhost:7233`) the server accepts HTTP 
 - `test/api.test.ts`: the server's rules, route by route (permissions, quotas, limits, confirmations, roster, travel mode, reset).
 - `test/tools.test.ts`: SSH keys, imports, QR codes.
 - `test/e2e.mjs`: a full run in a real browser with Playwright, from sign-up to sharing to offline use, including against a server that lies.
+- `test/e2e-comodo.mjs`: the offer of Face ID and AutoFill after signing in, and the extension's list being rewritten when it is missing.
 - `test/e2e-estensione.mjs`: notices between two devices and the Chrome extension, from connecting to filling, against a real server.
 - `test/e2e-attacchi.mjs`: the attacks already fixed, tried against the real app and extension.
 - `test/e2e-chiavi.mjs`: changing all the keys, with two people, three devices and someone who stole the old keys.
