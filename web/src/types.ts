@@ -6,6 +6,8 @@ export type Kind = "login" | "card" | "note" | "wifi" | "identity" | "document" 
 export interface Attachment { id: string; name: string; size: number; type: string; key: string }
 /** Una passkey (WebAuthn, P-256): byte in base64url. `key` e' la chiave privata, `user` l'identificativo che il sito da' all'account. */
 export interface Passkey { id: string; rpId: string; user: string; name: string; key: string; createdAt: number }
+/** La chiave di un file o di un testo cifrato con age (cifra.ts). `id` e' l'impronta dell'intestazione: riconosce il file anche se cambia nome. */
+export interface Seal { id: string; key: string; kind: "file" | "text"; name: string; size: number; file: string; at: number }
 export interface Field { label: string; value: string; hidden: boolean }
 /** Il contenuto di una voce. Viaggia e si conserva solo cifrato, tutto insieme: anche titolo e siti. */
 export interface Item {
@@ -15,7 +17,7 @@ export interface Item {
   extra?: Record<string, string>;
   /** Cartella dentro la cassaforte, annidata con "/": "Lavoro/Clienti". */ folder?: string;
   /** Ogni quanti giorni cambiare la password; scadenza di documenti e licenze (AAAA-MM-GG). */ rotate?: number; expires?: string;
-  files?: Attachment[]; passkeys?: Passkey[];
+  files?: Attachment[]; passkeys?: Passkey[]; seal?: Seal;
   /** Icona scelta: "i:nome" (una di quelle di Safe) oppure un'immagine piccola in data:image/webp;base64. */ icon?: string;
   fav?: boolean; tags?: string[]; createdAt: number; updatedAt: number; passwordAt?: number; trashedAt?: number; history?: { password: string; at: number }[];
   /** Cresce a ogni modifica: smaschera un server che rimanda una versione vecchia. */ n?: number;

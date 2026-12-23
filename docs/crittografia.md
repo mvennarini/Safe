@@ -19,7 +19,7 @@ Tutta la cifratura delle voci avviene nel browser. Il server non usa mai `core/c
 | Casualità | `crypto.getRandomValues` del browser |
 | Lato server | HMAC-SHA-512 e AES-256-GCM con la chiave `server.key`; SHA-512 per gettoni di sessione e inviti |
 
-Implementazioni: WebCrypto del browser (AES-GCM, HKDF, SHA, ECDH ed ECDSA P-384), `hash-wasm` per Argon2id (in un Web Worker, così la pagina resta fluida mentre il calcolo occupa 128 MiB), `@noble/post-quantum` per ML-KEM-1024 e ML-DSA-87.
+Implementazioni: WebCrypto del browser (AES-GCM, HKDF, SHA, ECDH ed ECDSA P-384), `hash-wasm` per Argon2id (in un Web Worker, così la pagina resta fluida mentre il calcolo occupa 128 MiB), `@noble/post-quantum` per ML-KEM-1024 e ML-DSA-87, `age-encryption` per i file della pagina Cifra.
 
 Il livello scelto è quello della serie CNSA 2.0 (AES-256, SHA-512, ML-KEM-1024, ML-DSA-87), sempre in coppia con P-384: chi attacca deve rompere sia la matematica classica sia quella post-quantistica.
 
@@ -52,6 +52,7 @@ voce ──> CHIAVE DI OGNI ALLEGATO ──> contenuto del file
 | Identità | Due coppie per la cifratura (ECDH P-384, ML-KEM-1024) e due per la firma (ECDSA P-384, ML-DSA-87) | Pubblica sul server; privata chiusa con la chiave account | Le chiavi delle casseforti; firma il registro |
 | Chiave di cassaforte | 32 byte casuali, alla creazione e a ogni rinnovo | Chiusa per ogni membro con la sua identità | Voci e nome della cassaforte |
 | Chiave di un allegato | 32 byte casuali per file | Dentro la voce | Il file |
+| Chiave di un file cifrato (pagina Cifra) | 160 bit casuali, scritti come 8 gruppi di 4 caratteri | Dentro la voce | Un file o un testo fuori da Safe, nel formato age |
 | Chiave di un link | 32 byte casuali per link | Solo nel link, dopo `#` | Il contenuto del link |
 | Chiave di recupero | Un'identità creata al primo avvio | Pubblica sul server; privata chiusa per ogni amministratore | Le chiavi account di tutti, per il reset assistito |
 | `server.key` | 32 byte casuali, al primo avvio del server | Nella cartella dei dati del server | Segreti 2FA; impronte di prove di accesso, codici di riserva, gettoni e cancelli dei link |
@@ -174,6 +175,17 @@ Le chiavi delle persone si ricordano al primo incontro; quella di chi invita via
 ## Allegati
 
 Ogni file ha una chiave sua, `F` (256 bit casuali), e un id scelto dal dispositivo. Il blocco è un normale messaggio cifrato con contesto `allegato|<id>`: il server non può scambiare due file fra loro né spostarne uno sotto un altro nome. `F`, nome, tipo e dimensione stanno nella voce (`files`), quindi viaggiano cifrati con la chiave della cassaforte. Spostare una voce in un'altra cassaforte non ricifra i file: sul server passano alla voce nuova (con permesso di scrittura su entrambe), poi quella vecchia si elimina. Nemmeno il rinnovo della chiave di una cassaforte ricifra i file.
+
+## File cifrati (pagina Cifra)
+
+Qui il formato non è quello di Safe ma [age v1](https://age-encryption.org/v1), pubblico e con più programmi che lo leggono: un file deve restare apribile anche fra anni e senza Safe. Safe usa `age-encryption`, la libreria dell'autore del formato, in un Web Worker.
+
+- **Chiave**: 160 bit dal generatore crittografico del browser, scritti con 32 simboli senza lettere ambigue. age la riceve come passphrase: scrypt (fattore 16, 64 MB), poi HKDF-SHA-256 e ChaCha20-Poly1305 a blocchi da 64 KB, ognuno autenticato e con il proprio posto. Togliere, spostare, tagliare o cambiare un blocco si nota.
+- **Quanto è forte**: age usa dentro il file una chiave casuale da 128 bit, ed è quello il limite. Non c'è crittografia a chiave pubblica, quindi non c'è niente che un computer quantistico possa scomporre: resterebbe la ricerca a tentativi, fuori portata. La chiave non viene da una password: provare parole non serve.
+- **Riconoscere il file**: la voce tiene l'impronta SHA-256 della testata age, che contiene un sale casuale e quindi è diversa per ogni file. Non dice niente del contenuto.
+- **Ordine**: si cifra, si riapre e si confronta con l'originale, si salva la voce, poi si consegna il file. Così non esiste un file consegnato senza la sua chiave.
+- **File di altri**: un file age con uno scrypt più pesante di 18 viene rifiutato prima di provarci, e quelli per chiavi pubbliche vengono riconosciuti e rifiutati.
+- Chi trova il file vede che è un file age e circa quanto pesa; non il nome, il tipo o la voce.
 
 ## Link per chi non ha Safe
 

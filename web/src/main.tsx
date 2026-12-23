@@ -2,6 +2,7 @@ import { LOCAL } from "./app.ts";
 import { Component, StrictMode, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Home } from "./home.tsx";
 import { setFilter } from "./library.tsx";
+import { Cipher } from "./cifra.tsx";
 import { Generator } from "./generator.tsx";
 import { Palette, TopSearch } from "./palette.tsx";
 import { createRoot } from "react-dom/client";
@@ -32,7 +33,7 @@ import { Comodo } from "./comodo.tsx";
 import { onOffer, takeOffer, wireAutofill } from "./autofill.ts";
 import { DOWNLOAD, later, useUpdate, watchUpdates } from "./update.ts";
 
-type Page = "home" | "items" | "gen" | "health" | "people" | "settings" | "admin";
+type Page = "home" | "items" | "gen" | "cifra" | "health" | "people" | "settings" | "admin";
 function App() {
   const s = useSafe(), open = s.phase === "open", [opening, setOpening] = useState(false), was = useRef(false);
   // la porta resta montata il tempo di aprirsi, sopra l'app che sta gia' comparendo
@@ -44,21 +45,26 @@ function App() {
   useEffect(() => { if (!open) { setClosing(false); document.documentElement.classList.remove("is-locking"); } }, [open]);
   return <><Ambient />{open && s.me ? <Shell entering={opening} closing={closing} /> : null}{!open || opening || closing || !was.current ? <Gate opening={open && !closing} closing={closing} /> : null}<ConfirmHost /><Toasts /></>;
 }
+/** Al tocco la pagina cambia subito: niente entrate (durano fino a un secondo) e niente fotografia delle due pagine, che oltre a
+ *  costare lasciava scoperto per un attimo cio' che scorre dietro la barra in basso (23/12/2026, su iPhone). */
+const ENTRY = new Set(["fade-up", "rise", "rise-in"]);
 function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
   const s = useSafe(), [page, setPage] = useState<Page>("home"), nav = useRef<HTMLElement>(null), bar = useRef<HTMLSpanElement>(null), work = useRef<HTMLElement>(null);
-  const items: { id: Page; icon: IconName; l: string; s?: string }[] = [{ id: "home", icon: "dial", l: "Home" }, { id: "items", icon: "vault", l: t("Password", "Passwords") }, ...(LOCAL ? [] : [{ id: "people" as const, icon: "people" as const, l: t("Condivisi", "Shared") }]), { id: "gen", icon: "gen", l: t("Generatore", "Generator"), s: t("Genera", "Generate") }, { id: "health", icon: "health", l: t("Salute", "Health") }, { id: "settings", icon: "settings", l: t("Impostazioni", "Settings"), s: t("Opzioni", "Settings") }, ...(s.me!.role === "admin" && !LOCAL ? [{ id: "admin" as const, icon: "admin" as const, l: t("Amministrazione", "Administration"), s: "Admin" }] : [])];
-  const go = (p: Page) => { if (p === page) return; const set = () => { flushSync(() => setPage(p)); work.current?.scrollTo(0, 0); }; if (document.startViewTransition) document.startViewTransition(set).ready.catch(() => {}); /* un altro cambio pagina interrompe l'animazione: non e' un errore */ else set(); };
-  useLayoutEffect(() => { const place = () => { const on = nav.current?.querySelector<HTMLElement>('[aria-current="page"]'), b = bar.current; if (!on || !b) return; b.style.transform = `translate3d(${on.offsetLeft}px, ${on.offsetTop}px, 0)`; b.style.width = `${on.offsetWidth}px`; b.style.height = `${on.offsetHeight}px`; b.style.opacity = "1"; }; place(); const o = new ResizeObserver(place); o.observe(nav.current!); return () => o.disconnect(); }, [page, s.me!.role]);
+  const items: { id: Page; icon: IconName; l: string; s?: string }[] = [{ id: "home", icon: "dial", l: "Home" }, { id: "items", icon: "vault", l: t("Password", "Passwords") }, ...(LOCAL ? [] : [{ id: "people" as const, icon: "people" as const, l: t("Condivisi", "Shared") }]), { id: "gen", icon: "gen", l: t("Generatore", "Generator"), s: t("Genera", "Generate") }, { id: "cifra", icon: "seal", l: t("Cifra", "Encrypt") }, { id: "health", icon: "health", l: t("Salute", "Health") }, { id: "settings", icon: "settings", l: t("Impostazioni", "Settings"), s: t("Opzioni", "Settings") }, ...(s.me!.role === "admin" && !LOCAL ? [{ id: "admin" as const, icon: "admin" as const, l: t("Amministrazione", "Administration"), s: "Admin" }] : [])];
+  const go = (p: Page) => { if (p === page) return; const set = () => { flushSync(() => setPage(p)); work.current?.scrollTo(0, 0); }; if (matchMedia("(max-width: 860px), (pointer: coarse)").matches) { set(); work.current?.getAnimations({ subtree: true }).forEach((a) => { if (ENTRY.has((a as CSSAnimation).animationName)) a.finish(); }); } else if (document.startViewTransition) document.startViewTransition(set).ready.catch(() => {}); /* un altro cambio pagina interrompe l'animazione: non e' un errore */ else set(); };
+  useLayoutEffect(() => { const place = () => { const on = [...nav.current?.querySelectorAll<HTMLElement>('[aria-current="page"], [data-near]') ?? []].filter((x) => x.offsetWidth).at(-1), b = bar.current; if (!on || !b) return; b.style.transform = `translate3d(${on.offsetLeft}px, ${on.offsetTop}px, 0)`; b.style.width = `${on.offsetWidth}px`; b.style.height = `${on.offsetHeight}px`; b.style.opacity = "1"; }; place(); const o = new ResizeObserver(place); o.observe(nav.current!); return () => o.disconnect(); }, [page, s.me!.role]);
   // una password da salvare proposta dal sistema (riempimento automatico di Android): voce nuova gia' compilata
   useEffect(() => { const take = () => { const o = takeOffer(); if (!o) return; newWith({ title: o.app || (o.site ?? "").replace(/^http:\/\//, ""), username: o.username, password: o.password, passwordAt: o.password ? Date.now() : undefined, urls: o.site ? [/^http:/.test(o.site) ? o.site : `https://${o.site}`] : o.pkg ? [`androidapp://${o.pkg}`] : [] }); setFilter({ k: "all" }); go("items"); }; take(); return onOffer(take); }); // eslint-disable-line react-hooks/exhaustive-deps
+  // da una voce che apre un file cifrato si arriva alla pagina Cifra
+  useEffect(() => { const f = () => go("cifra"); addEventListener("safe-cifra", f); return () => removeEventListener("safe-cifra", f); });
   // il nome compare in un'etichetta e si decifra (cipher.ts); sul telefono le etichette non ci sono
   const tip = (e: React.SyntheticEvent<HTMLElement>) => { const el = e.currentTarget.querySelector<HTMLElement>(".rail__tip"); if (el && getComputedStyle(el).position === "absolute") cipher(el, { dur: 360 }); };
   const P = { items: Items, people: Shared, settings: Settings, admin: Admin };
-  const Cur = page === "health" || page === "home" || page === "gen" ? null : P[page];
+  const Cur = page === "health" || page === "home" || page === "gen" || page === "cifra" ? null : P[page];
   return (
     <div className={`shell${entering ? " is-entering" : ""}`} inert={closing}>
       <aside className="rail"><span className="rail__logo"><Wordmark size={2.5} /></span>
-        <nav className="rail__nav" ref={nav} aria-label="Safe"><span className="rail__bar" ref={bar} aria-hidden="true" />{items.map((i) => <button key={i.id} type="button" className="rail__item" aria-label={i.l} aria-current={page === i.id ? "page" : undefined} onClick={() => { if (i.id === "items") setFilter({ k: "all" }); go(i.id); }} onPointerEnter={tip} onFocus={tip}><Icon name={i.icon} /><span className="full rail__tip" aria-hidden="true">{i.l}</span><span className="brief" aria-hidden="true">{i.s ?? i.l}</span></button>)}</nav>
+        <nav className="rail__nav" ref={nav} aria-label="Safe"><span className="rail__bar" ref={bar} aria-hidden="true" />{items.map((i) => <button key={i.id} type="button" className="rail__item" data-page={i.id} data-near={page === "cifra" && i.id === "gen" ? "" : undefined} aria-label={i.l} aria-current={page === i.id ? "page" : undefined} onClick={() => { if (i.id === "items") setFilter({ k: "all" }); go(i.id); }} onPointerEnter={tip} onFocus={tip}><Icon name={i.icon} /><span className="full rail__tip" aria-hidden="true">{i.l}</span><span className="brief" aria-hidden="true">{i.s ?? i.l}</span></button>)}</nav>
         <div className="rail__lib"><Library pick={() => go("items")} /></div>
         {s.update ? <button type="button" className="rail__update" onClick={() => { void navigator.serviceWorker.getRegistration().then((r) => r?.waiting?.postMessage("aggiorna")); }}><Icon name="refresh" size={16} /><span>{t("Nuova versione: aggiorna", "New version: update")}</span></button> : null}
         <div className="rail__me"><Link /><span className="rail__email">{s.me!.name}</span><IconBtn icon="lock" label={t("Blocca", "Lock")} className="rail__out" onClick={safe.lock} /></div></aside>
@@ -71,11 +77,13 @@ function Shell({ entering, closing }: { entering: boolean; closing: boolean }) {
         {LOCAL ? null : <NoticeBanner devices={() => { openSettings("devices"); go("settings"); }} />}
         {s.offers.map((o) => <OfferCard key={o.id} o={o} />)}
         {s.me!.resetAt && s.profile!.seenReset !== s.me!.resetAt ? <div className="notice notice--info"><Icon name="key" size={18} /><div>{t(`La tua password è stata reimpostata da ${s.me!.resetBy}. Se non eri presente, cambiala subito.`, `Your password was reset by ${s.me!.resetBy}. If you were not there, change it now.`)}</div><Btn sm onClick={() => void safe.saveProfile({ seenReset: s.me!.resetAt! })}>{t("Ero presente", "I was there")}</Btn></div> : null}
-        <Palette go={go} /><TipHost /><Comodo ready={!entering && !closing} /><div className="page" key={page}>{Cur ? <Cur /> : page === "home" ? <Home go={go} /> : page === "gen" ? <Generator go={go} /> : <Health go={go} />}</div>
+        <Palette go={go} /><TipHost /><Comodo ready={!entering && !closing} /><div className="page" key={page}>{Cur ? <Cur /> : page === "home" ? <Home go={go} /> : page === "gen" ? <><Tools page={page} go={go} /><Generator go={go} /></> : page === "cifra" ? <><Tools page={page} go={go} /><Cipher go={go} /></> : <Health go={go} />}</div>
       </main>
     </div>
   );
 }
+/** Sul telefono la barra non ha posto per un'altra icona: Generatore e Cifra stanno sotto la stessa e si scelgono qui. */
+const Tools = ({ page, go }: { page: Page; go: (p: Page) => void }) => <nav className="tabs tabs--phone" aria-label={t("Strumenti", "Tools")}>{([["gen", t("Generatore", "Generator")], ["cifra", t("Cifra", "Encrypt")]] as const).map(([k, l]) => <button key={k} type="button" aria-current={page === k ? "true" : undefined} onClick={() => go(k)}>{l}</button>)}</nav>;
 /** Nelle app: e' uscita una versione nuova. */
 function UpdateNotice() {
   const u = useUpdate(); useEffect(watchUpdates, []);

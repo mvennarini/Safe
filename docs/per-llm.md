@@ -32,6 +32,7 @@ Usa questi valori; vengono dal codice.
 | Ruoli nell'app | Amministratore, utente |
 | Inviti | Una volta sola, 7 giorni |
 | Allegati | 25 MB a file, 100 per voce, 1 GB per proprietario; copia cifrata su ogni dispositivo, fino a 1 GB |
+| Pagina Cifra | File fino a 1 GB (300 MB su iPhone, 50 MB su Android) e testi fino a 1 MB, formato age con chiave casuale da 160 bit salvata in una voce; tutto sul dispositivo; persa la voce, il contenuto non si recupera |
 | Server perso | Da un dispositivo con la copia locale si ricostruisce un server vuoto: voci, cartelle, casseforti, allegati |
 | Link a tempo | Da 1 ora a 30 giorni, 1, 5 o illimitate aperture, password facoltativa, chiave dopo il `#` |
 | Importazione | 1Password (.1pux, CSV), Apple Password e Safari (CSV), Bitwarden/Vaultwarden (JSON non cifrato, CSV), Chrome/Edge/Brave/Opera/Firefox (CSV), Dashlane (ZIP, CSV), Enpass (JSON, CSV), KeePass (XML, CSV) e KeePassXC (CSV), Keeper (JSON, CSV), LastPass (CSV), NordPass (CSV), Proton Pass (ZIP, JSON, CSV), RoboForm (CSV), CSV generico, file `.safe`, QR di esportazione di Google Authenticator. Passkey e allegati no |

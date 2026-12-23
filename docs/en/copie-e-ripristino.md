@@ -182,6 +182,6 @@ Each person can export the items they can see: Settings, Your data, "Export".
 - **It does not contain the content of attachments.** Download them separately if you need them.
 - To open it you only need the file's password: no secret key. Choose a strong one and keep the file in a safe place.
 
-Importing again: Settings, Your data, "Import", choose the `.safe` file and type its password. All the items go into the vault you choose (among those you can write to), without the split by original vault; items already present (same type, name, username and password) are skipped.
+Importing again: Settings, Your data, "Import", choose the `.safe` file and type its password. All the items go into the vault you choose (among those you can write to), without the split by original vault; items already present (same type, name, username and password, and nothing new in the rest) are skipped. Items in the trash do not count.
 
 Export does not replace server backups: it is for you, to have your items even without the server, or to move them to another Safe. There is no plain-text export: if you want to switch to another program, today you have to do it item by item.

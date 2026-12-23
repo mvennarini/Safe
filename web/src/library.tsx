@@ -146,13 +146,13 @@ export async function placeFolder(src: Src, vault: string, into: string, { flat 
 
 // ---------- barra ----------
 const OPEN = "cartelle-aperte";
-const opened = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(OPEN) ?? "[]")); } catch { return new Set(); } };
+const opened = () => new Set(safe.seenAs(OPEN));
 
 export function Library({ pick }: { pick: () => void }) {
   const s = useSafe(), f = useFilter(), [open, setOpen] = useState(opened), [dlg, setDlg] = useState<null | { vault: string; path: string | null; parent: string }>(null), [del, setDel] = useState<null | { vault: string; path: string }>(null), [share, setShare] = useState<null | { vault: string; path: string }>(null);
   const all = useMemo(() => [...s.items.values()], [s.items]), live = useMemo(() => all.filter((e) => !e.data.trashedAt), [all]);
   const go = (x: Filter) => { setFilter(x); pick(); };
-  const toggle = (k: string) => { const n = new Set(open); if (!n.delete(k)) n.add(k); setOpen(n); localStorage.setItem(OPEN, JSON.stringify([...n])); };
+  const toggle = (k: string) => { const n = new Set(open); if (!n.delete(k)) n.add(k); setOpen(n); safe.rememberView(OPEN, [...n]); };
   const kinds = KIND_ORDER.map((k) => [k, live.filter((e) => e.data.type === k).length] as const).filter(([, n]) => n);
   const tags = useMemo(() => [...new Set(live.flatMap((e) => e.data.tags ?? []))].sort((a, b) => a.localeCompare(b)), [live]);
   const trash = all.length - live.length, due = live.filter((e) => dueSoon(e)).length;
@@ -193,7 +193,8 @@ function FavNode({ on, n, go }: { on: boolean; n: number; go: () => void }) {
   return <Node icon="star" label={t("Preferite", "Favourites")} n={n} on={on} go={go} drop={drop} />;
 }
 function TrashNode({ on, n, go }: { on: boolean; n: number; go: () => void }) {
-  const drop = useDrop(async (ids) => { const s = safe.getState(), now = Date.now(); const l = ids.map((id) => s.items.get(id)!).filter((e) => e && !e.data.trashedAt && s.vaults.find((v) => v.id === e.vault)?.role !== "reader"); await safe.saveMany(l.map((e) => ({ e, data: { ...e.data, trashedAt: now } }))); toast(t(`${l.length} nel cestino`, `${l.length} moved to trash`)); });
+  const drop = useDrop(async (ids) => { const s = safe.getState(), now = Date.now(); const l = ids.map((id) => s.items.get(id)!).filter((e) => e && !e.data.trashedAt && s.vaults.find((v) => v.id === e.vault)?.role !== "reader"); await safe.saveMany(l.map((e) => ({ e, data: { ...e.data, trashedAt: now } }))); const keys = l.filter((e) => e.data.seal).length;
+    toast(t(`${l.length} nel cestino`, `${l.length} moved to trash`) + (keys ? t(". Dentro c'è la chiave di un file cifrato: senza, quel file non si apre più", ". One holds the key of an encrypted file: without it, that file can no longer be opened") : ""), "ok", () => void safe.saveMany(l.map((e) => ({ e: safe.getState().items.get(e.id)!, data: { ...e.data, trashedAt: undefined } })).filter((x) => x.e))); });
   return <div className="lib__end"><Node icon="trash" label={t("Cestino", "Trash")} n={n} on={on} go={go} drop={drop} /></div>;
 }
 function VaultTree({ v, live, f, open, toggle, go, add, edit, del, share }: { v: Vault; live: Entry[]; f: Filter; open: Set<string>; toggle: (k: string) => void; go: (f: Filter) => void; add: (parent: string) => void; edit: (p: string) => void; del: (p: string) => void; share: (p: string) => void }) {

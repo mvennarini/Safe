@@ -92,6 +92,8 @@ Chi copia la sessione di un dispositivo (non le chiavi) non legge niente: le voc
 - **Modifiche offline di un account reimpostato.** Il reset (e l'uso del kit di recupero) svuota i vecchi dispositivi, comprese le modifiche non ancora inviate.
 - **Le copie di sicurezza.** Un allegato, un link o una voce eliminati restano nelle copie giornaliere fino a 7 giorni. Sono cifrati come tutto il resto, ma ci sono.
 - **Il browser chiuso di colpo con Safe aperta.** La chiave per la ripresa dopo un ricaricamento sta nel `sessionStorage` della scheda, cifrata con una chiave del browser tenuta in IndexedDB. Alcuni browser salvano su disco anche il `sessionStorage` per ripristinare le schede: se il browser si chiude senza che Safe sia stata bloccata, quei dati possono restare nei file del browser finché non riapri Safe, che li cancella. Chi ha accesso ai file del tuo profilo del browser ha già molto potere; bloccare prima di chiudere toglie anche questo.
+- **Un file cifrato senza la sua voce.** La chiave di un file della pagina Cifra sta solo nella voce: eliminata quella per sempre, il contenuto è perso. E l'originale resta in chiaro dov'era finché non lo elimini tu.
+- **Le tracce di un file grande aperto.** Mentre apri un file molto grande il browser può appoggiarne una parte su disco, nella sua area privata, finché non chiudi la pagina. Se ti serve evitarlo, usa un disco cifrato (FileVault, BitLocker).
 - **Le informazioni che il server vede**, elencate sopra.
 
 ## Cambiare tutte le chiavi
@@ -120,7 +122,8 @@ Con una cartella sincronizzata il cambio non parte, perché un dispositivo rimas
 | IndexedDB (`safe`) | **La chiave segreta**, con email e nome, per non chiederla a ogni sblocco | In chiaro. Da sola non apre niente: serve la password |
 | IndexedDB (`safe`) | Una chiave AES del browser non esportabile, solo mentre Safe è aperta, per la ripresa dopo un ricaricamento | Cancellata al blocco, all'uscita e alla scadenza |
 | sessionStorage | La chiave dell'account cifrata con quella chiave, solo nella scheda aperta | Vale solo per un ricaricamento vero, entro il tempo del blocco automatico |
-| localStorage | Lingua, opzioni del generatore, ordinamento, identificativi delle voci recenti, cartelle aperte | Non segreti. Gli identificativi sono casuali; recenti e cartelle aperte si cancellano uscendo dal dispositivo |
+| localStorage | Lingua, opzioni del generatore, ordinamento, identificativi delle voci recenti | Non segreti. Gli identificativi sono casuali; i recenti si cancellano uscendo dal dispositivo |
+| IndexedDB (`safe`) | Quali cartelle e sezioni hai lasciato aperte | Cifrate con la chiave dell'account: i nomi delle cartelle non si leggono con Safe bloccata |
 | Cache del service worker | Solo i file dell'app, mai le risposte dell'API | Pubblici |
 
 Le chiavi in chiaro (account, casseforti, identità) stanno solo in memoria, solo mentre Safe è aperta e sbloccata.
@@ -213,6 +216,10 @@ Il controllo parte dall'app anche quando usa un server Safe. Il server non lo fa
 ## Allegati
 
 Ogni file è cifrato nel browser con una chiave casuale da 256 bit, che sta solo dentro la voce (cifrata a sua volta). Il server tiene il blocco cifrato e sa a quale voce e cassaforte appartiene: lo consegna a chi ne è membro e ha accettato, lo lascia caricare o cancellare solo a proprietari ed editor. Un file si può caricare solo per una voce che è già sul server: così, quando la voce viene eliminata per sempre o la cassaforte cancellata, se ne va anche lui. Un file caricato e poi non messo nella voce (salvataggio annullato) resta legato alla voce finché lei esiste: occupa spazio, non è leggibile da nessuno. Limiti: 25 MB a file, 100 per voce, 1 GB per proprietario. Le app e il browser tengono una copia degli allegati sul dispositivo, nella stessa forma cifrata del server: la chiave resta solo dentro la voce.
+
+## File cifrati
+
+La pagina Cifra lavora tutta sul dispositivo: al server non arrivano né il file, né la versione cifrata, né la chiave o il nome; vede solo una voce in più. Il formato è age, con una chiave casuale da 160 bit. Dettagli in [Come funziona la crittografia](crittografia.md#file-cifrati-pagina-cifra).
 
 ## Link per chi non ha Safe
 

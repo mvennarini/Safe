@@ -25,6 +25,7 @@ Safe è un progetto personale, gratuito e open source (AGPL-3.0). Non c'è un'az
 - **Ogni dispositivo è una riserva:** se il server si rompe, ne avvii uno vuoto e lo ricostruisci da lì
 - **Condivide** una voce sola o una cassaforte intera, con permessi per ogni persona
 - **Riempie** i moduli di accesso con l'estensione per i browser, solo sul sito giusto e solo dopo un clic
+- **Cifra** un file o un testo da tenere altrove, nel formato aperto age: la chiave resta nel caveau
 - **Controlla** le password deboli, ripetute e finite in un furto di dati
 - **Fa accedere** con password principale e 2FA obbligatoria, oppure con una passkey
 - **Importa** da 1Password, Apple, Bitwarden, Chrome, Dashlane, Edge, Enpass, Firefox, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm, Vaultwarden o da un CSV qualsiasi

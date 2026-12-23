@@ -182,6 +182,6 @@ Ogni persona può esportare le voci che vede: Impostazioni, I tuoi dati, "Esport
 - **Non contiene il contenuto degli allegati.** Scaricali a parte se ti servono.
 - Per aprirlo basta la password del file: niente chiave segreta. Sceglila forte e tieni il file in un posto sicuro.
 
-Reimportare: Impostazioni, I tuoi dati, "Importa", scegli il file `.safe` e scrivi la sua password. Le voci finiscono tutte nella cassaforte scelta (fra quelle in cui puoi scrivere), senza la divisione per casseforti di origine; quelle già presenti (stesso tipo, nome, nome utente e password) si saltano.
+Reimportare: Impostazioni, I tuoi dati, "Importa", scegli il file `.safe` e scrivi la sua password. Le voci finiscono tutte nella cassaforte scelta (fra quelle in cui puoi scrivere), senza la divisione per casseforti di origine; quelle già presenti (stesso tipo, nome, nome utente e password, e niente di nuovo nel resto) si saltano. Le voci nel cestino non contano.
 
 L'esportazione non sostituisce le copie del server: serve a te, per avere le tue voci anche senza il server, o per portarle in un altro Safe. Non esiste un'esportazione in chiaro: se vuoi passare a un altro programma, oggi devi farlo voce per voce.

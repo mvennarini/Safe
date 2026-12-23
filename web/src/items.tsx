@@ -1,6 +1,7 @@
 // La cassaforte: elenco animato, scheda di una voce, modifica e condivisione.
 import { flushSync } from "react-dom";
 import { useDeferredValue, useEffect, useLayoutEffect, memo, useMemo, useRef, useState, type ReactNode } from "react";
+import { openSealed } from "./cifra.tsx";
 import * as safe from "./engine.ts";
 import { ago, date, dateTime, t } from "./i18n.ts";
 import { cipher } from "./cipher.ts";
@@ -30,11 +31,12 @@ export const newPick = () => { pickFirst = true; };
 type Sort = "name" | "edited" | "created";
 const SORTS: { v: Sort; l: string }[] = [{ v: "name", l: t("Nome", "Name") }, { v: "edited", l: t("Ultime modificate", "Recently edited") }, { v: "created", l: t("Ultime create", "Recently created") }];
 /** I filtri dell'elenco: i tipi scelti si sommano (carte o conti), le caratteristiche si restringono (passkey e allegati). */
-type Only = "passkey" | "totp" | "files" | "notes" | "free" | Kind;
+type Only = "passkey" | "totp" | "files" | "seal" | "notes" | "free" | Kind;
 const TRAITS: { v: Only; l: string; icon: IconName; has: (d: Item) => boolean }[] = [
   { v: "passkey", l: t("Con passkey", "With a passkey"), icon: "key", has: (d) => !!d.passkeys?.length },
   { v: "totp", l: t("Con codice 2FA", "With a 2FA code"), icon: "clock", has: (d) => !!d.totp },
   { v: "files", l: t("Con allegati", "With attachments"), icon: "attach", has: (d) => !!d.files?.length },
+  { v: "seal", l: t("Aprono un file cifrato", "Open an encrypted file"), icon: "seal", has: (d) => !!d.seal },
   { v: "notes", l: t("Con annotazioni", "With notes inside"), icon: "edit", has: (d) => d.type !== "note" && !!d.notes?.trim() },
   { v: "free", l: t("Senza cartella", "Not in a folder"), icon: "folder", has: (d) => !d.folder },
 ];
@@ -225,7 +227,7 @@ function TrashPart({ shared, list, can }: { shared: boolean; list: Entry[]; can:
   const s = useSafe(), [ask, setAsk] = useState(false), { busy, run } = useAction(), es = list.filter((e) => s.vaults.find((v) => v.id === e.vault)?.role !== "reader"), n = es.length;
   return <li className="items__part"><div><h2>{shared ? t("Condivise", "Shared") : t("Solo tue", "Only yours")} <span className="n">{list.length}</span></h2>{shared ? <p className="muted small">{t("Le vedono anche le altre persone della cassaforte.", "Other people in the vault see them too.")}</p> : null}</div>
     {can && n ? <Btn sm kind="danger" icon="trash" onClick={() => setAsk(true)}>{t("Svuota", "Empty")}</Btn> : null}
-    {ask ? <Dialog title={t(`Eliminare per sempre ${n} ${n === 1 ? "voce" : "voci"}?`, `Delete ${n} ${n === 1 ? "item" : "items"} forever?`)} close={() => setAsk(false)}><p>{shared ? t("Spariranno per tutte le persone della cassaforte, con i loro allegati. Non si può annullare.", "They will disappear for everyone in the vault, with their attachments. This cannot be undone.") : t("Spariranno da tutti i dispositivi, con i loro allegati. Non si può annullare.", "They will disappear from all devices, with their attachments. This cannot be undone.")}</p><div className="dlg__acts"><Btn onClick={() => setAsk(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" busy={busy} onClick={() => void run(async () => { await safe.removeMany(es.map((e) => e.id)); setAsk(false); toast(t("Cestino svuotato", "Trash emptied")); })}>{t("Elimina per sempre", "Delete forever")}</Btn></div></Dialog> : null}</li>;
+    {ask ? <Dialog title={t(`Eliminare per sempre ${n} ${n === 1 ? "voce" : "voci"}?`, `Delete ${n} ${n === 1 ? "item" : "items"} forever?`)} close={() => setAsk(false)}><p>{shared ? t("Spariranno per tutte le persone della cassaforte, con i loro allegati. Non si può annullare.", "They will disappear for everyone in the vault, with their attachments. This cannot be undone.") : t("Spariranno da tutti i dispositivi, con i loro allegati. Non si può annullare.", "They will disappear from all devices, with their attachments. This cannot be undone.")}</p><SealWarn list={es.map((e) => e.data)} /><div className="dlg__acts"><Btn onClick={() => setAsk(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" busy={busy} onClick={() => void run(async () => { await safe.removeMany(es.map((e) => e.id)); setAsk(false); toast(t("Cestino svuotato", "Trash emptied")); })}>{t("Elimina per sempre", "Delete forever")}</Btn></div></Dialog> : null}</li>;
 }
 function Hl({ text, q }: { text: string; q: string }) {
   if (!q) return <>{text}</>;
@@ -274,8 +276,8 @@ function Bulk({ ids, trash, clear, all, at, closeMenu }: { ids: string[]; trash:
     {mv ? <FolderPick title={t(`Sposta ${es.length} voci`, `Move ${es.length} items`)} close={() => setMv(false)} done={async (v, p) => { await moveTo(es.map((e) => e.id), v, p); clear(); toast(t("Spostate", "Moved")); }} /> : null}
     {sites ? <SitesDialog list={es} close={() => setSites(false)} /> : null}
     {tag ? <TagDialog close={() => setTag(false)} done={(g) => upd((d) => ({ ...d, tags: [...new Set([...(d.tags ?? []), g])] }), t(`Etichetta "${g}" aggiunta`, `Tag "${g}" added`))} /> : null}
-    {bin ? <Dialog title={t(`Eliminare ${es.length} ${es.length === 1 ? "voce" : "voci"}?`, `Delete ${es.length} items?`)} close={() => setBin(false)}><p>{t("Vanno nel cestino: da lì puoi ancora ripristinarle.", "They go to the trash: you can still restore them from there.")}</p><div className="dlg__acts"><Btn onClick={() => setBin(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { setBin(false); const now = Date.now(); upd((d) => ({ ...d, trashedAt: now }), t(`${es.length} nel cestino`, `${es.length} moved to trash`)); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
-    {kill ? <Dialog title={t(`Eliminare per sempre ${es.length} voci?`, `Delete ${es.length} items forever?`)} close={() => setKill(false)}><p>{t("Spariranno da tutti i dispositivi. Non si può annullare.", "They will disappear from every device. This cannot be undone.")}</p><div className="dlg__acts"><Btn onClick={() => setKill(false)}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" busy={busy} onClick={() => void run(async () => { for (const e of es) { for (const a of e.data.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); } setKill(false); clear(); })}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+    {bin ? <Dialog title={t(`Eliminare ${es.length} ${es.length === 1 ? "voce" : "voci"}?`, `Delete ${es.length} items?`)} close={() => setBin(false)}><p>{t("Vanno nel cestino: da lì puoi ancora ripristinarle.", "They go to the trash: you can still restore them from there.")}</p><SealWarn list={es.map((e) => e.data)} /><div className="dlg__acts"><Btn onClick={() => setBin(false)}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { setBin(false); const now = Date.now(); upd((d) => ({ ...d, trashedAt: now }), t(`${es.length} nel cestino`, `${es.length} moved to trash`)); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+    {kill ? <Dialog title={t(`Eliminare per sempre ${es.length} voci?`, `Delete ${es.length} items forever?`)} close={() => setKill(false)}><p>{t("Spariranno da tutti i dispositivi. Non si può annullare.", "They will disappear from every device. This cannot be undone.")}</p><SealWarn list={es.map((e) => e.data)} /><div className="dlg__acts"><Btn onClick={() => setKill(false)}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" busy={busy} onClick={() => void run(async () => { for (const e of es) { for (const a of e.data.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); } setKill(false); clear(); })}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
   </div>;
 }
 function TagDialog({ close, done }: { close: () => void; done: (tag: string) => void }) {
@@ -304,6 +306,8 @@ function Totp({ value }: { value: string }) {
 const days = (ms: number) => Math.round(ms / 864e5);
 function When({ at, what }: { at: number; what: string }) { const d = days(at - Date.now()); return <span className={d < 0 ? "danger" : d < 30 ? "wait" : ""}>{date(at)} · {d < 0 ? t(`${what} da ${-d} giorni`, `${what} ${-d} days ago`) : d === 0 ? t("oggi", "today") : t(`tra ${d} giorni`, `in ${d} days`)}</span>; }
 
+/** Eliminare la chiave vuol dire perdere il contenuto: si dice prima. */
+const SealWarn = ({ list }: { list: Item[] }) => { const n = list.filter((d) => d.seal).length; return n ? <Notice>{list.length === 1 ? t("Questa voce ha la chiave di un contenuto cifrato: senza, quel file o quel testo non si apre più, nemmeno con Safe.", "This item holds the key to encrypted content: without it that file or text can never be opened again, not even by Safe.") : t(`${n === 1 ? "Una di queste voci ha" : `${n} di queste voci hanno`} la chiave di un contenuto cifrato: senza, non si apre più.`, `${n} of these items ${n === 1 ? "holds" : "hold"} the key to encrypted content: without it, that content can never be opened again.`)}</Notice> : null; };
 type Ask = "move" | "share" | "bin" | "kill";
 /** Le finestre delle azioni su una voce: le stesse dalla scheda e dal tasto destro. */
 function ItemDialogs({ e, ask, close, moved, gone }: { e: Entry; ask: Ask; close: () => void; moved: (id: string) => void; gone: () => void }) {
@@ -312,8 +316,8 @@ function ItemDialogs({ e, ask, close, moved, gone }: { e: Entry; ask: Ask; close
   return <>
       {ask === "share" ? <Share e={e} close={() => close()} moved={moved} /> : null}
       {ask === "move" ? <FolderPick title={t(`Sposta "${d.title}"`, `Move "${d.title}"`)} vault={e.vault} path={d.folder} close={() => close()} done={async (vv, p) => { const [n] = await moveTo([e.id], vv, p); if (n && n !== e.id) moved(n); toast(t("Spostata", "Moved")); }} /> : null}
-      {ask === "bin" ? <Dialog title={t(`Eliminare "${d.title}"?`, `Delete "${d.title}"?`)} close={() => close()}><p>{t(`Va nel cestino${v && v.members.length > 1 ? ", anche per le altre persone della cassaforte" : ""}: da lì puoi ancora ripristinarla.`, `It goes to the trash${v && v.members.length > 1 ? ", for everyone in the vault too" : ""}: you can still restore it from there.`)}</p><div className="dlg__acts"><Btn onClick={() => close()}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { close(); void trash(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
-      {ask === "kill" ? <Dialog title={t("Eliminare per sempre?", "Delete forever?")} close={() => close()}><p>{t(`"${d.title}" sparirà da tutti i dispositivi${v && v.members.length > 1 ? " e per tutte le persone della cassaforte" : ""}. Non si può annullare.`, `"${d.title}" will disappear from every device${v && v.members.length > 1 ? " and for everyone in the vault" : ""}. This cannot be undone.`)}</p><div className="dlg__acts"><Btn onClick={() => close()}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" onClick={() => { void (async () => { for (const a of d.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); })(); close(); gone(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+      {ask === "bin" ? <Dialog title={t(`Eliminare "${d.title}"?`, `Delete "${d.title}"?`)} close={() => close()}><p>{t(`Va nel cestino${v && v.members.length > 1 ? ", anche per le altre persone della cassaforte" : ""}: da lì puoi ancora ripristinarla.`, `It goes to the trash${v && v.members.length > 1 ? ", for everyone in the vault too" : ""}: you can still restore it from there.`)}</p><SealWarn list={[d]} /><div className="dlg__acts"><Btn onClick={() => close()}>{t("Annulla", "Cancel")}</Btn><Btn kind="danger" autoFocus onClick={() => { close(); void trash(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
+      {ask === "kill" ? <Dialog title={t("Eliminare per sempre?", "Delete forever?")} close={() => close()}><p>{t(`"${d.title}" sparirà da tutti i dispositivi${v && v.members.length > 1 ? " e per tutte le persone della cassaforte" : ""}. Non si può annullare.`, `"${d.title}" will disappear from every device${v && v.members.length > 1 ? " and for everyone in the vault" : ""}. This cannot be undone.`)}</p><SealWarn list={[d]} /><div className="dlg__acts"><Btn onClick={() => close()}>{t("Tieni", "Keep")}</Btn><Btn kind="danger" onClick={() => { void (async () => { for (const a of d.files ?? []) await safe.dropFile(a.id).catch(() => {}); await safe.remove(e.id); })(); close(); gone(); }}>{t("Elimina", "Delete")}</Btn></div></Dialog> : null}
   </>;
 }
 /** Tasto destro su una voce dell'elenco. */
@@ -365,6 +369,7 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
         {d.notes ? <Line label={t("Note", "Notes")} copy={d.notes}><p className="notes">{d.notes}</p></Line> : null}
       </div>
       {d.tags?.length ? <div className="chips">{d.tags.map((g) => <button key={g} type="button" className="chip" onClick={() => setFilter({ k: "tag", tag: g })}><Icon name="tag" size={14} />{g}</button>)}</div> : null}
+      {d.seal && !d.trashedAt ? <div className="row"><Btn sm icon="seal" onClick={() => openSealed(e.id)}>{d.seal.kind === "text" ? t("Apri il testo cifrato", "Open the encrypted text") : t("Apri il file cifrato", "Open the encrypted file")}</Btn></div> : null}
       <Files e={e} rw={rw && !d.trashedAt} />
       {d.type === "wifi" && d.wifi?.ssid ? <div className="qrbox"><Qr text={wifiQr(d)} label={t("Codice QR per collegarsi", "QR code to connect")} /><p className="small muted">{t("Chi lo inquadra con il telefono si collega alla rete, senza scrivere la password.", "Anyone who scans it with their phone joins the network without typing the password.")}</p></div> : null}
       {hist ? <div className="lines" ref={intoView}>{d.history!.map((h) => <Secret key={h.at} label={date(h.at)} value={h.password} />)}</div> : null}

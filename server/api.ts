@@ -16,6 +16,8 @@ const IDLE = 30 * DAY, ABSOLUTE = 90 * DAY, REAUTH = 5 * MIN;
 // ---------- controlli sui dati in ingresso ----------
 const bad = (what: string): never => { throw new Err(400, "dati", { campo: what }); };
 const str = (v: unknown, what: string, max = 200, min = 1): string => (typeof v === "string" && v.trim().length >= min && v.length <= max ? v.trim() : bad(what));
+/** Un testo da confrontare: qualsiasi altra cosa vale vuoto. `String()` su un oggetto preparato apposta da' un errore interno, e una riga nel registro. */
+const word = (v: unknown): string => (typeof v === "string" ? v : "");
 const blob = (v: unknown, what: string, max = 40_000, min = 40): string => (typeof v === "string" && v.length >= min && v.length <= max && /^[A-Za-z0-9_-]+$/.test(v) ? v : bad(what));
 const id = (v: unknown, what = "id"): string => (typeof v === "string" && /^[A-Za-z0-9_-]{16,64}$/.test(v) ? v : bad(what));
 const int = (v: unknown, what: string): number => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : bad(what));
@@ -60,6 +62,9 @@ export function api(o: Options): Route[] {
     const n = open.get(u) ?? 0; if (n >= 8) throw new Err(429, "occupato");
     open.set(u, n + 1); r.res.once("close", () => { const k = open.get(u)! - 1; if (k) open.set(u, k); else open.delete(u); });
   };
+  /** Rileggere tutto un caveau tiene occupato il server: una lettura alla volta, e fra una e l'altra passano le richieste di tutti. */
+  let line: Promise<void> = Promise.resolve();
+  const turn = () => (line = line.then(() => new Promise<void>((ok) => { setImmediate(ok); })));
   const users = () => Number(s.get("SELECT count(*) n FROM users")!.n);
   const hashAuth = (userId: string, auth: string) => keyed(s.key, `auth|${userId}`, auth);
 
@@ -79,7 +84,7 @@ export function api(o: Options): Route[] {
   const spent = new Map<string, number>();
   const ticket = (kind: string, data: object, ms: number) => { const b = Buffer.from(JSON.stringify({ ...data, kind, until: Date.now() + ms })).toString("base64url"); return `${b}.${keyed(s.key, "gettone", b)}`; };
   const redeem = (t: unknown, kind: string): any => {
-    const [b, mac] = String(t ?? "").split(".");
+    const [b, mac] = word(t).split(".");
     if (!b || !mac || !same(keyed(s.key, "gettone", b), mac)) throw new Err(410, "scaduto");
     const d = JSON.parse(Buffer.from(b, "base64url").toString("utf8")), now = Date.now();
     if (d.kind !== kind || d.until < now || spent.has(b)) throw new Err(410, "scaduto");
@@ -156,7 +161,7 @@ export function api(o: Options): Route[] {
   function secondFactor(user: Row, code: unknown): boolean {
     const key = `2fa|${user.id}`, w = limits.wait(key);
     if (w) throw new Err(429, "attendi", { secondi: w });
-    const c = String(code ?? "").toUpperCase().replace(/[\s-]/g, "");
+    const c = word(code).toUpperCase().replace(/[\s-]/g, "");
     const step = checkTotp(decrypt(s.key, `totp|${user.id}`, user.totp_box), c, user.totp_step);
     const ok = step !== null
       ? s.run("UPDATE users SET totp_step = ? WHERE id = ? AND totp_step < ?", step, user.id, step) === 1
@@ -238,9 +243,9 @@ export function api(o: Options): Route[] {
     let invite: Row | null = null;
     if (users() === 0) {
       if (o.app) { /* il primo avvio dell'app: chi arriva qui e' l'app stessa */ }
-      else if (!o.setupCode || !same(sha(String(r.body.code ?? "").trim().toUpperCase()), sha(o.setupCode))) { limits.fail(key); throw new Err(403, "codice"); }
+      else if (!o.setupCode || !same(sha(word(r.body.code).trim().toUpperCase()), sha(o.setupCode))) { limits.fail(key); throw new Err(403, "codice"); }
     } else {
-      invite = s.get("SELECT i.* FROM invites i JOIN users u ON u.id = i.created_by WHERE i.hash = ? AND i.expires_at > ? AND u.role = 'admin' AND u.status = 'active'", sha(String(r.body.invite ?? "")), Date.now()) ?? null;
+      invite = s.get("SELECT i.* FROM invites i JOIN users u ON u.id = i.created_by WHERE i.hash = ? AND i.expires_at > ? AND u.role = 'admin' AND u.status = 'active'", sha(word(r.body.invite)), Date.now()) ?? null;
       if (!invite) { limits.fail(key); throw new Err(403, "invito"); }
     }
     const mail = email(r.body.email);
@@ -255,7 +260,7 @@ export function api(o: Options): Route[] {
     const p = peek(r.body.token, "registrazione"), b = r.body, c = credentials(b);
     p.tries = (p.tries ?? 0) + 1;
     if (p.tries > 10) { pending.delete(sha(b.token)); throw new Err(410, "scaduto"); }
-    const step = o.app ? 0 : checkTotp(p.totp, String(b.code ?? ""), 0);
+    const step = o.app ? 0 : checkTotp(p.totp, word(b.code), 0);
     if (step === null) throw new Err(403, "codice");
     const pub = publicId(b.publicId), now = Date.now();
     const codes = s.tx(() => {
@@ -327,7 +332,7 @@ export function api(o: Options): Route[] {
       credential: { id: k.id, publicKey: new Uint8Array(k.public_key), counter: Number(k.counter), transports: JSON.parse(k.transports) },
     }).catch(() => null) : null;
     if (!v?.verified) { limits.fail(`ip|${r.net}`, 20); throw new Err(403, "passkey"); }
-    if (spent.has(String(r.body.token).split(".")[0])) throw new Err(410, "scaduto"); // due richieste insieme con lo stesso gettone
+    if (spent.has(word(r.body.token).split(".")[0])) throw new Err(410, "scaduto"); // due richieste insieme con lo stesso gettone
     p.spend();
     s.run("UPDATE passkeys SET counter = ?, used_at = ? WHERE id = ?", v.authenticationInfo.newCounter, Date.now(), k!.id);
     return { u: u!, k: k! };
@@ -368,11 +373,12 @@ export function api(o: Options): Route[] {
     return { items, next: null };
   }
   const cursor = (v: string | null): [number, string] => { const m = /^(\d{1,15})\.([A-Za-z0-9_-]{16,64})$/.exec(v ?? ""); return v === null ? [-1, ""] : m ? [Number(m[1]), m[2]] : bad("dopo"); };
-  const sync: Handler = (r) => {
-    const { user, session } = me(r), after = r.query.get("dopo"), [cr, ci] = cursor(after), was = Number(r.query.get("since") ?? 0) || 0, known = reached(r.query.get("epoca"), was), since = known ? was : 0, rev = s.rev();
+  const sync: Handler = async (r) => {
+    const who = me(r).user.id, after = r.query.get("dopo"), [cr, ci] = cursor(after), was = Number(r.query.get("since") ?? 0) || 0, known = reached(r.query.get("epoca"), was), since = known ? was : 0;
     // rileggere tutto da capo costa: 32 pagine bastano al caveau piu' grande, 300 al minuto lasciano spazio a ogni dispositivo
-    if (!since || after !== null) rate(`tutto|${user.id}`, 300, MIN);
-    heavy(r, user.id);
+    if (!since || after !== null) rate(`tutto|${who}`, 300, MIN);
+    heavy(r, who); if (!since || after !== null) await turn();
+    const { user, session } = me(r), rev = s.rev(); // si rilegge dopo l'attesa: la sessione puo' essere finita intanto
     const out = page(s.each(`SELECT i.* FROM items i WHERE i.vault_id IN (SELECT vault_id FROM members WHERE user_id = ? AND accepted = 1 AND NOT (hide AND ?)) AND i.rev > ? AND (i.rev, i.id) > (?, ?) ORDER BY i.rev, i.id`, user.id, user.travel, since, cr, ci));
     if (after !== null) return out;
     return {
@@ -382,7 +388,7 @@ export function api(o: Options): Route[] {
     };
   };
   const anyRole = ["owner", "editor", "reader"];
-  const vaultItems: Handler = (r, [v]) => { const { user } = me(r), [cr, ci] = cursor(r.query.get("dopo")); needReader(user.id, v); heavy(r, user.id); return page(s.each("SELECT * FROM items WHERE vault_id = ? AND (rev, id) > (?, ?) ORDER BY rev, id", v, cr, ci)); };
+  const vaultItems: Handler = async (r, [v]) => { const [cr, ci] = cursor(r.query.get("dopo")); needReader(me(r).user.id, v); heavy(r, me(r).user.id); await turn(); needReader(me(r).user.id, v); return page(s.each("SELECT * FROM items WHERE vault_id = ? AND (rev, id) > (?, ?) ORDER BY rev, id", v, cr, ci)); };
   const roster: Handler = (r, [v]) => {
     const { user } = me(r); needRole(user.id, v, ...anyRole); heavy(r, user.id);
     return { links: s.all("SELECT body, sig, pub FROM rosters WHERE vault_id = ? AND seq > ? ORDER BY seq LIMIT 50", v, Number(r.query.get("da") ?? 0) || 0).map((l) => ({ body: l.body, sig: l.sig, pub: JSON.parse(l.pub) })) };
@@ -852,7 +858,7 @@ export function api(o: Options): Route[] {
       const t = newTotp(); return { token: hold("2fa", user.id, { userId: user.id, totp: t }), totp: t, otpauth: otpauth(t, user.email) };
     }],
     ["POST", "/2fa/fine", (r) => {
-      const { user } = fresh(r), p = peek(r.body.token, "2fa"), step = p.userId === user.id ? checkTotp(p.totp, String(r.body.code ?? ""), 0) : null;
+      const { user } = fresh(r), p = peek(r.body.token, "2fa"), step = p.userId === user.id ? checkTotp(p.totp, word(r.body.code), 0) : null;
       if (step === null) throw new Err(403, "codice");
       pending.delete(sha(r.body.token));
       s.run("UPDATE users SET totp_box = ?, totp_step = ? WHERE id = ?", encrypt(s.key, `totp|${user.id}`, p.totp), step, user.id); audit(r, "2fa_cambiata", user.id); ping([user.id]); return {};

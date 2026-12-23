@@ -76,13 +76,15 @@ Una passkey ti fa entrare con Face ID, impronta, PIN del dispositivo o una chiav
 1. Impostazioni, Accesso, Passkey, "Aggiungi". Se non hai confermato la password negli ultimi 5 minuti, Safe te la chiede.
 2. Il dispositivo crea la passkey. Safe ti dice cosa può fare:
    - **"Apre Safe da sola, anche offline"**: il dispositivo supporta l'estensione PRF, che ricava un segreto dalla passkey. Con quel segreto Safe apre i tuoi dati senza password, anche senza rete.
-   - **"Fa accedere, ma poi serve la password"**: il dispositivo non supporta PRF. La passkey ti fa entrare nel server, poi per decifrare serve comunque la password (e su un dispositivo nuovo la chiave segreta).
+   - **"Fa accedere, ma poi serve la password"**: il gestore in cui hai salvato la passkey non supporta PRF. La passkey ti fa entrare nel server, poi per decifrare serve comunque la password (e su un dispositivo nuovo la chiave segreta).
 
 Dove si usa:
 
 - schermata di accesso: "Entra con la passkey". Con una passkey non serve il codice 2FA;
 - schermata di sblocco: "Apri con la passkey", solo per le passkey che aprono Safe da sole;
 - conferme delle operazioni delicate, al posto della password.
+
+Non salvarla dentro Safe: per usarla Safe dovrebbe essere già aperta. Su Mac e iPhone scegli Password di Apple. Se ne rifai una, togli la vecchia solo dopo aver provato la nuova.
 
 Puoi avere fino a 30 passkey. Le togli da Impostazioni, Accesso. Le passkey sono legate al nome in `SAFE_URL`: se l'indirizzo cambia, vanno registrate di nuovo.
 
@@ -137,7 +139,7 @@ Il gestore si riconosce dal contenuto del file, non dal nome. Arrivano accessi, 
 
 **Cosa non arriva**: le passkey (si creano di nuovo su ogni sito) e gli allegati, che Safe conta e ti segnala; i file cifrati, che Safe riconosce spiegando come rifare l'esportazione.
 
-Prima di importare Safe dice quante voci ha trovato e quante ci sono già (stesso tipo, nome, utente e password): quelle si saltano. Salta anche gli accessi che hai già con un altro nome, se sito, utente e password sono gli stessi e il file non contiene altro (note, 2FA, campi). Con **Dove** scegli la cassaforte e la cartella in cui metterle, anche nuova; le cartelle del file vengono ricreate lì dentro.
+Prima di importare Safe dice quante voci ha trovato e quante ci sono già (stesso tipo, nome, utente e password, e niente di nuovo nel resto): quelle si saltano. Le voci nel cestino non contano. Salta anche gli accessi che hai già con un altro nome, se sito, utente e password sono gli stessi e il file non contiene altro (note, 2FA, campi). Con **Dove** scegli la cassaforte e la cartella in cui metterle, anche nuova; le cartelle del file vengono ricreate lì dentro.
 
 **Dopo l'importazione elimina il file esportato dall'altro gestore**: contiene le password in chiaro.
 

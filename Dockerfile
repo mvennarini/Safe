@@ -17,4 +17,4 @@ USER node
 VOLUME /data
 EXPOSE 7233
 HEALTHCHECK --interval=30s --timeout=4s --start-period=5s CMD wget -qO- http://127.0.0.1:7233/api/salute || exit 1
-CMD ["node", "--disable-warning=ExperimentalWarning", "server/main.ts"]
+CMD ["node", "--disable-sigusr1", "--disable-warning=ExperimentalWarning", "server/main.ts"]

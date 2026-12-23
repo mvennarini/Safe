@@ -72,9 +72,11 @@ struct Attesa: View {
     VStack(spacing: 0) {
       Testata(title: title, site: site, user: user)
       Spacer(minLength: 16)
-      VStack(spacing: 12) {
+      VStack(spacing: 14) {
         #if os(macOS)
-        Impronta(context: context).frame(width: 56, height: 56)
+        // il simbolo del sistema ha solo misure fisse (.regular: 64 punti) e ignora la cornice: piu' grande finiva sotto il testo
+        Impronta(context: context).frame(width: 64, height: 64).padding(20)
+          .background(Circle().fill(Tinta.surface)).overlay(Circle().strokeBorder(Color.white.opacity(0.08)))
         Text(say("Tocca il sensore per continuare", "Touch the sensor to continue")).font(.callout).foregroundStyle(Tinta.muted)
         #else
         Image(systemName: context.biometryType == .touchID ? "touchid" : "faceid").font(.system(size: 52, weight: .light)).foregroundStyle(Tinta.ink)
@@ -94,7 +96,7 @@ struct Attesa: View {
 #if os(macOS)
 private struct Impronta: NSViewRepresentable {
   let context: LAContext
-  func makeNSView(context c: Context) -> LAAuthenticationView { LAAuthenticationView(context: context, controlSize: .large) }
+  func makeNSView(context c: Context) -> LAAuthenticationView { LAAuthenticationView(context: context, controlSize: .regular) }
   func updateNSView(_ v: LAAuthenticationView, context: Context) {}
 }
 #endif

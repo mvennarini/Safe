@@ -6,6 +6,7 @@ import { dueSoon, setFilter } from "./library.tsx";
 import { decodeQr, parseMigration } from "./tools.ts";
 import { Btn, Dialog, Icon, Notice, Tile, Toggle, toast, useAction, useSafe, VaultDot } from "./ui.tsx";
 import { emptyItem, expiryOf, host, parseOtp, rotateDue } from "./util.ts";
+import { twin } from "./voci.ts";
 import type { Entry } from "./types.ts";
 
 // ---------- modalita' viaggio ----------
@@ -81,10 +82,10 @@ export function BreachCard({ list, go }: { list: Entry[]; go: (p: "items") => vo
   </section>;
 }
 export function Duplicates({ go }: { go: (p: "items") => void }) {
-  const s = useSafe(), groups = useMemo(() => { const m = new Map<string, Entry[]>(); for (const e of s.items.values()) { if (e.data.trashedAt) continue; const k = [e.vault, e.data.type, e.data.title.trim().toLowerCase(), e.data.username ?? "", e.data.password ?? "", (e.data.urls ?? []).map(host).join()].join("|"); m.set(k, [...(m.get(k) ?? []), e]); } return [...m.values()].filter((g) => g.length > 1); }, [s.items]), { busy, run } = useAction();
+  const s = useSafe(), groups = useMemo(() => { const m = new Map<string, Entry[]>(); for (const e of s.items.values()) { if (e.data.trashedAt) continue; const k = `${e.vault}|${twin(e.data)}`; m.set(k, [...(m.get(k) ?? []), e]); } return [...m.values()].filter((g) => g.length > 1); }, [s.items]), { busy, run } = useAction();
   if (!groups.length) return null;
   const extra = groups.flatMap((g) => [...g].sort((a, b) => b.data.updatedAt - a.data.updatedAt).slice(1));
-  return <section className="card"><h2>{t("Doppioni", "Duplicates")} <span className="n">{extra.length}</span></h2><p className="muted small">{t("Voci identiche: stesso nome, utente, password e sito. Di solito arrivano da importazioni ripetute.", "Identical items: same name, user, password and site. They usually come from repeated imports.")}</p>
+  return <section className="card"><h2>{t("Doppioni", "Duplicates")} <span className="n">{extra.length}</span></h2><p className="muted small">{t("Voci identiche in tutto: nome, utente, password, sito, note e campi. Di solito arrivano da importazioni ripetute.", "Items identical in everything: name, user, password, site, notes and fields. They usually come from repeated imports.")}</p>
     <ul className="items items--flat">{groups.slice(0, 50).map((g) => <Row key={g[0].id} e={g[0]} go={go} sub={t(`${g.length} copie identiche`, `${g.length} identical copies`)} />)}</ul>
     <div className="row"><Btn busy={busy} onClick={() => void run(async () => { const now = Date.now(); await safe.saveMany(extra.map((e) => ({ e, data: { ...e.data, trashedAt: now } }))); toast(t(`${extra.length} doppioni nel cestino`, `${extra.length} duplicates moved to trash`), "ok", () => void safe.saveMany(extra.map((e) => ({ e: safe.getState().items.get(e.id)!, data: { ...e.data, trashedAt: undefined } })).filter((x) => x.e))); })}>{t(`Tieni la più recente, il resto nel cestino`, `Keep the newest, trash the rest`)}</Btn></div>
   </section>;

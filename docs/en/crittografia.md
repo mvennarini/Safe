@@ -19,7 +19,7 @@ All item encryption happens in the browser. The server never uses `core/crypto.t
 | Randomness | The browser's `crypto.getRandomValues` |
 | Server side | HMAC-SHA-512 and AES-256-GCM with the `server.key` key; SHA-512 for session and invite tokens |
 
-Implementations: the browser's WebCrypto (AES-GCM, HKDF, SHA, ECDH and ECDSA P-384), `hash-wasm` for Argon2id (in a Web Worker, so the page stays responsive while the computation uses 128 MiB), `@noble/post-quantum` for ML-KEM-1024 and ML-DSA-87.
+Implementations: the browser's WebCrypto (AES-GCM, HKDF, SHA, ECDH and ECDSA P-384), `hash-wasm` for Argon2id (in a Web Worker, so the page stays responsive while the computation uses 128 MiB), `@noble/post-quantum` for ML-KEM-1024 and ML-DSA-87, `age-encryption` for the files of the Encrypt page.
 
 The chosen level is that of the CNSA 2.0 suite (AES-256, SHA-512, ML-KEM-1024, ML-DSA-87), always paired with P-384: an attacker has to break both the classical and the post-quantum mathematics.
 
@@ -52,6 +52,7 @@ item ──> KEY FOR EACH ATTACHMENT ──> file contents
 | Identity | Two key pairs for encryption (ECDH P-384, ML-KEM-1024) and two for signing (ECDSA P-384, ML-DSA-87) | Public part on the server; private part wrapped with the account key | Vault keys; signs the roster |
 | Vault key | 32 random bytes, at creation and at every rotation | Wrapped for each member with their identity | Items and vault name |
 | Attachment key | 32 random bytes per file | Inside the item | The file |
+| Key of an encrypted file (Encrypt page) | 160 random bits, written as 8 groups of 4 characters | Inside the item | A file or text outside Safe, in the age format |
 | Link key | 32 random bytes per link | Only in the link, after `#` | The link's content |
 | Recovery key | An identity created at first start | Public part on the server; private part wrapped for each administrator | Everyone's account keys, for the assisted reset |
 | `server.key` | 32 random bytes, at the server's first start | In the server's data folder | 2FA secrets; hashes of sign-in proofs, backup codes, tokens and link gates |
@@ -174,6 +175,17 @@ People's keys are remembered on first contact; the inviter's key travels in the 
 ## Attachments
 
 Each file has its own key, `F` (256 random bits), and an id chosen by the device. The block is a normal encrypted message with context `allegato|<id>`: the server cannot swap two files or move one under another name. `F`, the name, type and size are stored in the item (`files`), so they travel encrypted with the vault key. Moving an item to another vault does not re-encrypt the files: on the server they are reassigned to the new item (with write permission on both), then the old one is deleted. Rotating a vault's key does not re-encrypt the files either.
+
+## Encrypted files (Encrypt page)
+
+The format here is not Safe's own but [age v1](https://age-encryption.org/v1), public and read by several programs: a file must still open years from now and without Safe. Safe uses `age-encryption`, the library by the author of the format, in a Web Worker.
+
+- **Key**: 160 bits from the browser's cryptographic generator, written with 32 symbols without look-alike letters. age receives it as a passphrase: scrypt (work factor 16, 64 MB), then HKDF-SHA-256 and ChaCha20-Poly1305 in 64 KB chunks, each one authenticated and tied to its position. Removing, moving, cutting or changing a chunk is detected.
+- **How strong it is**: inside the file age uses a random 128-bit key, and that is the limit. There is no public-key cryptography, so there is nothing for a quantum computer to break apart: only guessing would remain, which is out of reach. The key does not come from a password: trying words is useless.
+- **Recognising the file**: the item keeps the SHA-256 hash of the age header, which contains a random salt and is therefore different for every file. It says nothing about the content.
+- **Order**: encrypt, open again and compare with the original, save the item, then hand over the file. This way no file is ever handed over without its key.
+- **Files from others**: an age file with a scrypt work factor above 18 is refused before trying it, and files for public keys are recognised and refused.
+- Whoever finds the file sees that it is an age file and roughly how large it is; not its name, type or item.
 
 ## Links for people without Safe
 

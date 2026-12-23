@@ -92,6 +92,8 @@ Someone who copies a device's session (not the keys) reads nothing: the items st
 - **Offline changes on an account that was reset.** A reset (and using the recovery kit) empties the old devices, including changes not yet sent.
 - **Backups.** A deleted attachment, link or item stays in the daily backups for up to 7 days. They are encrypted like everything else, but they are there.
 - **The browser closed abruptly with Safe open.** The key for resuming after a reload is in the tab's `sessionStorage`, encrypted with a browser key kept in IndexedDB. Some browsers also save `sessionStorage` to disk to restore tabs: if the browser closes without Safe having been locked, that data can stay in the browser's files until you reopen Safe, which deletes it. Someone with access to your browser profile files already has a lot of power; locking before closing removes this too.
+- **An encrypted file without its item.** The key of a file from the Encrypt page is only in the item: once that is deleted for good, the content is lost. And the original stays unencrypted where it was until you delete it yourself.
+- **Traces of a large opened file.** While you open a very large file, the browser may put part of it on disk, in its private area, until you close the page. If you need to avoid this, use an encrypted disk (FileVault, BitLocker).
 - **The information the server sees**, listed above.
 
 ## Changing all the keys
@@ -120,7 +122,8 @@ With a synced folder the change does not start, because a device left behind wou
 | IndexedDB (`safe`) | **The secret key**, with email and name, so it is not asked for at every unlock | In plain text. On its own it opens nothing: the password is needed |
 | IndexedDB (`safe`) | A non-exportable browser AES key, only while Safe is open, for resuming after a reload | Deleted on lock, on sign-out and on expiry |
 | sessionStorage | The account key encrypted with that key, only in the open tab | Valid only for a real reload, within the auto-lock time |
-| localStorage | Language, generator options, sort order, IDs of recent items, open folders | Not secret. The IDs are random; recent items and open folders are cleared when you sign out of the device |
+| localStorage | Language, generator options, sort order, IDs of recent items | Not secret. The IDs are random; recent items are cleared when you sign out of the device |
+| IndexedDB (`safe`) | Which folders and sections you left open | Encrypted with the account key: folder names cannot be read while Safe is locked |
 | Service worker cache | Only the app's files, never API responses | Public |
 
 Keys in plain text (account, vaults, identity) exist only in memory, and only while Safe is open and unlocked.
@@ -213,6 +216,10 @@ The check is made by the app even when it uses a Safe server. The server does no
 ## Attachments
 
 Each file is encrypted in the browser with a random 256-bit key, which exists only inside the item (itself encrypted). The server holds the encrypted block and knows which item and vault it belongs to: it hands it to members who have accepted, and lets only owners and editors upload or delete it. A file can only be uploaded for an item that is already on the server: this way, when the item is deleted for good or the vault is deleted, the file goes too. A file that was uploaded but never put into the item (save cancelled) stays tied to the item for as long as the item exists: it takes up space, and nobody can read it. Limits: 25 MB per file, 100 per item, 1 GB per owner. The apps and the browser keep a copy of attachments on the device, in the same encrypted form as the server: the key stays only inside the item.
+
+## Encrypted files
+
+The Encrypt page works entirely on the device: neither the file, nor its encrypted version, nor the key or the name reach the server; it only sees one more item. The format is age, with a random 160-bit key. Details in [How the cryptography works](crittografia.md#encrypted-files-encrypt-page).
 
 ## Links for people without Safe
 

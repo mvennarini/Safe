@@ -6,7 +6,7 @@ import { emptyItem, generate, genPrefs, host as hostOf, matches, otpCode, parseO
 import { luogo, stessoSito, vale } from "../../web/src/siti.ts";
 import type { Entry, Item, Profile } from "../../web/src/types.ts";
 import { apriFinestra } from "./finestra.ts";
-import { api, type Contesto, type Proposta, type Riga, type Stato } from "./msg.ts";
+import { api, indirizzo, interno, type Contesto, type Proposta, type Riga, type Stato } from "./msg.ts";
 import { noticeText } from "../../web/src/notice-text.ts";
 
 // indirizzo del server e sessione: nel localStorage dell'estensione (il documento offscreen di Chrome non ha chrome.storage)
@@ -215,8 +215,11 @@ async function handle(m: Record<string, any>, f: From): Promise<unknown> {
 
 api.runtime.onMessage.addListener((m: any, sender: any, reply: (r: unknown) => void) => {
   if (m?.to !== role) return;
+  // su Chrome un messaggio "to: host" arriva qui anche da dentro una pagina, saltando il service worker che scrive scheda e indirizzo
+  // di chi chiede: vale solo se viene dal service worker, che non ha una scheda (23/12/2026)
+  if (role === "host" && (sender.tab || !interno(sender))) return;
   // dal service worker di Chrome arrivano "tab", "url" e "page" di chi ha chiesto; altrove li dice il mittente
-  const f: From = role === "host" ? { tab: m.page ? m.tab : undefined, frame: m.frame, url: m.url, top: m.top, page: !!m.page } : (() => { const page = !!sender.tab && !String(sender.url ?? "").startsWith(api.runtime.getURL("")); return { tab: sender.tab?.id, frame: sender.frameId, windowId: sender.tab?.windowId, url: page ? sender.url ?? sender.tab?.url : m.url, top: page ? (sender.frameId === 0 ? sender.url : sender.tab?.url) : undefined, page }; })();
+  const f: From = role === "host" ? { tab: m.page ? m.tab : undefined, frame: m.frame, url: m.url, top: m.top, page: !!m.page } : (() => { const page = !interno(sender); return { tab: sender.tab?.id, frame: sender.frameId, windowId: sender.tab?.windowId, url: page ? indirizzo(sender) : m.url, top: page ? (sender.frameId === 0 ? sender.url : sender.tab?.url) : undefined, page }; })();
   handle(m, f).then((value) => reply({ value }), (e) => reply({ error: e instanceof Error && e.message === "no" ? "no" : safe.message(e) }));
   return true;
 });

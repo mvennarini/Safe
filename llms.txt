@@ -16,7 +16,7 @@ Before answering, read "Notes for AI assistants": it says what Safe does not do 
 - [The iPhone and iPad app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-iphone.md): iOS app, Face ID, AutoFill, iCloud Drive folder, server
 - [The Android app](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/app-android.md): Android app, fingerprint, AutoFill and saving passwords, synced folder through the system picker, server
 - [The browser extension](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/estensione.md): installing in Chromium, Firefox and Safari, connecting, filling, saving passwords, security
-- [Everyday use](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/uso.md): item types, folders, search and shortcuts, generator, password health, attachments, timed links, travel mode, account notices, offline
+- [Everyday use](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/uso.md): item types, folders, search and shortcuts, generator, encrypting files and texts, password health, attachments, timed links, travel mode, account notices, offline
 - [Sharing](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/condivisione.md): shared vaults, roles, safety number, signed roster, key renewal
 - [Administration](https://raw.githubusercontent.com/mvennarini/Safe/main/docs/en/amministrazione.md): administrator role, invitations, assisted reset, recovery key, suspension, activity log
 

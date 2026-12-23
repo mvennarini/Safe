@@ -10,6 +10,7 @@ import * as pk from "./passkey.ts";
 import { t } from "./i18n.ts";
 import { APP, LOCAL, native, publicOrigin } from "./app.ts";
 import type { Attachment, Entry, Item, Offer, Person, Prefs, Profile, RawItem, RawMe, RawPerson, RawVault, Role, Vault } from "./types.ts";
+import { fitSeal } from "./voci.ts";
 
 export type Phase = "boot" | "setup" | "register" | "login" | "locked" | "open";
 export interface Invite { token: string; admin: string; adminHash: string; recovery: string }
@@ -112,7 +113,7 @@ const deviceName = () => {
 const X = {
   account: (u: string, how: "password" | "passkey" | "kit" | "estensione") => `conto|${u}|${how}`, secret: (u: string) => `segreta|${u}`, private: (u: string) => `privato|${u}`, profile: (u: string) => `profilo|${u}`,
   recover: (u: string) => `recupero|${u}`, share: (u: string) => `quota|${u}`, item: (v: string, i: string) => `voce|${v}|${i}`, meta: (v: string) => `cassaforte-meta|${v}`, out: (i: string, v: string) => `uscita|${v}|${i}`, outOld: (i: string) => `uscita|${i}`,
-  file: (f: string) => `allegato|${f}`, rescue: (u: string) => `ricostruzione|${u}`, link: (l: string) => `link|${l}`, linkLabel: (u: string, l: string) => `link-etichetta|${u}|${l}`,
+  file: (f: string) => `allegato|${f}`, rescue: (u: string) => `ricostruzione|${u}`, view: (u: string) => `vista|${u}`, link: (l: string) => `link|${l}`, linkLabel: (u: string, l: string) => `link-etichetta|${u}|${l}`,
 };
 const uuid = () => crypto.randomUUID();
 const hashes = new Map<string, Promise<string>>();
@@ -308,7 +309,7 @@ async function openWith(me: RawMe, account: Bytes) {
   const device: Device = { userId: me.id, email: me.email, name: me.name, secretKey };
   keys = { account, id, vaults: new Map() };
   await db.write((s) => { s("kv").put(device, "device"); s("kv").put(me, "me"); });
-  await load();
+  await load(); await readView(me.id, account);
   touch(); patch({ phase: "open", device, prefill: null }); void keep(account);
   startLive(); void sync();
 }
@@ -419,6 +420,7 @@ function fit(d: any): Item {
     // l'id di un allegato finisce in un indirizzo: solo quelli fatti da Safe (UUID), non qualsiasi testo scritto da chi condivide
     files: Array.isArray(d.files) ? d.files.filter((f: any) => f && typeof f.id === "string" && UUID.test(f.id) && typeof f.key === "string").map((f: any) => ({ id: f.id, key: f.key, name: String(f.name ?? "file").slice(0, 255), type: String(f.type ?? "").slice(0, 120), size: num(f.size) ?? 0 })) : undefined,
     passkeys: Array.isArray(d.passkeys) ? d.passkeys.filter((k: any) => k && [k.id, k.rpId, k.user, k.key].every((x) => typeof x === "string")).map((k: any) => ({ id: k.id, rpId: k.rpId, user: k.user, name: str(k.name) ?? "", key: k.key, createdAt: num(k.createdAt) ?? 0 })) : undefined,
+    seal: fitSeal(d.seal),
     history: Array.isArray(d.history) ? d.history.filter((h: any) => h && typeof h.password === "string") : undefined,
     createdAt: num(d.createdAt) ?? 0, updatedAt: num(d.updatedAt) ?? 0, passwordAt: num(d.passwordAt), trashedAt: num(d.trashedAt), rotate: num(d.rotate), n: num(d.n), fav: !!d.fav };
 }
@@ -470,12 +472,12 @@ export function lock() {
   drop(); shut();
 }
 /** Toglie subito chiavi, ripresa e sessione: l'animazione della porta e' solo grafica e non tiene aperto niente. */
-function drop() { dispatchEvent(new Event("safe-chiusa")); for (const d of document.querySelectorAll("dialog[open]")) (d as HTMLDialogElement).close(); if (keys) void call("POST", "/blocco").catch(() => {}); tabs.postMessage("blocca"); forget(); keys = null; prepared = null; pendingOpen = null; newKeys = null; rescue = null; stopLive(); }
+function drop() { dispatchEvent(new Event("safe-chiusa")); for (const d of document.querySelectorAll("dialog[open]")) (d as HTMLDialogElement).close(); if (keys) void call("POST", "/blocco").catch(() => {}); tabs.postMessage("blocca"); forget(); keys = null; view = {}; prepared = null; pendingOpen = null; newKeys = null; rescue = null; stopLive(); }
 function shut() {
-  dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; pubs.clear(); care.clear(); stopLive(); loginWrap = null; half = null;
+  dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; view = {}; pubs.clear(); care.clear(); stopLive(); loginWrap = null; half = null;
   patch({ ...CLOSED, phase: state.device ? "locked" : "login", syncing: false });
 }
-function left() { dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; prepared = null; pendingOpen = null; rescue = null; pubs.clear(); care.clear(); stopLive(); patch({ ...CLOSED, phase: "login", device: null, pending: 0 }); }
+function left() { dispatchEvent(new Event("safe-chiusa")); forget(); keys = null; view = {}; prepared = null; pendingOpen = null; rescue = null; pubs.clear(); care.clear(); stopLive(); patch({ ...CLOSED, phase: "login", device: null, pending: 0 }); }
 tabs.onmessage = (e) => { if (e.data === "tocco") last = Date.now(); else if (e.data === "blocca" && state.phase === "open") shut(); else if (e.data === "esci" && (state.phase === "open" || state.phase === "locked")) left(); };
 let last = Date.now(), told = 0;
 export const touch = () => { last = Date.now(); mark(); if (state.phase === "open" && last - told > 10000) { told = last; tabs.postMessage("tocco"); } };
@@ -493,13 +495,32 @@ export async function logout(force = false) {
   await call("POST", "/uscita").catch(() => {});
   await erase();
 }
+// Quali cartelle sono aperte su questo dispositivo. Dentro ci sono i nomi delle cartelle, quindi si tiene cifrato come il resto e
+// non nel localStorage, dove si leggeva anche a Safe bloccata e restava dopo l'uscita (23/12/2026).
+const VIEWS = ["cartelle-aperte", "sezioni"] as const;
+type View = (typeof VIEWS)[number];
+let view: Partial<Record<View, string[]>> = {};
+export const seenAs = (k: View): string[] => view[k] ?? [];
+const oldView = (k: View): string[] | undefined => { try { const x = JSON.parse(localStorage.getItem(k) ?? "null"); return Array.isArray(x) ? x.filter((y) => typeof y === "string") : undefined; } catch { return undefined; } };
+async function readView(user: string, account: Bytes) {
+  const box = await db.get<string>("vista"), kept = box ? await c.openJson<typeof view>(account, X.view(user), box).catch(() => null) : null;
+  view = kept ?? {};
+  // chi arriva da una versione vecchia le ritrova come le aveva lasciate, e la copia in chiaro sparisce
+  const old = VIEWS.map((k) => [k, oldView(k)] as const).filter(([, v]) => v);
+  if (old.length) { for (const [k, v] of old) view[k] ??= v; await db.set("vista", await c.sealJson(account, X.view(user), view)); }
+  for (const k of VIEWS) try { localStorage.removeItem(k); } catch { /* niente */ }
+}
+export function rememberView(k: View, list: string[]) {
+  view = { ...view, [k]: list }; const ks = keys, me = state.me, now = view; if (!ks || !me) return;
+  void c.sealJson(ks.account, X.view(me.id), now).then((box) => (keys === ks && view === now ? db.set("vista", box) : undefined)).catch(() => {});
+}
 /** Prima si tolgono le chiavi, poi si cancella: una sincronizzazione a meta', qui o in un'altra scheda, non riscrive niente. */
 async function erase() {
   left(); newKeys = null; tabs.postMessage("esci"); await db.wipe();
   // anche l'elenco per il riempimento automatico del sistema (vedi autofill.ts)
   if (APP) { await native("touchid-togli").catch(() => {}); await native("riempimento-togli").catch(() => {}); }
   // anche cio' che dice qualcosa delle voci: recenti e cartelle aperte
-  for (const k of ["recenti", "cartelle-aperte", "etichette-ok", "volto-no", "riempi-no"]) try { localStorage.removeItem(k); } catch { /* niente */ }
+  for (const k of ["recenti", ...VIEWS, "etichette-ok", "volto-no", "riempi-no"]) try { localStorage.removeItem(k); } catch { /* niente */ }
   void navigator.locks.request("safe-sync", async () => { if (!keys && !(await db.get("device"))) await db.wipe(); });
 }
 export const signInAgain = () => { forget(); keys = null; stopLive(); patch({ ...CLOSED, phase: "login" }); };
@@ -1146,7 +1167,7 @@ async function restore(): Promise<void> {
 
 // ---------- link per chi non ha Safe ----------
 /** Solo cio' che serve a chi riceve: niente passkey (la chiave privata non esce mai), cronologia, allegati, cartelle, preferiti, contatore. */
-const snapshot = (d: Item): Item => { const { history: _h, files: _f, n: _n, folder: _d, fav: _v, trashedAt: _t, tags: _g, rotate: _r, passwordAt: _p, passkeys: _k, ...rest } = d; return rest; };
+const snapshot = (d: Item): Item => { const { history: _h, files: _f, n: _n, folder: _d, fav: _v, trashedAt: _t, tags: _g, rotate: _r, passwordAt: _p, passkeys: _k, seal: _s, ...rest } = d; return rest; };
 const LINK = /^#?(?:s=)?([A-Za-z0-9_-]{16,64})\.([A-Za-z0-9_-]{43})$/;
 export async function createSend(data: Item, o: { expires: number; views: number | null; password?: string }): Promise<{ id: string; url: string }> {
   const k = keys!, me = state.me!, id = c.b64(c.random(16)), link = c.random(32), pw = o.password ? o.password : null, salt = pw ? c.random(32) : undefined;

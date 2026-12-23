@@ -14,6 +14,7 @@ A sinistra (in basso sul telefono) ci sono le sezioni:
 | **Password** | L'elenco delle voci, con cartelle e filtri, la scheda di una voce e l'editor |
 | **Condivisi** | Casseforti condivise, persone e numeri di sicurezza, link attivi |
 | **Generatore** | Password, frasi di parole e PIN |
+| **Cifra** | Chiude un file o un testo con una chiave che resta nel caveau, e lo riapre. Sul telefono sta accanto al Generatore |
 | **Salute** | Cosa sistemare: password deboli, ripetute, vecchie, violate, scadenze, doppioni |
 | **Impostazioni** | Accesso, dispositivi, blocco automatico, appunti, lingua, modalità viaggio, importa ed esporta, attività recente |
 | **Amministrazione** | Solo per gli amministratori: persone, inviti, registro |
@@ -68,7 +69,7 @@ Il pannello a sinistra (sul telefono si apre con il pulsante del menu) filtra l'
 
 L'elenco si ordina per nome (con le lettere a destra per saltare, come in una rubrica), per ultime modificate o per ultime create.
 
-Con il pulsante a imbuto accanto al titolo l'elenco si filtra: per tipo di voce, con passkey, con codice 2FA, con allegati, con annotazioni, senza cartella. Il menu mostra solo ciò che c'è in quel punto, con il numero di voci. I tipi si sommano (carte e conti), le altre condizioni si restringono (con passkey e con allegati), e tutto vale insieme alla ricerca. I filtri attivi stanno sotto la ricerca: un clic li toglie, e cambiando cartella si azzerano.
+Con il pulsante a imbuto accanto al titolo l'elenco si filtra: per tipo di voce, con passkey, con codice 2FA, con allegati, con la chiave di un file cifrato, con annotazioni, senza cartella. Il menu mostra solo ciò che c'è in quel punto, con il numero di voci. I tipi si sommano (carte e conti), le altre condizioni si restringono (con passkey e con allegati), e tutto vale insieme alla ricerca. I filtri attivi stanno sotto la ricerca: un clic li toglie, e cambiando cartella si azzerano.
 
 Nella scheda di una voce ogni passkey ha giorno e ora di creazione: serve a distinguerne due fatte per lo stesso sito.
 
@@ -131,6 +132,24 @@ Modelli pronti: **Massima** (32 caratteri, tutti i simboli, almeno 2 numeri e 2 
 
 Sotto la password Safe stima quanto servirebbe in media a un attacco da cento miliardi di tentativi al secondo. "Salva in una voce" apre un accesso nuovo con quella password. Le password generate nella sessione restano in un elenco solo in memoria e spariscono quando blocchi Safe. Le opzioni del generatore si salvano nel browser: non sono segrete.
 
+## Cifrare un file o un testo
+
+Serve quando un documento deve stare fuori da Safe (una chiavetta, un disco, un cloud, una mail) senza che altri lo leggano. Nella pagina **Cifra**:
+
+1. **Scegli o trascina un file**, oppure scrivi un testo. Safe inventa una chiave casuale: non c'è una password da pensare.
+2. **Dai un nome alla voce** e scegli dove metterla. Safe salva prima la chiave nel caveau, poi ti dà il file cifrato. Un file diventa `safe-` seguito da lettere a caso e `.age`: il nome vero sta solo nella voce. Un testo diventa un blocco da copiare.
+3. **Per riaprirlo** trascina il file (o incolla il blocco) nella stessa pagina: Safe riconosce da solo quale voce ha la chiave, anche se il file ha cambiato nome.
+
+Da sapere:
+
+- **La chiave sta solo in quella voce.** Se la elimini per sempre, il file non si apre più, nemmeno con Safe. Prima di eliminarla Safe lo ricorda.
+- **L'originale resta dov'è, in chiaro.** Safe non lo tocca: se non ti serve più, eliminalo tu.
+- Chi può vedere la voce può aprire il file: in una cassaforte condivisa è un modo per mandare un file a chi ne fa parte.
+- Il file non passa dal server e non occupa spazio lì: ricordati di farne una copia.
+- Prima di consegnarlo Safe riapre il file cifrato e lo confronta con l'originale. Un file rovinato, incompleto o modificato non si apre, nemmeno in parte.
+- Un file pesa al massimo 1 GB nel browser, su Mac e su Windows, 300 MB su iPhone e iPad, 50 MB su Android; un testo 1 MB.
+- **Si apre anche senza Safe.** Il formato è [age](https://age-encryption.org), aperto e pubblico: `age -d -o documento.pdf safe-xxxxxxxx.age` chiede la chiave, che si copia dalla voce.
+
 ## Salute
 
 La pagina Salute guarda gli **accessi** con una password, escluso il cestino. Tutti i controlli avvengono sul dispositivo, tranne quello sulle password violate, che manda al server solo l'inizio di un'impronta.
@@ -141,7 +160,7 @@ La pagina Salute guarda gli **accessi** con una password, escluso il cestino. Tu
 - **Ripetute**: raggruppate per password uguale, con l'elenco dei siti che la usano.
 - **Deboli**: password che un computer normale indovina in fretta (misurate con zxcvbn, dizionari italiano e inglese).
 - **Ferme da più di due anni**: se sono forti e uniche non c'è fretta.
-- **Doppioni**: voci identiche (stessa cassaforte, tipo, nome, utente, password e siti), di solito arrivate da importazioni ripetute. "Tieni la più recente, il resto nel cestino".
+- **Doppioni**: voci identiche in tutto (stessa cassaforte, tipo, nome, utente, password, siti, note, codice 2FA e campi), di solito arrivate da importazioni ripetute. "Tieni la più recente, il resto nel cestino".
 
 Ogni riga si sistema sul posto: "Cambia" genera una password nuova, la copi, apri la pagina del sito per cambiarla, poi "Salva". La vecchia resta nella cronologia della voce.
 

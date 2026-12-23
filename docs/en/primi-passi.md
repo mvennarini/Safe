@@ -76,7 +76,9 @@ A passkey lets you sign in with Face ID, a fingerprint, the device PIN or a hard
 1. Settings, Access, Passkey, "Add". If you have not confirmed your password in the last 5 minutes, Safe asks for it.
 2. The device creates the passkey. Safe tells you what it can do:
    - **"Opens Safe by itself, even offline"**: the device supports the PRF extension, which derives a secret from the passkey. With that secret Safe opens your data without the password, even without a network.
-   - **"Signs you in, then needs the password"**: the device does not support PRF. The passkey signs you in to the server, but to decrypt you still need the password (and on a new device the secret key).
+   - **"Signs you in, then needs the password"**: the manager where you saved the passkey does not support PRF. The passkey signs you in to the server, but to decrypt you still need the password (and on a new device the secret key).
+
+Do not save it inside Safe: Safe would have to be open already for you to use it. On a Mac or iPhone choose Apple Passwords. If you make a new one, remove the old one only after trying the new one.
 
 Where you can use it:
 
@@ -137,7 +139,7 @@ The manager is recognised from the content of the file, not from its name. Login
 
 **What does not come in**: passkeys (create them again on each site) and attachments, which Safe counts and points out; encrypted files, which Safe recognises, explaining how to export again.
 
-Before importing, Safe tells you how many items it found and how many are already there (same type, name, username and password): those are skipped. It also skips logins you already have under another name, if site, username and password are the same and the file holds nothing more (notes, 2FA, fields). With **Where** you choose the vault and the folder to put them in, a new one too; the file's folders are created again inside it.
+Before importing, Safe tells you how many items it found and how many are already there (same type, name, username and password, and nothing new in the rest): those are skipped. Items in the trash do not count. It also skips logins you already have under another name, if site, username and password are the same and the file holds nothing more (notes, 2FA, fields). With **Where** you choose the vault and the folder to put them in, a new one too; the file's folders are created again inside it.
 
 **After importing, delete the file exported from the other manager**: it contains your passwords in plain text.
 

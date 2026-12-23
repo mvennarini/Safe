@@ -25,6 +25,7 @@ Safe is a personal project, free and open source (AGPL-3.0). There is no company
 - **Every device is a fallback:** if the server breaks, start an empty one and rebuild it from there
 - **Shares** a single item or a whole vault, with permissions for each person
 - **Fills** sign-in forms with the browser extension, only on the right site and only after a click
+- **Encrypts** a file or a text you keep elsewhere, in the open age format: the key stays in the vault
 - **Checks** for weak, reused and breached passwords
 - **Signs in** with a master password and mandatory 2FA, or with a passkey
 - **Imports** from 1Password, Apple, Bitwarden, Chrome, Dashlane, Edge, Enpass, Firefox, KeePass, Keeper, LastPass, NordPass, Proton Pass, RoboForm, Vaultwarden or any CSV

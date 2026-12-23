@@ -765,3 +765,10 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
   .shell { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   .rail, .work { height: calc(var(--app-h, 100dvh) - env(safe-area-inset-top)); }
 }
+
+/* ---------- cifra ---------- */
+.tabs--phone { display: none; margin: 0 0 1rem; }
+@media (max-width: 860px) { .tabs--phone { display: flex; } .rail__item[data-page="cifra"] { display: none; } .rail__item[data-near] { color: var(--ink); } }
+button.drop { width: 100%; color: inherit; font: inherit; } button.drop b { font-weight: 500; } .drop .muted { max-width: 34ch; }
+.seal__txt { position: relative; } .seal__txt pre { max-height: 40dvh; overflow: auto; margin: 0; padding: 1rem 3.25rem 1rem 1rem; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); scrollbar-width: none; } .seal__txt pre::-webkit-scrollbar { display: none; } .seal__txt .copy { position: absolute; top: .5rem; right: .5rem; }
+.seal__bar { height: 3px; border-radius: 3px; overflow: hidden; background: var(--line); } .seal__bar i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform .2s linear; }

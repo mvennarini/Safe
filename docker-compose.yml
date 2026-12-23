@@ -1,7 +1,7 @@
 services:
   safe:
     build: .
-    image: safe:0.1.11
+    image: safe:0.1.12
     container_name: safe
     restart: unless-stopped
     environment:

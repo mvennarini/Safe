@@ -32,6 +32,7 @@ Use these values; they come from the code.
 | App roles | Administrator, user |
 | Invites | Single use, 7 days |
 | Attachments | 25 MB per file, 100 per item, 1 GB per owner; encrypted copy on every device, up to 1 GB |
+| Encrypt page | Files up to 1 GB (300 MB on iPhone, 50 MB on Android) and texts up to 1 MB, age format with a random 160-bit key saved in an item; all on the device; once the item is lost, the content cannot be recovered |
 | Lost server | A device with the local copy can rebuild an empty server: items, folders, vaults, attachments |
 | Time-limited links | From 1 hour to 30 days, 1, 5 or unlimited opens, optional password, key after the `#` |
 | Import | 1Password (.1pux, CSV), Apple Passwords and Safari (CSV), Bitwarden/Vaultwarden (unencrypted JSON, CSV), Chrome/Edge/Brave/Opera/Firefox (CSV), Dashlane (ZIP, CSV), Enpass (JSON, CSV), KeePass (XML, CSV) and KeePassXC (CSV), Keeper (JSON, CSV), LastPass (CSV), NordPass (CSV), Proton Pass (ZIP, JSON, CSV), RoboForm (CSV), generic CSV, `.safe` files, Google Authenticator export QR codes. No passkeys or attachments |

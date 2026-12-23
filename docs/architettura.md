@@ -50,6 +50,8 @@ browser (app React, PWA)                       server (Node.js)                 
 | `extension/src/content.ts`, `popup.tsx`, `bg-chrome.ts` | Serratura nei campi e proposta di salvataggio; finestra dell'estensione; service worker di Chrome che apre il documento offscreen |
 | `extension/build.mjs`, `extension/safari.sh` | Costruiscono le versioni per Chromium (MV3), Firefox (MV2) e Safari (app per Mac) |
 | `web/src/argon.worker.ts` | Argon2id in un Web Worker |
+| `web/src/cifra.ts`, `cifra.worker.ts`, `cifra.tsx` | Pagina Cifra: chiave casuale, formato age in un Web Worker, riconoscimento del file dalla testata |
+| `web/src/voci.ts`, `nomi.ts` | Funzioni pure: quando due voci sono copie, forma della chiave di un file, nomi di file, siti e cartelle |
 | `web/src/tools.ts` | Chiavi SSH, esportazioni di Google Authenticator, QR dalle immagini, icone |
 | `web/src/util.ts` | Tipi di voce e loro campi, TOTP, ricerca, importazione |
 | `web/src/*.tsx` | Interfaccia: accesso (`gate`), home, voci (`items`, `library`), generatore, salute, impostazioni e amministrazione (`pages`), ricerca rapida (`palette`), pagina dei link (`send`) |
@@ -247,7 +249,7 @@ L'API serve l'app di Safe: **non è un'API pubblica stabile** e può cambiare fr
 Poche, con versioni fissate:
 
 - **Server**: solo `@simplewebauthn/server` (verifica delle passkey). Tutto il resto è Node: `node:http`, `node:sqlite`, `node:crypto`.
-- **App web** (incluse nel pacchetto compilato, non scaricate dai browser da altri siti): React, `hash-wasm` (Argon2id), `@noble/post-quantum` (ML-KEM, ML-DSA), `@noble/curves`, `@zxcvbn-ts` (forza delle password, dizionari italiano e inglese), `jsqr` (lettura dei QR), `uqr` (disegno dei QR).
+- **App web** (incluse nel pacchetto compilato, non scaricate dai browser da altri siti): React, `hash-wasm` (Argon2id), `@noble/post-quantum` (ML-KEM, ML-DSA), `@noble/curves`, `@zxcvbn-ts` (forza delle password, dizionari italiano e inglese), `jsqr` (lettura dei QR), `uqr` (disegno dei QR), `age-encryption` (file della pagina Cifra).
 - **Sviluppo**: Vite, TypeScript, Playwright.
 
 ## Sviluppare
@@ -268,6 +270,13 @@ In locale (`SAFE_URL` non impostato o `http://localhost:7233`) il server accetta
 - `test/crypto.test.ts`: formati e primitive, derivazioni, scatole, firme, registro, link.
 - `test/api.test.ts`: le regole del server, rotta per rotta (permessi, quote, limiti, conferme, registro, modalità viaggio, reset).
 - `test/tools.test.ts`: chiavi SSH, importazioni, QR.
+- `test/permessi.test.ts`: ogni operazione dell'API provata da anonimo, da estraneo, da persona non amministratrice e con dati storti. Legge l'elenco vero delle rotte: una rotta nuova entra da sola nella prova.
+- `test/cifra.test.ts`: file e testi cifrati, alterati, troncati, e scambiati con il programma `age` ufficiale (se installato).
+- `test/mittente.test.ts`: chi scrive all'estensione è una sua pagina o un sito.
+- `test/e2e-firefox.mjs`: l'estensione caricata in un Firefox vero (popup, salvataggio, riempimento, un altro sito che non vede niente).
+- `test/e2e-telefono.mjs`: sul telefono cambiare pagina è immediato e la sfumatura sotto la barra resta al suo posto.
+- `test/voci.test.ts`: doppioni, importazioni ripetute, chiavi scritte da altri, nomi di file.
+- `test/debugger.test.ts`: il server delle app non lascia accendere il debugger dall'esterno.
 - `test/e2e.mjs`: una prova completa in un browser vero con Playwright, dalla registrazione alla condivisione, all'uso offline, anche contro un server che mente.
 - `test/e2e-comodo.mjs`: la proposta di Face ID e riempimento dopo l'accesso, e l'elenco per l'estensione che si riscrive quando manca.
 - `test/e2e-estensione.mjs`: gli avvisi fra due dispositivi e l'estensione per Chrome, dal collegamento al riempimento, contro un server vero.
@@ -275,6 +284,7 @@ In locale (`SAFE_URL` non impostato o `http://localhost:7233`) il server accetta
 - `test/e2e-chiavi.mjs`: il cambio di tutte le chiavi, con due persone, tre dispositivi e chi ha rubato le chiavi vecchie.
 - `test/e2e-aggiornamento.mjs`: una copia vecchia dell'app rimasta nel browser, che si rompe e passa alla versione nuova.
 - `test/e2e-cestino.mjs`: il cestino che si svuota da solo, con il tempo spostato in avanti.
+- `test/e2e-cifra.mjs`: la pagina Cifra in un browser vero, e la prova che al server non arrivano file, chiave e nomi.
 - `test/resistenza.mjs`: il server sotto carico, con richieste rotte e connessioni lasciate a metà.
 
-I primi tre girano con `npm test` (il test runner di Node). Le prove end-to-end si lanciano a parte con `node test/e2e.mjs` dopo `npm run build`, e con `node test/e2e-estensione.mjs` dopo anche `node extension/build.mjs`.
+I `*.test.ts` girano con `npm test` (il test runner di Node). Le prove end-to-end si lanciano a parte con `node test/e2e.mjs` dopo `npm run build`, e con `node test/e2e-estensione.mjs` dopo anche `node extension/build.mjs`.

@@ -28,6 +28,7 @@ Today it is not meant for large organizations: there are no groups, no central p
 - **Generator** for random passwords, memorable words (in English or Italian) and PINs, all on the device.
 - **Health page**: weak passwords, reused ones, ones unchanged for more than two years, ones that appeared in known data breaches (Have I Been Pwned, without ever sending the password), expiry dates of cards and documents, duplicates.
 - **History** of the last 20 passwords of each item, **trash**, encrypted **attachments** up to 25 MB.
+- **Encrypts** files and texts to keep outside Safe, in the open age format, with the key in the vault.
 - **Several people**: shared vaults with three roles (owner, can edit, read only), sharing of a single item, time-limited links for people who do not have Safe.
 - **Sign-in** with a master password, a secret key and mandatory two-step verification, or with a passkey (Face ID, fingerprint, security key).
 - **Recovery**: backup codes, recovery kit, reset assisted by an administrator with the person present.

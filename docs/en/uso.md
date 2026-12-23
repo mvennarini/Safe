@@ -14,6 +14,7 @@ The sections are on the left (at the bottom on a phone):
 | **Password** | The list of items, with folders and filters, an item's detail view and the editor |
 | **Shared** | Shared vaults, people and safety numbers, active links |
 | **Generator** | Passwords, passphrases and PINs |
+| **Encrypt** | Locks a file or a text with a key that stays in the vault, and opens it again. On a phone it sits next to the Generator |
 | **Health** | What to fix: weak, reused, old and breached passwords, expiry dates, duplicates |
 | **Settings** | Sign-in, devices, auto-lock, clipboard, language, travel mode, import and export, recent activity |
 | **Administration** | Administrators only: people, invites, log |
@@ -68,7 +69,7 @@ The left panel (on a phone it opens with the menu button) filters the list: all,
 
 The list can be sorted by name (with letters on the right to jump, like an address book), by recently edited or by recently created.
 
-The funnel button next to the title filters the list: by item type, with a passkey, with a 2FA code, with attachments, with notes inside, not in a folder. The menu only shows what exists in that place, with the number of items. Types add up (cards and bank accounts), the other conditions narrow down (with a passkey and with attachments), and everything works together with search. Active filters sit below the search field: click one to remove it, and changing folder clears them.
+The funnel button next to the title filters the list: by item type, with a passkey, with a 2FA code, with attachments, with the key of an encrypted file, with notes inside, not in a folder. The menu only shows what exists in that place, with the number of items. Types add up (cards and bank accounts), the other conditions narrow down (with a passkey and with attachments), and everything works together with search. Active filters sit below the search field: click one to remove it, and changing folder clears them.
 
 In an item's card every passkey shows the day and time it was created: this helps tell apart two made for the same website.
 
@@ -131,6 +132,24 @@ Presets: **Strongest** (32 characters, all symbols, at least 2 numbers and 2 sym
 
 Below the password, Safe estimates how long an attack making one hundred billion guesses per second would need on average. "Save as item" opens a new login with that password. Passwords generated during the session stay in a list kept only in memory and disappear when you lock Safe. The generator's options are saved in the browser: they are not secret.
 
+## Encrypting a file or a text
+
+Useful when a document has to live outside Safe (a USB stick, a disk, a cloud, an email) without others reading it. On the **Encrypt** page:
+
+1. **Choose or drop a file**, or write a text. Safe makes up a random key: there is no password to think of.
+2. **Name the item** and choose where to put it. Safe saves the key in the vault first, then gives you the encrypted file. A file becomes `safe-` followed by random letters and `.age`: the real name is only in the item. A text becomes a block to copy.
+3. **To open it again** drop the file (or paste the block) on the same page: Safe works out which item has the key, even if the file has been renamed.
+
+Good to know:
+
+- **The key is only in that item.** If you delete it for good, the file can no longer be opened, not even with Safe. Safe reminds you before deleting it.
+- **The original stays where it is, unencrypted.** Safe does not touch it: if you no longer need it, delete it yourself.
+- Anyone who can see the item can open the file: in a shared vault, this is a way to send a file to its members.
+- The file never goes through the server and takes no space there: remember to keep a backup of it.
+- Before handing it over, Safe opens the encrypted file again and compares it with the original. A damaged, incomplete or modified file does not open, not even in part.
+- A file can be up to 1 GB in the browser, on Mac and on Windows, 300 MB on iPhone and iPad, 50 MB on Android; a text 1 MB.
+- **It opens without Safe too.** The format is [age](https://age-encryption.org), open and public: `age -d -o document.pdf safe-xxxxxxxx.age` asks for the key, which you copy from the item.
+
 ## Health
 
 The Health page looks at **logins** that have a password, excluding the trash. All checks run on the device, except the breached password check, which sends the server only the start of a hash.
@@ -141,7 +160,7 @@ The Health page looks at **logins** that have a password, excluding the trash. A
 - **Reused**: grouped by identical password, with the list of sites that use it.
 - **Weak**: passwords an ordinary computer guesses quickly (measured with zxcvbn, Italian and English dictionaries).
 - **Unchanged for over two years**: if they are strong and unique there is no rush.
-- **Duplicates**: identical items (same vault, type, name, username, password and sites), usually the result of repeated imports. "Keep the newest, trash the rest".
+- **Duplicates**: items identical in everything (same vault, type, name, username, password, sites, notes, 2FA code and fields), usually the result of repeated imports. "Keep the newest, trash the rest".
 
 Each row can be fixed in place: "Change" generates a new password, you copy it, open the site's page to change it, then "Save". The old one stays in the item's history.
 

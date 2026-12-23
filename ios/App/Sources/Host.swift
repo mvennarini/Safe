@@ -31,7 +31,7 @@ final class Host: NSObject, ObservableObject {
 
   override init() {
     super.init()
-    bridge.host = self
+    bridge.host = self; Bridge.sweep()
     if let m = Settings.mode { launch(m) } else { phase = .setup }
   }
 

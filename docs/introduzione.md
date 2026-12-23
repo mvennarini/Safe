@@ -28,6 +28,7 @@ Non è pensato, oggi, per grandi organizzazioni: non ci sono gruppi, criteri cen
 - **Generatore** di password casuali, di parole da ricordare (in italiano o in inglese) e di PIN, tutto sul dispositivo.
 - **Pagina Salute**: password deboli, ripetute, ferme da più di due anni, comparse nei furti di dati noti (Have I Been Pwned, senza mai mandare la password), scadenze di carte e documenti, doppioni.
 - **Cronologia** delle ultime 20 password di ogni voce, **cestino**, **allegati** cifrati fino a 25 MB.
+- **Cifra** file e testi da tenere fuori da Safe, nel formato aperto age, con la chiave nel caveau.
 - **Più persone**: casseforti condivise con tre ruoli (proprietario, può modificare, solo leggere), condivisione di una singola voce, link a tempo per chi non ha Safe.
 - **Accesso** con password principale, chiave segreta e verifica in due passaggi obbligatoria, oppure con passkey (Face ID, impronta, chiave fisica).
 - **Recupero**: codici di riserva, kit di recupero, reset assistito da un amministratore con la persona presente.

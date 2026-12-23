@@ -13,7 +13,7 @@ import AppKit
 
 final class Fornitore: ASCredentialProviderViewController {
   #if os(macOS)
-  override func loadView() { view = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 300)); preferredContentSize = view.frame.size }
+  override func loadView() { view = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 330)); preferredContentSize = view.frame.size }
   #endif
 
   private static let log = Logger(subsystem: "io.github.mvennarini.safe", category: "riempimento")
@@ -67,6 +67,10 @@ final class Fornitore: ASCredentialProviderViewController {
     guard let r = registrationRequest as? ASPasskeyCredentialRequest, let who = r.credentialIdentity as? ASPasskeyCredentialIdentity,
           r.supportedAlgorithms.contains(where: { $0.rawValue == Passkey.algorithm }) else { fail(.failed); return }
     let rp = who.relyingPartyIdentifier
+    if Riempimento.isOwn(rp) {
+      show(Avviso(text: say("Questa passkey apre Safe: chiusa dentro Safe non potresti usarla. Annulla e scegli Password di Apple.", "This passkey opens Safe: kept inside Safe you could not use it. Cancel and choose Apple Passwords."), button: say("Chiudi", "Close")) { [weak self] in self?.cancel() }, height: 300)
+      return
+    }
     var excluded = Set<String>()
     if #available(iOS 18.0, macOS 15.0, *) { excluded = Set((r.excludedCredentials ?? []).map(\.credentialID.base64URL)) }
     unlock(say("creare una passkey per \(rp)", "create a passkey for \(rp)"), title: say("Crea una passkey", "Create a passkey"), site: rp, user: who.userName) { [weak self] list in
@@ -163,7 +167,7 @@ final class Fornitore: ASCredentialProviderViewController {
   private func unlock(_ reason: String? = nil, title: String = say("Accedi", "Sign in"), site: String?, user: String = "", _ then: @escaping ([Credenziale]) -> Void) {
     let name = site?.replacingOccurrences(of: "http://", with: ""), ctx = LAContext()
     let why = reason ?? name.map { say("accedere a \($0)", "sign in to \($0)") } ?? say("accedere", "sign in")
-    show(Attesa(title: title, site: name ?? "", user: user, context: ctx) { [weak self] in ctx.invalidate(); self?.cancel() }, height: 300)
+    show(Attesa(title: title, site: name ?? "", user: user, context: ctx) { [weak self] in ctx.invalidate(); self?.cancel() }, height: 330)
     whenVisible { [weak self] in
       Riempimento.open(reason: why, with: ctx) { r in
         switch r {

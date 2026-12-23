@@ -32,7 +32,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             let list = try? JSONDecoder().decode([Credenziale].self, from: d) else { Riempimento.clear(); return replyHandler(false, nil) }
       Riempimento.enabled { on in
         guard on else { Riempimento.clear(); return replyHandler(false, nil) }
-        do { try Riempimento.write(list, seed: self.seed(body)); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
+        do { try Riempimento.write(list, seed: self.seed(body), own: Settings.mode == .server ? Settings.server?.host : nil); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
       }
     case "riempimento-arrivi":
       // passkey e password nate nell'estensione: la pagina le salva nel caveau, poi dice quali togliere

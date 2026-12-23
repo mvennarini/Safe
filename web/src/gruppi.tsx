@@ -1,6 +1,7 @@
 // L'elenco diviso per cartelle (22/12/2026, Michele: "se clicco su una cartella che ha delle sottocartelle non ci sta modo di distinguerle").
 // Aprendo una cassaforte o una cartella con sottocartelle, ogni cartella ha la sua sezione; quelle piu' dentro hanno una testata piu' piccola.
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as safe from "./engine.ts";
 import { t } from "./i18n.ts";
 import { folders, inPath, leaf, lookOf, Menu, moveTo, setFilter, useDrop, type Filter } from "./library.tsx";
 import { css, Glyph, Icon, IconBtn, paint, useSafe } from "./ui.tsx";
@@ -12,7 +13,7 @@ export interface Groups { list: Group[]; at: (e: Entry) => number; key: string }
 
 /** Le cartelle partono chiuse, le voci fuori dalle cartelle no (22/12/2026, Michele): si ricordano solo quelle cambiate. */
 const FLIP = "sezioni", OFF = "sezioni-no";
-const read = (): Set<string> => { try { return new Set(JSON.parse(localStorage.getItem(FLIP) ?? "[]")); } catch { return new Set(); } };
+const read = () => new Set(safe.seenAs(FLIP));
 const id = (vault: string, path: string) => `${vault}/${path}`;
 
 /** Le sezioni del posto aperto, o niente se non ha sottocartelle (o se si sta cercando, o se si preferisce l'elenco unico). */
@@ -33,7 +34,7 @@ export function useGroups(f: Filter, live: Entry[], searching: boolean) {
     const list = all.map((g) => ({ ...g, shut: flip.has(id(g.vault, g.path || `.${base}`)) !== !!g.path })), where = new Map(list.map((g, i) => [g.path || base, i]));
     return { list, at: (e) => where.get(e.data.folder ?? "") ?? 0, key: list.map((g) => Number(g.shut)).join("") };
   }, [all, off, searching, flip, base]);
-  const save = (n: Set<string>) => { setFlip(n); localStorage.setItem(FLIP, JSON.stringify([...n])); }, keyOf = (g: Group) => id(g.vault, g.path || `.${base}`);
+  const save = (n: Set<string>) => { setFlip(n); safe.rememberView(FLIP, [...n]); }, keyOf = (g: Group) => id(g.vault, g.path || `.${base}`);
   return {
     groups, base, can: all.length > 0 && !searching, off, setOff: (v: boolean) => { setOffS(v); if (v) localStorage.setItem(OFF, "1"); else localStorage.removeItem(OFF); },
     toggle: (g: Group, open?: boolean) => { const n = new Set(flip), k = keyOf(g), now = n.has(k) !== !!g.path; if (open !== undefined && open === !now) return; if (!n.delete(k)) n.add(k); save(n); },

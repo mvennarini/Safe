@@ -1,7 +1,7 @@
 import { lang, t } from "./i18n.ts";
 import { getState } from "./engine.ts";
 import { APP, native } from "./app.ts";
-import { cleanPath, host } from "./nomi.ts";
+import { cleanName, cleanPath, host } from "./nomi.ts";
 import type { Item, Kind } from "./types.ts";
 export { cleanPath, host };
 
@@ -132,7 +132,7 @@ export const TYPES: Record<Kind, TypeDef> = {
 export const KIND_ORDER = Object.keys(TYPES) as Kind[];
 export const emptyItem = (type: Kind): Item => ({ type, title: "", createdAt: Date.now(), updatedAt: Date.now(), ...(TYPES[type].user ? { username: "" } : {}), ...(TYPES[type].pass ? { password: "" } : {}), ...(TYPES[type].urls ? { urls: [""] } : {}), ...(TYPES[type].fields.length ? { extra: {} } : {}), ...(type === "card" ? { card: { holder: "", number: "", expiry: "", cvv: "", pin: "" } } : type === "wifi" ? { password: "", wifi: { ssid: "", security: "WPA" as const } } : {}) });
 export function subtitle(i: Item): string {
-  const x = i.extra ?? {};
+  const x = i.extra ?? {}; if (i.seal) return i.seal.kind === "text" ? t("Chiave di un testo cifrato", "Key to an encrypted text") : t(`Chiave di ${i.seal.file}`, `Key to ${i.seal.file}`);
   switch (i.type) {
     case "card": return i.card?.number ? `•••• ${i.card.number.replace(/\D/g, "").slice(-4)}` : i.card?.holder ?? "";
     case "wifi": return i.wifi?.ssid ?? "";
@@ -162,17 +162,19 @@ export const rotateDue = (i: Item) => (i.rotate && i.password ? (i.passwordAt ??
 export function safeLink(u: string): string | null { try { const x = new URL(/^[a-z][a-z0-9+.-]*:/i.test(u) ? u : `https://${u}`); return x.protocol === "https:" || x.protocol === "http:" ? x.href : null; } catch { return null; } }
 export function matches(i: Item, q: string) {
   const open = Object.entries(i.extra ?? {}).filter(([k]) => !TYPES[i.type]?.fields.find((f) => f.k === k)?.secret).map(([, v]) => v);
-  const s = [i.title, i.username, ...(i.urls ?? []), ...(i.tags ?? []), i.folder, i.notes, i.wifi?.ssid, i.card?.holder, ...open].filter(Boolean).join(" ").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const s = [i.title, i.username, ...(i.urls ?? []), ...(i.tags ?? []), i.folder, i.notes, i.wifi?.ssid, i.card?.holder, i.seal?.name, i.seal?.file, ...open].filter(Boolean).join(" ").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   return q.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").split(/\s+/).every((w) => s.includes(w));
 }
 export const wifiQr = (i: Item) => { const e = (s: string) => s.replace(/([\\;,":])/g, "\\$1"); return `WIFI:T:${i.wifi!.security};S:${e(i.wifi!.ssid)};${i.wifi!.security === "nopass" ? "" : `P:${e(i.password ?? "")};`};`; };
 
+export { cleanName };
 export function download(name: string, body: string, type = "application/json") { void saveBlob(name, new Blob([body], { type })); }
 /** Salva un file sul dispositivo. Nella vista web di Android un link "download" non fa nulla: lo salva l'app, dove si sceglie. */
-export async function saveBlob(name: string, blob: Blob) {
+export async function saveBlob(raw: string, blob: Blob): Promise<boolean> {
+  const name = cleanName(raw);
   if (APP?.platform === "android") {
     const data = await new Promise<string>((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, "")); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
-    await native("salva", { name, type: blob.type || "application/octet-stream", data }); return;
+    return (await native("salva", { name, type: blob.type || "application/octet-stream", data })) !== false; // false: hai annullato
   }
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); return true;
 }

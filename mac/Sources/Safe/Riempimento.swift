@@ -25,7 +25,8 @@ struct Credenziale: Codable, Identifiable, Hashable {
 
 enum Riempimento {
   /** mail: la chiave pubblica per cui si chiudono gli arrivi (vedi Arrivi.swift); manca negli elenchi scritti da versioni vecchie. */
-  private struct Stored: Codable { let chip: Data; let peer: Data; let box: Data; var mail: Data? = nil }
+  /** own: il nome del server di Safe, la cui passkey non va messa dentro Safe. */
+  private struct Stored: Codable { let chip: Data; let peer: Data; let box: Data; var mail: Data? = nil; var own: String? = nil }
   private static let aad = Data("safe/riempimento/v1".utf8)
 
   /** Il gruppo di app condiviso con l'estensione: lo scrive la build nell'Info.plist (SafeGruppo); senza, niente riempimento. */
@@ -57,7 +58,7 @@ enum Riempimento {
   // ---------- l'app: scrive e cancella ----------
 
   /** Non chiede l'impronta: si chiude con la parte pubblica di una chiave nuova del chip. */
-  static func write(_ list: [Credenziale], seed: Data?) throws {
+  static func write(_ list: [Credenziale], seed: Data?, own: String?) throws {
     guard let file else { throw msg(say("Il riempimento automatico non è disponibile in questa versione.", "AutoFill is not available in this version.")) }
     var err: Unmanaged<CFError>?
     #if targetEnvironment(simulator)
@@ -66,13 +67,13 @@ enum Riempimento {
     let flags: SecAccessControlCreateFlags = [.privateKeyUsage, .biometryCurrentSet]
     #endif
     guard let ac = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, flags, &err) else { throw err!.takeRetainedValue() as Error }
-    try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: ac), mail: seed.map(Arrivi.pub), file: file)
+    try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: ac), mail: seed.map(Arrivi.pub), own: own, file: file)
     identities(list)
   }
-  private static func store(_ list: [Credenziale], chip: SecureEnclave.P256.KeyAgreement.PrivateKey, mail: Data?, file: URL) throws {
+  private static func store(_ list: [Credenziale], chip: SecureEnclave.P256.KeyAgreement.PrivateKey, mail: Data?, own: String?, file: URL) throws {
     let eph = P256.KeyAgreement.PrivateKey()
     let box = try AES.GCM.seal(try JSONEncoder().encode(list), using: key(try eph.sharedSecretFromKeyAgreement(with: chip.publicKey)), authenticating: aad).combined!
-    let data = try JSONEncoder().encode(Stored(chip: chip.dataRepresentation, peer: eph.publicKey.rawRepresentation, box: box, mail: mail))
+    let data = try JSONEncoder().encode(Stored(chip: chip.dataRepresentation, peer: eph.publicKey.rawRepresentation, box: box, mail: mail, own: own))
     #if os(iOS)
     try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     #else
@@ -93,6 +94,9 @@ enum Riempimento {
   }
   private static var stored: Stored? { file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Stored.self, from: $0) } }
 
+  /** La passkey che apre Safe, chiusa dentro Safe, non servirebbe: per usarla Safe dovrebbe essere gia' aperta. */
+  static func isOwn(_ rp: String) -> Bool { stored?.own.map { $0.lowercased() == rp.lowercased() } ?? false }
+
   // ---------- gli arrivi: li scrive l'estensione, li prende la pagina a caveau aperto ----------
   static func arrivals(seed: Data) throws -> [Arrivo] { try mailbox.map { try Arrivi.list(seed: seed, dir: $0) } ?? [] }
   static func arrived(_ ids: [String]) { if let mailbox { Arrivi.remove(ids, dir: mailbox) } }
@@ -103,7 +107,7 @@ enum Riempimento {
   /** Dopo una passkey o una password nuova l'elenco si aggiorna subito, senza aspettare che si apra Safe: chiudere non chiede l'impronta. */
   static func update(_ list: [Credenziale], done: @escaping () -> Void) throws {
     guard let file, let s = stored else { return done() }
-    try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: s.chip), mail: s.mail, file: file)
+    try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: s.chip), mail: s.mail, own: s.own, file: file)
     identities(list, done: done)
   }
 

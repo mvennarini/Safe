@@ -26,7 +26,8 @@ final class Server {
     let res = Bundle.main.resourceURL!.appendingPathComponent("server", isDirectory: true)
     let p = Process()
     p.executableURL = res.appendingPathComponent("node")
-    p.arguments = ["--disable-warning=ExperimentalWarning", res.appendingPathComponent("server/main.ts").path]
+    // senza --disable-sigusr1 un altro programma dello stesso utente accenderebbe il debugger di Node con un segnale, e cambierebbe la pagina
+    p.arguments = ["--disable-sigusr1", "--disable-warning=ExperimentalWarning", res.appendingPathComponent("server/main.ts").path]
     var env: [String: String] = ["SAFE_APP": "1", "PORT": "\(port)", "SAFE_URL": origin.absoluteString, "SAFE_DATA": Settings.data(mode).path, "NODE_ENV": "production", "SAFE_LANG": langCode, "HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
     if mode == .locale, let f = Settings.folder { env["SAFE_FOLDER"] = f }
     if mode == .server, let s = Settings.server { env["SAFE_REMOTE"] = s.absoluteString }

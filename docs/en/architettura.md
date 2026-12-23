@@ -52,6 +52,8 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `extension/src/content.ts`, `popup.tsx`, `bg-chrome.ts` | Keyhole in fields and save offer; extension window; Chrome service worker that opens the offscreen document |
 | `extension/build.mjs`, `extension/safari.sh` | Build the Chromium (MV3), Firefox (MV2) and Safari (Mac app) versions |
 | `web/src/argon.worker.ts` | Argon2id in a Web Worker |
+| `web/src/cifra.ts`, `cifra.worker.ts`, `cifra.tsx` | Encrypt page: random key, age format in a Web Worker, recognising the file from its header |
+| `web/src/voci.ts`, `nomi.ts` | Pure functions: when two items are copies, shape of a file's key, names of files, sites and folders |
 | `web/src/tools.ts` | SSH keys, Google Authenticator exports, QR codes from images, icons |
 | `web/src/util.ts` | Item types and their fields, TOTP, search, import |
 | `web/src/*.tsx` | Interface: sign-in (`gate`), home, items (`items`, `library`), generator, health, settings and administration (`pages`), quick search (`palette`), link page (`send`) |
@@ -249,7 +251,7 @@ The API serves the Safe app: **it is not a stable public API** and may change be
 Few, with pinned versions:
 
 - **Server**: only `@simplewebauthn/server` (passkey verification). Everything else is Node: `node:http`, `node:sqlite`, `node:crypto`.
-- **Web app** (bundled in the build, not downloaded by browsers from other sites): React, `hash-wasm` (Argon2id), `@noble/post-quantum` (ML-KEM, ML-DSA), `@noble/curves`, `@zxcvbn-ts` (password strength, Italian and English dictionaries), `jsqr` (reading QR codes), `uqr` (drawing QR codes).
+- **Web app** (bundled in the build, not downloaded by browsers from other sites): React, `hash-wasm` (Argon2id), `@noble/post-quantum` (ML-KEM, ML-DSA), `@noble/curves`, `@zxcvbn-ts` (password strength, Italian and English dictionaries), `jsqr` (reading QR codes), `uqr` (drawing QR codes), `age-encryption` (files of the Encrypt page).
 - **Development**: Vite, TypeScript, Playwright.
 
 ## Development
@@ -270,6 +272,13 @@ Locally (`SAFE_URL` not set or `http://localhost:7233`) the server accepts HTTP 
 - `test/crypto.test.ts`: formats and primitives, derivations, boxes, signatures, roster, links.
 - `test/api.test.ts`: the server's rules, route by route (permissions, quotas, limits, confirmations, roster, travel mode, reset).
 - `test/tools.test.ts`: SSH keys, imports, QR codes.
+- `test/permessi.test.ts`: every API operation tried anonymously, as a stranger, as a non-administrator and with malformed data. It reads the real list of routes: a new route joins the test by itself.
+- `test/cifra.test.ts`: encrypted files and texts, altered, truncated, and exchanged with the official `age` program (if installed).
+- `test/mittente.test.ts`: whether a message to the extension comes from one of its pages or from a site.
+- `test/e2e-firefox.mjs`: the extension loaded in a real Firefox (popup, saving, filling, another site that sees nothing).
+- `test/e2e-telefono.mjs`: on a phone, changing page is immediate and the fade under the bar stays in place.
+- `test/voci.test.ts`: duplicates, repeated imports, keys written by others, file names.
+- `test/debugger.test.ts`: the apps' server does not let its debugger be turned on from outside.
 - `test/e2e.mjs`: a full run in a real browser with Playwright, from sign-up to sharing to offline use, including against a server that lies.
 - `test/e2e-comodo.mjs`: the offer of Face ID and AutoFill after signing in, and the extension's list being rewritten when it is missing.
 - `test/e2e-estensione.mjs`: notices between two devices and the Chrome extension, from connecting to filling, against a real server.
@@ -277,6 +286,7 @@ Locally (`SAFE_URL` not set or `http://localhost:7233`) the server accepts HTTP 
 - `test/e2e-chiavi.mjs`: changing all the keys, with two people, three devices and someone who stole the old keys.
 - `test/e2e-aggiornamento.mjs`: an old copy of the app left in the browser, which breaks and moves to the new version.
 - `test/e2e-cestino.mjs`: the trash that empties itself, with time moved forward.
+- `test/e2e-cifra.mjs`: the Encrypt page in a real browser, with proof that file, key and names never reach the server.
 - `test/resistenza.mjs`: the server under load, with broken requests and connections left halfway.
 
-The first three run with `npm test` (Node's test runner). The end-to-end runs are started separately with `node test/e2e.mjs` after `npm run build`, and with `node test/e2e-estensione.mjs` after `node extension/build.mjs` as well.
+The `*.test.ts` files run with `npm test` (Node's test runner). The end-to-end runs are started separately with `node test/e2e.mjs` after `npm run build`, and with `node test/e2e-estensione.mjs` after `node extension/build.mjs` as well.

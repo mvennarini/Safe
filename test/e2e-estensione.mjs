@@ -58,6 +58,21 @@ try {
   assert.equal(await s2.inputValue("#u"), "anna@sito.it"); assert.equal(await s2.inputValue("#p"), "Sito-Segreto-77!"); await shot(s2, "e7-riempita"); step("riempimento dal pulsante nel campo");
   // un sito diverso non riceve le password di questo
   const s3 = await cx.newPage(); await s3.goto("http://127.0.0.1:8601/login"); await s3.click("#p"); await s3.waitForTimeout(400); const r3 = await s3.locator("#p").boundingBox(); await s3.mouse.click(r3.x + r3.width - 18, r3.y + r3.height / 2); await s3.waitForTimeout(900); await shot(s3, "e8-altro-sito"); step("su un altro sito nessuna voce");
+  // una pagina presa di mira parla direttamente al motore, saltando il service worker e dichiarandosi "non una pagina": non deve ottenere niente
+  const iso = await cx.newCDPSession(s3), worlds = []; iso.on("Runtime.executionContextCreated", (e) => worlds.push(e.context)); await iso.send("Runtime.enable"); await s3.waitForTimeout(300);
+  const world = worlds.find((w) => w.auxData?.type === "isolated" && w.origin.includes(id)) ?? worlds.find((w) => w.auxData?.type === "isolated"); assert.ok(world, "manca lo spazio dell'estensione nella pagina");
+  const from = async (m) => (await iso.send("Runtime.evaluate", { contextId: world.id, awaitPromise: true, returnByValue: true, expression: `Promise.race([chrome.runtime.sendMessage(${JSON.stringify(m)}).catch((e) => ({ error: String(e) })), new Promise((r) => setTimeout(() => r({ muto: true }), 2500))])` })).result.value;
+  const theirs = (await pop.evaluate(() => chrome.runtime.sendMessage({ to: "bg", op: "voci", q: "localhost" }))).value.rows[0].id;
+  for (const to of ["host", "bg"]) for (const m of [{ op: "voci", q: "localhost" }, { op: "valore", id: theirs, field: "password" }, { op: "riempi", id: theirs }, { op: "scheda-cartelle", folders: {} }, { op: "impronta" }]) {
+    const r = await from({ to, page: false, url: "http://localhost:8601/", ...m }); if (process.env.VEDI) console.log("prova", to, m.op, JSON.stringify(r)?.replace(/Sito-Segreto-77!/g, "<PASSWORD DELL'ALTRO SITO>").slice(0, 160));
+    else assert.ok(!r?.value || r.value.rows?.length === 0, `una pagina ha ottenuto "${m.op}" da ${to}`);
+  }
+  step("un altro sito non parla con il motore, nemmeno fingendosi l'estensione");
+  // un riquadro "sandbox" del sito stesso: il browser lo tratta come un estraneo, e anche Safe
+  const sb = await cx.newPage(), seenBy = []; await sb.goto("http://localhost:8601/login"); await sb.evaluate(() => { const f = document.createElement("iframe"); f.sandbox = "allow-scripts allow-forms"; f.src = "/login?riquadro"; document.body.append(f); }); await sb.waitForTimeout(1200);
+  const fr = sb.frames().find((f) => f.url().includes("riquadro")), ses = await cx.newCDPSession(fr).catch(() => cx.newCDPSession(sb)); ses.on("Runtime.executionContextCreated", (e) => seenBy.push(e.context)); await ses.send("Runtime.enable"); await sb.waitForTimeout(300);
+  let boxed = 0; for (const w of seenBy.filter((x) => x.auxData?.type === "isolated")) { const r = (await ses.send("Runtime.evaluate", { contextId: w.id, awaitPromise: true, returnByValue: true, expression: `typeof chrome?.runtime?.sendMessage === "function" && location.href.includes("riquadro") ? chrome.runtime.sendMessage({ to: "bg", op: "voci" }) : null` })).result.value; if (r) { boxed++; assert.deepEqual(r.value.rows, []); } }
+  assert.ok(boxed, "riquadro non raggiunto"); await sb.close(); step("un riquadro sandbox del sito non riceve le voci del sito");
   // impronta: un autenticatore finto del sistema, con il segreto (PRF)
   const authn = async (p, prf = true) => { const k = await cx.newCDPSession(p); await k.send("WebAuthn.enable"); await k.send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "internal", hasResidentKey: true, hasUserVerification: true, hasPrf: prf, isUserVerified: true, automaticPresenceSimulation: true } }); };
   const say = (op, data = {}) => pop.evaluate(([op, data]) => chrome.runtime.sendMessage({ to: "bg", op, ...data }), [op, data]);

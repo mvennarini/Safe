@@ -37,7 +37,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
             let list = try? JSONDecoder().decode([Credenziale].self, from: d) else { Riempimento.clear(); return replyHandler(false, nil) }
       Riempimento.enabled { on in
         guard on else { Riempimento.clear(); return replyHandler(false, nil) }
-        do { try Riempimento.write(list, seed: self.seed(body)); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
+        do { try Riempimento.write(list, seed: self.seed(body), own: Settings.mode == .server ? Settings.server?.host : nil); replyHandler(true, nil) } catch { replyHandler(nil, error.localizedDescription) }
       }
     case "riempimento-arrivi":
       // passkey e password nate nell'estensione: la pagina le salva nel caveau, poi dice quali togliere
@@ -119,9 +119,16 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKDownloadDelegat
   func documentPickerWasCancelled(_ c: UIDocumentPickerViewController) { picked?(false); picked = nil }
 
   // MARK: esportazioni e foglio di recupero: si salvano dove si vuole, con il foglio di condivisione
+  /** Un file aperto passa di qui in chiaro finche' non hai scelto dove metterlo. Se l'app si chiude a meta' ci resterebbe: si svuota all'avvio. */
+  private static let outbox = FileManager.default.temporaryDirectory.appendingPathComponent("uscita", isDirectory: true)
+  static func sweep() {
+    let fm = FileManager.default; try? fm.removeItem(at: outbox)
+    // fino alla 0.1.11 ogni file aveva una cartella sua, con un nome a caso
+    for n in (try? fm.contentsOfDirectory(atPath: fm.temporaryDirectory.path)) ?? [] where UUID(uuidString: n) != nil { try? fm.removeItem(at: fm.temporaryDirectory.appendingPathComponent(n)) }
+  }
   func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String, completionHandler: @escaping @MainActor (URL?) -> Void) {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let dir = Bridge.outbox.appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete])
     let u = dir.appendingPathComponent(name.isEmpty ? "safe" : name); downloads[d] = u; completionHandler(u)
   }
   func downloadDidFinish(_ d: WKDownload) {
