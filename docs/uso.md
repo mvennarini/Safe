@@ -44,7 +44,7 @@ Campi comuni:
 - **Campi aggiuntivi**: "Aggiungi un campo" crea una coppia nome e valore, visibile o segreta.
 - **Ricordami di cambiarla**: per le voci con password (Wi-Fi esclusa): mai, ogni mese, ogni 3 mesi, ogni 6 mesi, ogni anno. Quando manca una settimana la scheda lo segnala e la voce compare in Scadenze.
 - **Etichette**: separate da virgole, al massimo 20 per voce.
-- **Icona**: una delle icone di Safe, quella del sito (la scarica il server, vedi [Sicurezza](sicurezza.md)), un'immagine caricata o il link di un'immagine. Viene rimpicciolita a meno di 12 KB e salvata cifrata dentro la voce.
+- **Icona**: quando scrivi il sito Safe prende da sola la sua icona; se la togli non torna, e con **Dal sito** la rimetti. Puoi anche scegliere una delle icone di Safe, quella del sito (la scarica il server, vedi [Sicurezza](sicurezza.md)), un'immagine caricata o il link di un'immagine. Viene rimpicciolita a meno di 12 KB e salvata cifrata dentro la voce.
 
 Nell'editor la forza della password si vede mentre scrivi, "Genera" ne crea una con le impostazioni del generatore, il pulsante accanto apre le stesse opzioni del generatore (modelli, tipo, lunghezza, caratteri, simboli) e ogni modifica rigenera la password, e nella chiave 2FA puoi incollare la schermata del QR o sceglierla con il pulsante "QR". Gli allegati (fino a 25 MB ciascuno) si scelgono o si trascinano già mentre crei la voce: si cifrano e si caricano quando salvi. Cmd+S o Ctrl+S salva, Esc chiude (chiedendo se scartare le modifiche).
 

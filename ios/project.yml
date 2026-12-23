@@ -6,8 +6,8 @@ options:
   developmentLanguage: en
 settings:
   base:
-    MARKETING_VERSION: "0.1.9"
-    CURRENT_PROJECT_VERSION: "3"
+    MARKETING_VERSION: "0.1.10"
+    CURRENT_PROJECT_VERSION: "4"
     SWIFT_VERSION: "5.0"
   # Debug: prove sul simulatore e sul proprio iPhone (team personale, firma automatica).
   # Release: App Store (team del titolare dell'account sviluppatore, firma manuale con il profilo "Safe App Store").

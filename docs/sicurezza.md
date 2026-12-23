@@ -191,7 +191,7 @@ Sono le uniche richieste che il server fa verso Internet. Le app ne fanno una in
 
 **Password violate.** Il dispositivo calcola lo SHA-1 della password e manda al tuo server solo i primi 5 caratteri esadecimali. Il server li gira a Have I Been Pwned con il riempimento attivo (`Add-Padding`), così anche la lunghezza della risposta non dice niente, e la rimanda al dispositivo, dove avviene il confronto. Have I Been Pwned vede l'indirizzo del server, non il tuo, e un prefisso che corrisponde a centinaia di password. Il server tiene in memoria le risposte per 6 ore.
 
-**Icone.** Il server scarica l'immagine dal sito indicato: il sito vede l'indirizzo del server, e il server vede quale sito. Per non diventare una porta verso la rete interna, il server:
+**Icone.** Quando scrivi un sito nuovo in una voce senza icona, o premi **Dal sito**, il server scarica l'immagine dal sito indicato: il sito vede l'indirizzo del server, e il server vede quale sito. Per non diventare una porta verso la rete interna, il server:
 
 - rifiuta indirizzi interni (rete di casa, loopback, link-local, CGNAT, multicast, indirizzi di documentazione, IPv6 locali, 6to4 e Teredo), controllandoli dopo aver risolto il nome e a ogni redirect (al massimo 3), e si collega proprio all'indirizzo controllato;
 - accetta solo `http` e `https` sulle porte 80 e 443, senza credenziali nell'indirizzo, entro 8 secondi;

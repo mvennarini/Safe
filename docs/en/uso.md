@@ -44,7 +44,7 @@ Common fields:
 - **Extra fields**: "Add a field" creates a name and value pair, either visible or secret.
 - **Remind me to change it**: for items with a password (except Wi-Fi): never, every month, every 3 months, every 6 months, every year. When a week is left, the item's detail view says so and the item appears under Due.
 - **Tags**: separated by commas, up to 20 per item.
-- **Icon**: one of Safe's icons, the site's icon (downloaded by the server, see [Security](sicurezza.md)), an uploaded image or an image link. It is shrunk to under 12 KB and stored encrypted inside the item.
+- **Icon**: when you enter the website, Safe gets its icon by itself; if you remove it, it does not come back, and **From the site** puts it back. You can also choose one of Safe's icons, the site's icon (downloaded by the server, see [Security](sicurezza.md)), an uploaded image or an image link. It is shrunk to under 12 KB and stored encrypted inside the item.
 
 In the editor, password strength is shown as you type, "Generate" creates a password with the generator's settings, the button next to it opens the same options as the generator (presets, type, length, characters, symbols) and each change makes a new password, and for the 2FA key you can paste a screenshot of the QR code or pick it with the "QR" button. Attachments (up to 25 MB each) can be picked or dropped while you create the item: they are encrypted and uploaded when you save. Cmd+S or Ctrl+S saves, Esc closes (asking whether to discard your changes).
 

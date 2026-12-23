@@ -464,16 +464,39 @@ function NewFiles({ list, set }: { list: File[]; set: (l: File[]) => void }) {
 }
 
 // ---------- icona di una voce ----------
-function IconPick({ d, up }: { d: Item; up: (p: Partial<Item>) => void }) {
+const toIcon = async (b: Blob) => { if (!b.type.startsWith("image/") || b.type === "image/svg+xml") throw safe.fail(t("Non è un'immagine.", "Not an image.")); return resizeIcon(b).catch((e) => { throw (e as Error).message === "vuota" ? safe.fail(t("L'immagine è vuota.", "The image is blank.")) : e; }); };
+const siteIcon = async (site: string) => { let last: unknown; for (const h of iconSites(site)) { try { return await toIcon(await safe.fetchIcon(`https://${h}/`)); } catch (e) { last = e; } } throw last; };
+/** Il primo sito scritto, se e' un indirizzo da cui si puo' prendere un'icona (non "nas" o una parola a meta'). */
+const linkOf = (d: Item) => { const h = host(d.urls?.find((u) => host(u)) ?? ""); return h.includes(".") && !/^[\d.]+$/.test(h) ? h : ""; };
+/** L'icona del sito si mette da sola quando si scrive un sito nuovo, se la voce non ne ha una scelta da te. Tolta a mano, non torna. */
+function useAutoIcon(start: { id: string | null; data: Item }, d: Item, setD: React.Dispatch<React.SetStateAction<Item>>) {
+  const a = useRef<{ site: string; icon?: string; job?: Promise<string | undefined>; off: boolean }>({ site: start.id ? linkOf(start.data) : "", off: false });
+  const mine = (icon?: string) => !icon || icon === a.current.icon;
+  /** Restituisce l'icona in arrivo, o niente se non c'e' da aspettare. */
+  const grab = () => {
+    const c = a.current, site = linkOf(d);
+    if (c.off || !mine(d.icon)) return;
+    if (site === c.site) return c.job;
+    const old = c.icon; c.site = site; c.icon = undefined;
+    if (old) setD((x) => (x.icon === old ? { ...x, icon: undefined } : x));
+    if (!site) { c.job = undefined; return; }
+    // un sito senza icona non e' un errore: resta l'iniziale
+    const job: Promise<string | undefined> = siteIcon(site).then((icon) => { if (c.job !== job || c.off) return; c.icon = icon; setD((x) => (x.icon ? x : { ...x, icon })); return icon; }, () => undefined).finally(() => { if (c.job === job) c.job = undefined; });
+    return (c.job = job);
+  };
+  useEffect(() => { if (!start.id) void grab(); }, []); // il sito c'e' gia': voce nuova dall'estensione o proposta dal sistema
+  return { grab, mine: (icon?: string) => !!icon && icon === a.current.icon, off: (v: boolean) => { a.current.off = v; } };
+}
+function IconPick({ d, up, removed }: { d: Item; up: (p: Partial<Item>) => void; removed: () => void }) {
   const [open, setOpen] = useState(false), [link, setLink] = useState(""), file = useRef<HTMLInputElement>(null), { busy, error, setError, run } = useAction(), site = d.urls?.find((u) => host(u)) ?? (d.extra?.endpoint || d.extra?.host);
-  const fromBlob = async (b: Blob) => { if (!b.type.startsWith("image/") || b.type === "image/svg+xml") throw safe.fail(t("Non è un'immagine.", "Not an image.")); up({ icon: await resizeIcon(b).catch((e) => { throw (e as Error).message === "vuota" ? safe.fail(t("L'immagine è vuota.", "The image is blank.")) : e; }) }); setOpen(false); };
+  const fromBlob = async (b: Blob) => { up({ icon: await toIcon(b) }); setOpen(false); };
   const fake: Entry = { id: "x", vault: "", rev: 0, pending: false, data: d };
   return <div className="field"><span className="field__l">{t("Icona", "Icon")}</span>
     <div className="iconpick"><Tile e={fake} big /><div className="row">
       <Btn sm icon="image" aria-expanded={open} onClick={() => setOpen(!open)}>{t("Scegli", "Choose")}</Btn>
-      {site ? <Btn sm icon="globe" busy={busy} onClick={() => void run(async () => { let last: unknown; for (const h of iconSites(site)) { try { return await fromBlob(await safe.fetchIcon(`https://${h}/`)); } catch (e) { last = e; } } throw last; })}>{t("Dal sito", "From the site")}</Btn> : null}
+      {!d.icon && (site || TYPES[d.type].urls) ? <Btn sm icon="globe" busy={busy} disabled={!site} title={site ? undefined : t("Scrivi prima il sito", "Enter the website first")} onClick={() => void run(async () => { if (site) up({ icon: await siteIcon(site) }); })}>{t("Dal sito", "From the site")}</Btn> : null}
       <Btn sm icon="upload" onClick={() => file.current?.click()}>{t("Carica", "Upload")}</Btn>
-      {d.icon ? <Btn sm icon="x" onClick={() => up({ icon: undefined })}>{t("Togli", "Remove")}</Btn> : null}
+      {d.icon ? <Btn sm icon="x" onClick={() => { removed(); up({ icon: undefined }); }}>{t("Togli", "Remove")}</Btn> : null}
     </div></div>
     <input ref={file} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ""; if (f) void run(() => fromBlob(f)); }} />
     {open ? <div className="iconpanel">
@@ -487,16 +510,19 @@ function IconPick({ d, up }: { d: Item; up: (p: Partial<Item>) => void }) {
 // ---------- modifica ----------
 /** `types`: per una voce nuova si puo' cambiare tipo da qui, tenendo quello che si e' gia' scritto (finestra dell'estensione). */
 export function Editor({ start, close, types }: { start: { id: string | null; data: Item; vault: string; base?: Entry }; close: (id?: string) => void; types?: boolean }) {
-  const [pend, setPend] = useState<File[]>([]), [d, setD] = useState<Item>(start.data), [vault, setVault] = useState(start.vault), [leave, setLeave] = useState(false), [tags, setTags] = useState((start.data.tags ?? []).join(", ")), up = (p: Partial<Item>) => setD((x) => ({ ...x, ...p })), { busy, error, setError, run } = useAction(), def = TYPES[d.type];
+  const [pend, setPend] = useState<File[]>([]), [d, setD] = useState<Item>(start.data), [vault, setVault] = useState(start.vault), [leave, setLeave] = useState(false), [tags, setTags] = useState((start.data.tags ?? []).join(", ")), up = (p: Partial<Item>) => setD((x) => ({ ...x, ...p })), { busy, error, setError, run } = useAction(), def = TYPES[d.type], auto = useAutoIcon(start, d, setD);
   const kept = useRef<Partial<Item>>({}); // cambiando tipo e tornando indietro, quello che si era scritto c'e' ancora
-  const dirty = pend.length > 0 || JSON.stringify(d) !== JSON.stringify(start.data) || vault !== start.vault || tags !== (start.data.tags ?? []).join(", "), quit = () => (dirty ? setLeave(true) : close());
+  const dirty = pend.length > 0 || JSON.stringify(auto.mine(d.icon) ? { ...d, icon: start.data.icon } : d) !== JSON.stringify(start.data) || vault !== start.vault || tags !== (start.data.tags ?? []).join(", "), quit = () => (dirty ? setLeave(true) : close());
   const xs = (k: string) => ({ value: d.extra?.[k] ?? "", onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => up({ extra: { ...d.extra, [k]: e.target.value } }) });
   const save = () => {
     if (!d.title.trim()) return setError(t("Dai un nome alla voce.", "Give the item a name."));
     if (d.totp?.trim() && !parseOtp(d.totp)) return setError(t("La chiave 2FA non è valida.", "The 2FA key is not valid."));
     const extra = Object.fromEntries(Object.entries(d.extra ?? {}).map(([k, x]) => [k, x.trim()]).filter(([, x]) => x));
     const clean: Item = { ...d, title: d.title.trim(), urls: d.urls?.map((u) => u.trim()).filter(Boolean), fields: d.fields?.filter((f) => f.label || f.value), totp: d.totp?.trim() || undefined, extra: Object.keys(extra).length ? extra : undefined, tags: [...new Set(tags.split(",").map((x) => x.trim()).filter(Boolean))].slice(0, 20), folder: d.folder ? cleanPath(d.folder) || undefined : undefined };
-    void run(async () => { let id = await safe.save(start.id ? start.vault : vault, start.id, clean, start.base); if (start.id && vault !== start.vault) id = await safe.move(id, vault); if (pend.length) await attach(id, pend).catch((x) => toast(safe.message(x), "err")); close(id); });
+    void run(async () => {
+      // salvando appena scritto il sito l'icona e' ancora in viaggio: si aspetta un attimo, non di piu'
+      const job = auto.grab(); if (job) clean.icon = await Promise.race([job, new Promise<undefined>((ok) => setTimeout(ok, 2500))]);
+      let id = await safe.save(start.id ? start.vault : vault, start.id, clean, start.base); if (start.id && vault !== start.vault) id = await safe.move(id, vault); if (pend.length) await attach(id, pend).catch((x) => toast(safe.message(x), "err")); close(id); });
   };
   // le opzioni del generatore anche qui: cambiandole la password si rigenera subito; restano salvate come nel Generatore
   const [gOpen, setGOpen] = useState(false), [gOpt, setGOpt] = useState(genPrefs);
@@ -523,7 +549,8 @@ export function Editor({ start, close, types }: { start: { id: string | null; da
       {d.type === "card" ? <><Field label={t("Numero", "Number")} inputMode="numeric" className="mono" {...card("number")} /><Field label={t("Titolare", "Holder")} {...card("holder")} autoCapitalize="words" /><div className="three"><Field label={t("Scadenza", "Expiry")} placeholder={t("MM/AA", "MM/YY")} className="mono" {...card("expiry")} /><Field label="CVV" type="password" inputMode="numeric" {...card("cvv")} /><Field label="PIN" type="password" inputMode="numeric" {...card("pin")} /></div></> : null}
       {d.type === "ssh" ? <div className="row"><Btn sm icon="key" busy={busy} onClick={keygen}>{d.extra?.private ? t("Genera una chiave nuova", "Generate a new key") : t("Genera una chiave ed25519", "Generate an ed25519 key")}</Btn></div> : null}
       {def.fields.filter((f) => !["kind", "engine", "bank", "product", "host", "port", "db", "endpoint"].includes(f.k)).map(field)}
-      {def.urls ? (d.urls?.length ? d.urls : [""]).map((u, i, a) => <div className="with" key={i}><Field label={i ? t(`Sito ${i + 1}`, `Website ${i + 1}`) : t("Sito", "Website")} inputMode="url" value={u} placeholder="esempio.it" onChange={(e) => up({ urls: a.map((x, k) => (k === i ? e.target.value : x)) })} autoComplete="off" />{i === a.length - 1 ? <Btn icon="plus" aria-label={t("Aggiungi un sito", "Add a website")} onClick={() => up({ urls: [...a, ""] })} /> : <Btn icon="x" aria-label={t("Togli il sito", "Remove website")} onClick={() => up({ urls: a.filter((_, k) => k !== i) })} />}</div>) : null}
+      {def.urls ? (d.urls?.length ? d.urls : [""]).map((u, i, a) => <div className="with" key={i}><Field label={i ? t(`Sito ${i + 1}`, `Website ${i + 1}`) : t("Sito", "Website")} inputMode="url" value={u} placeholder="esempio.it" onChange={(e) => up({ urls: a.map((x, k) => (k === i ? e.target.value : x)) })} onBlur={() => void auto.grab()} autoComplete="off" />{i === a.length - 1 ? <Btn icon="plus" aria-label={t("Aggiungi un sito", "Add a website")} onClick={() => up({ urls: [...a, ""] })} /> : <Btn icon="x" aria-label={t("Togli il sito", "Remove website")} onClick={() => up({ urls: a.filter((_, k) => k !== i) })} />}</div>) : null}
+      <IconPick d={d} up={up} removed={() => auto.off(true)} />
       {def.totp ? <div className="with with--hint" onPaste={(e) => { const f = [...e.clipboardData.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); qr(f); } }}><Field label={t("Chiave 2FA", "2FA key")} className="mono" value={d.totp ?? ""} onChange={(e) => up({ totp: e.target.value })} autoComplete="off" hint={t("Il codice che il sito mostra accanto al QR, oppure incolla qui la schermata del QR.", "The code the site shows next to the QR, or paste a screenshot of the QR here.")} /><Btn icon="qr" busy={busy} onClick={() => qrFile.current?.click()}>QR</Btn><input ref={qrFile} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) qr(f); }} /></div> : null}
       {d.type === "login" && d.passkeys?.length ? <div className="field"><span className="field__l">Passkey</span><ul className="lines">{d.passkeys.map((k) => <li key={k.id} className="line"><Icon name="key" size={18} /><div className="line__txt"><div className="line__v">{k.rpId}</div><small>{k.name}</small></div><div className="line__end"><IconBtn icon="x" label={t("Togli la passkey", "Remove passkey")} onClick={() => up({ passkeys: d.passkeys!.filter((x) => x.id !== k.id) })} /></div></li>)}</ul><small className="muted">{t("Toglila solo dopo averla tolta anche dal sito, o senza un altro modo per entrare resti fuori.", "Remove it only after removing it from the website too, or you may be locked out if you have no other way in.")}</small></div> : null}
       {def.expires ? <Field label={t("Scadenza", "Expiry")} type="date" value={d.expires ?? ""} onChange={(e) => up({ expires: e.target.value || undefined })} /> : null}
@@ -533,7 +560,6 @@ export function Editor({ start, close, types }: { start: { id: string | null; da
       <div className="row"><Btn sm icon="plus" onClick={() => up({ fields: [...(d.fields ?? []), { label: "", value: "", hidden: false }] })}>{t("Aggiungi un campo", "Add a field")}</Btn></div>
       <Field label={t("Etichette", "Tags")} value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("lavoro, famiglia", "work, family")} hint={t("Separate da virgole.", "Separated by commas.")} autoComplete="off" />
       {safe.borrowed() ? null : <NewFiles list={pend} set={setPend} />}
-      <IconPick d={d} up={up} />
       </div>
       {error ? <Notice>{error}</Notice> : null}
       <div className="editor__acts"><Btn onClick={quit}>{t("Annulla", "Cancel")}</Btn><Btn kind="primary" type="submit" busy={busy}>{t("Salva", "Save")}</Btn></div>

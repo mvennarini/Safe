@@ -191,7 +191,7 @@ These are the only requests the server makes to the Internet. The apps make one 
 
 **Breached passwords.** The device computes the SHA-1 of the password and sends only the first 5 hexadecimal characters to your server. The server passes them to Have I Been Pwned with padding turned on (`Add-Padding`), so that not even the length of the response reveals anything, and sends the response back to the device, where the comparison happens. Have I Been Pwned sees the server's address, not yours, and a prefix that matches hundreds of passwords. The server keeps the responses in memory for 6 hours.
 
-**Icons.** The server downloads the image from the given site: the site sees the server's address, and the server sees which site. So as not to become a door into the internal network, the server:
+**Icons.** When you enter a new website in an item without an icon, or press **From the site**, the server downloads the image from the given site: the site sees the server's address, and the server sees which site. So as not to become a door into the internal network, the server:
 
 - rejects internal addresses (home network, loopback, link-local, CGNAT, multicast, documentation addresses, local IPv6, 6to4 and Teredo), checking them after resolving the name and at every redirect (at most 3), and connects to exactly the address it checked;
 - accepts only `http` and `https` on ports 80 and 443, with no credentials in the address, within 8 seconds;
