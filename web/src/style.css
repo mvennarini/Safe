@@ -58,7 +58,7 @@ p { margin: 0; } button, input, textarea, select { font: inherit; color: inherit
 .gate__pane { position: relative; width: 100%; max-width: 27rem; transition: opacity .35s var(--ease), transform .5s var(--ease), filter .4s; }
 .gate__pane:has(.gate__form--wide) { max-width: 34rem; }
 .gate--center { align-items: end; justify-items: center; padding-bottom: max(clamp(2rem, 10dvh, 7rem), env(safe-area-inset-bottom)); } .gate--center .gate__pane { max-width: 21rem; } .gate--center h1 { text-align: center; font-size: clamp(1.6rem, 1.3rem + 1vw, 2.1rem); margin-bottom: .35rem; }
-.gate__form { display: grid; gap: 1.1rem; } .gate__form > * { animation: fade-up .8s var(--ease) both; } .gate__form > :nth-child(2) { animation-delay: .07s; } .gate__form > :nth-child(3) { animation-delay: .14s; } .gate__form > :nth-child(4) { animation-delay: .21s; } .gate__form > :nth-child(n+5) { animation-delay: .28s; }
+.gate__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; } .gate__form > * { animation: fade-up .8s var(--ease) both; } .gate__form > :nth-child(2) { animation-delay: .07s; } .gate__form > :nth-child(3) { animation-delay: .14s; } .gate__form > :nth-child(4) { animation-delay: .21s; } .gate__form > :nth-child(n+5) { animation-delay: .28s; }
 .gate__head { display: grid; gap: .6rem; margin-bottom: .4rem; } .gate__logo { display: flex; align-items: center; gap: .6rem; font: 500 1.25rem/1 var(--display); margin-bottom: 1.2rem; } .gate__logo b { font-weight: 500; } .lead { color: var(--muted); font-size: 1.03rem; text-wrap: pretty; }
 .gate__foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: var(--muted); font-size: .875rem; min-width: 0; } .gate__foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gate__tip { color: var(--muted); font-size: .875rem; text-wrap: pretty; }
 .gate.is-opening { pointer-events: none; animation: gate-out .3s 1.45s ease both; } .gate.is-opening .gate__pane { opacity: 0; transform: scale(.94); } @keyframes gate-out { to { opacity: 0; visibility: hidden; } }
@@ -91,7 +91,7 @@ input:not([type="checkbox"], [type="range"]):focus, textarea:focus { outline: no
 .seg { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); padding: 3px; border-radius: 11px; border: 1px solid var(--line-2); background: color-mix(in oklab, var(--bg) 60%, transparent); } .seg button { position: relative; min-height: 2rem; padding: .2rem .8rem; border: 0; background: none; border-radius: 8px; color: var(--muted); font-size: .875rem; font-weight: 500; cursor: pointer; white-space: nowrap; transition: color .25s; } .seg button:hover, .seg button[aria-checked="true"] { color: var(--ink); } .seg__on { position: absolute; left: 3px; top: 3px; bottom: 3px; width: calc((100% - 6px) / var(--n)); border-radius: 8px; background: var(--surface-3); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.4); transform: translateX(calc(100% * var(--at))); transition: transform .5s var(--spring); }
 .chips { display: flex; gap: .4rem; overflow-x: auto; padding: 2px; margin: -2px; mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent); padding-right: 1.5rem; } .chip { --c: var(--accent); flex: none; display: inline-flex; align-items: center; gap: .45rem; min-height: 2.1rem; padding: 0 .8rem; border-radius: 99px; border: 1px solid var(--line-2); background: transparent; color: var(--ink-2); font-size: .85rem; cursor: pointer; transition: background-color .25s, border-color .25s, color .25s; } .chip:hover { border-color: color-mix(in oklab, var(--c) 45%, var(--line-2)); } .chip[aria-pressed="true"] { color: var(--ink); background: color-mix(in oklab, var(--c) 14%, transparent); border-color: color-mix(in oklab, var(--c) 45%, transparent); }
 .dot { --c: var(--accent); display: inline-block; flex: none; width: .45rem; height: .45rem; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 16%, transparent); margin: 0 .2rem; vertical-align: middle; }
-.notice { display: flex; align-items: flex-start; gap: .7rem; border-radius: 12px; padding: .75rem 1rem; background: var(--surface); border: 1px solid var(--line-2); font-size: .94rem; animation: fade-up .6s var(--ease) both; } .notice > div { flex: 1; min-width: 0; } .notice .ico { flex: none; margin-top: .15rem; } .notice--err { border-color: var(--danger-line); color: #f2cfc6; } .notice--ok { border-color: color-mix(in oklab, var(--ok) 35%, transparent); } .notice .row { margin-top: .7rem; } .work > .notice { margin-bottom: 1rem; }
+.notice { display: flex; align-items: flex-start; gap: .7rem; border-radius: 12px; padding: .75rem 1rem; background: var(--surface); border: 1px solid var(--line-2); font-size: .94rem; animation: fade-up .6s var(--ease) both; } .notice > div { flex: 1; min-width: 0; overflow-wrap: anywhere; } .notice .ico { flex: none; margin-top: .15rem; } .notice--err { border-color: var(--danger-line); color: #f2cfc6; } .notice--ok { border-color: color-mix(in oklab, var(--ok) 35%, transparent); } .notice .row { margin-top: .7rem; } .work > .notice { margin-bottom: 1rem; }
 .strength { display: flex; align-items: center; gap: .7rem; margin-top: .55rem; font-size: .82rem; color: var(--muted); } .strength__bars { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; } .strength i { height: 4px; border-radius: 4px; background: var(--surface-3); position: relative; overflow: hidden; } .strength i::after { content: ""; position: absolute; inset: 0; border-radius: 4px; background: var(--sc, var(--accent)); transform: scaleX(0); transform-origin: left; transition: transform .5s var(--ease) calc(var(--i) * 45ms), background-color .4s; } .strength i.on::after { transform: none; } .strength span { min-width: 5.5em; text-align: right; } .l0, .l1 { --sc: var(--danger); } .l2 { --sc: var(--wait); } .l3 { --sc: #b9c9ac; } .l4 { --sc: var(--ok); }
 .otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: clamp(6px, 1.6vw, 10px); width: 100%; }
 .otp__cell { position: relative; height: 56px; }
@@ -772,3 +772,39 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
 button.drop { width: 100%; color: inherit; font: inherit; } button.drop b { font-weight: 500; } .drop .muted { max-width: 34ch; }
 .seal__txt { position: relative; } .seal__txt pre { max-height: 40dvh; overflow: auto; margin: 0; padding: 1rem 3.25rem 1rem 1rem; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); scrollbar-width: none; } .seal__txt pre::-webkit-scrollbar { display: none; } .seal__txt .copy { position: absolute; top: .5rem; right: .5rem; }
 .seal__bar { height: 3px; border-radius: 3px; overflow: hidden; background: var(--line); } .seal__bar i { display: block; height: 100%; background: var(--accent); transform-origin: 0 50%; transition: transform .2s linear; }
+
+/* ---------- telefoni e tablet: stesso aspetto, molto meno calcolo (23/12/2026) ----------
+   Lo sfondo che si muoveva dietro le schede sfocate costringeva la GPU a rifare tutto lo schermo a ogni fotogramma, anche con
+   Safe ferma: su un telefono economico (Redmi) arrancava ogni cosa. Al tocco lo sfondo e' fermo (la deriva durava quasi un
+   minuto, non si notava), i vetri sfocati diventano tinte piene dello stesso colore e le entrate non sfocano piu'.
+   Le animazioni restano: spostamento e opacita' le fa la GPU senza ridisegnare. Controllato da test/e2e-lento.mjs.
+   Un effetto nuovo con backdrop-filter, filter o animazione infinita va pensato anche per qui. */
+@media (max-width: 860px), (pointer: coarse) {
+  *, *::before, *::after, *::backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .amb__blob { animation: none; filter: none; will-change: auto; opacity: .3; } .amb__grain, .amb__spot { display: none; }
+  .amb { background: radial-gradient(130% 62% at 45% 52%, color-mix(in oklab, var(--ink) 9%, transparent), color-mix(in oklab, var(--ink) 4%, transparent) 60%, transparent); } /* la luce che davano le macchie sfocate insieme */
+  .items { will-change: auto; }
+  .dt__cell circle, .dr .dt__cell circle { animation-name: dot-on; animation-duration: .45s; animation-iteration-count: 1; } /* i puntini delle password entrano ma non luccicano: erano centinaia di cerchi ridisegnati di continuo */
+  .card, .sheet section, .tile2, .hcard, .home__search, .topsearch__box, .topsearch .topsearch__plus { background-color: color-mix(in oklab, var(--surface) 88%, var(--bg)); }
+  .rail { background: color-mix(in oklab, var(--surface) 60%, var(--bg)); } .cavleg button { background-color: color-mix(in oklab, var(--bg) 90%, transparent); }
+  .menu, .bulk, .toast, .cavtip { background-color: var(--surface-2); }
+  .dlg::backdrop { background: rgba(5,6,6,.76); } .pal { background: color-mix(in oklab, #000 72%, transparent); } .gate.is-closing::before { background: color-mix(in oklab, var(--bg) 92%, transparent); }
+  @keyframes rise { from { transform: translateY(105%); opacity: 0; } }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(.6rem); } }
+  @keyframes detail-in { from { opacity: 0; transform: translateX(1.2rem) scale(.985); } }
+  @keyframes digit { from { opacity: 0; transform: translateY(.5em) rotateX(-70deg); } }
+  @keyframes dlg-in { from { opacity: 0; transform: translateY(1rem) scale(.96); } }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(1.2rem) scale(.92); } }
+  @keyframes menu-in { from { opacity: 0; transform: scale(.92) translateY(-.3rem); } }
+  @keyframes bulk-in { from { opacity: 0; transform: translateY(1rem) scale(.96); } }
+  @keyframes eye-in { from { opacity: 0; transform: scale(.94); } }
+  @keyframes pal-in { from { opacity: 0; transform: translateY(-.6rem) scale(.96); } }
+  @keyframes pal-out { to { opacity: 0; transform: scale(.97); } }
+  @keyframes peek-in { from { opacity: 0; transform: scale(.35); clip-path: circle(0 at var(--ox) var(--oy)); } 60% { clip-path: circle(150% at var(--ox) var(--oy)); } }
+  @keyframes peek-out { to { opacity: 0; transform: scale(.92); } }
+  @keyframes leg-in { from { opacity: 0; transform: translateY(-.4rem) scale(.9); } }
+  @keyframes name-in { from { transform: translateY(-.35rem) scale(.86); } }
+  @keyframes tip-in { from { opacity: 0; scale: .8; } }
+  @keyframes vt-in { from { opacity: 0; transform: translateX(3rem); } }
+  @keyframes vt-out { to { opacity: 0; transform: translateX(2rem); } }
+}

@@ -36,6 +36,10 @@ Su Android la cartella si sceglie con il selettore di sistema. Safe non si colle
 - **Nextcloud**: la sua app compare nel selettore; funziona bene.
 - **Google Drive, Dropbox, OneDrive**: compaiono nel selettore, ma le loro app su Android non tengono una copia sempre aggiornata. Le modifiche fatte sugli altri dispositivi possono arrivare con qualche minuto di ritardo; se due dispositivi cambiano la stessa voce nel frattempo, la versione che perde resta come "copia in conflitto". Per l'uso di ogni giorno meglio Syncthing o il server.
 
+**Se usi Google Drive o un altro cloud**, controlla nella sua app che possa caricare anche senza Wi-Fi e che ci sia spazio: altrimenti sugli altri dispositivi arrivano le cartelle vuote e i file restano fermi sul telefono, senza che Safe possa accorgersene.
+
+**Safe non aspetta la rete.** Tiene sul telefono una copia dei file cifrati della cartella e lavora su quella; un filo a parte porta fuori le modifiche e rilegge la cartella ogni 30 secondi. Se la rete manca, le modifiche restano in coda e partono dopo, anche se nel frattempo chiudi l'app.
+
 Su un nuovo telefono si sceglie la cartella dove c'è già il caveau: Safe chiede la password principale e la chiave segreta, poi scarica tutto. Da **Impostazioni > Sincronizzazione** si cambia cartella o si smette: il caveau resta sul telefono.
 
 ## Cosa fa l'app

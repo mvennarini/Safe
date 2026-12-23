@@ -3,7 +3,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import type { AddressInfo } from "node:net";
-import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Store } from "../server/db.ts";
@@ -137,6 +137,22 @@ test("la cartella scelta: vuota o gia' di Safe si usa com'e', altrimenti dentro 
   const d = mkdtempSync(join(tmpdir(), "safe-scelta-")); cleanup.push(() => rmSync(d, { recursive: true, force: true }));
   assert.equal(resolve(d), d);
   writeFileSync(join(d, "foto.jpg"), "x"); assert.equal(resolve(d), join(d, "Safe"));
+  mkdirSync(join(d, "persona")); assert.equal(resolve(d), d, "ha gia' le cartelle di un caveau: manca solo il segno");
+});
+test("un caveau arrivato a meta' (prima le cartelle, poi i file): si aspetta, non se ne fa un altro", async () => {
+  const src = mkdtempSync(join(tmpdir(), "safe-cartella-")), dst = mkdtempSync(join(tmpdir(), "safe-cartella-")); cleanup.push(() => { for (const d of [src, dst]) rmSync(d, { recursive: true, force: true }); });
+  const a = await mac(src), me = await register(a), x = crypto.randomUUID(); await put(a, me.vault, x, 0, pad("uno")); a.folder!.now();
+  // la versione di prima, davanti alle sole cartelle, aveva fatto una sottocartella "Safe" col suo segno: non deve vincere
+  for (const k of ["persona", "casseforti", "Safe"]) mkdirSync(join(dst, k)); writeFileSync(join(dst, "Safe", "safe.json"), JSON.stringify({ app: "Safe", id: "altra" }));
+  const b = await mac(dst); assert.equal(b.folder!.state().error, "incompleta"); assert.equal(b.folder!.state().path, dst); assert.ok(!existsSync(join(dst, "safe.json"))); assert.deepEqual(readdirSync(join(dst, "Safe")), ["safe.json"]);
+  cpSync(join(src, "persona"), join(dst, "persona"), { recursive: true }); b.folder!.now(); assert.equal(b.folder!.state().error, "incompleta", "manca ancora il segno");
+  cpSync(src, dst, { recursive: true }); b.folder!.now(); assert.equal(b.folder!.state().error, null); assert.equal((await items(b)).size, 1);
+  assert.equal(JSON.parse(readFileSync(join(dst, "safe.json"), "utf8")).id, JSON.parse(readFileSync(join(src, "safe.json"), "utf8")).id);
+});
+test("il segno perso davvero: con la persona al suo posto, dopo un po' si rimette", async () => {
+  const src = mkdtempSync(join(tmpdir(), "safe-cartella-")); cleanup.push(() => rmSync(src, { recursive: true, force: true }));
+  const a = await mac(src), me = await register(a); await put(a, me.vault, crypto.randomUUID(), 0, pad("uno")); a.folder!.now(); a.folder!.stop(); rmSync(join(src, "safe.json"));
+  const b = await mac(); const f = replicate(b.store, src, () => {}, 0); f.now(); f.stop(); assert.equal(f.state().error, null); assert.ok(existsSync(join(src, "safe.json"))); assert.equal((await items(b)).size, 1);
 });
 
 /** Due Mac con lo stesso caveau, una voce, un allegato e una cassaforte in piu' con la sua voce. */

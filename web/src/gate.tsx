@@ -5,10 +5,10 @@ import * as safe from "./engine.ts";
 import { Door, type Mood } from "./door.ts";
 import { liveCav } from "./caveau.ts";
 import { t } from "./i18n.ts";
-import { APP, BIO, DEVICE, LOCAL, publicOrigin } from "./app.ts";
+import { APP, BIO, DEVICE, folderName, LOCAL, native, publicOrigin } from "./app.ts";
 import { supported } from "./passkey.ts";
 import { download, guesses, MASTER_MIN } from "./util.ts";
-import { Btn, CopyBtn, Decode, DotCtx, Field, Notice, OtpInput, Qr, Strength, Title, useAction, useSafe, Wordmark } from "./ui.tsx";
+import { Btn, CopyBtn, Decode, DotCtx, Field, Icon, Notice, OtpInput, Qr, Strength, Title, useAction, useSafe, Wordmark } from "./ui.tsx";
 
 /** La prima richiesta automatica, all'apertura dell'app: una volta sola per pagina. */
 let autoDone = false; // e solo nei primi secondi dopo l'apertura: un caveau creato e poi bloccato aspetta il clic
@@ -138,8 +138,29 @@ export function NewPassword({ title, hints, busy, error, go, plain }: { title?: 
 }
 
 // ---------- iscrizione ----------
+/** Con una cartella sincronizzata, "crea il caveau" compare anche quando il caveau c'e' gia' ma la cartella e' sbagliata o non e' ancora
+ *  scaricata (23/12/2026, il PC della mamma di Michele): qui lo si dice, e quando il caveau arriva si passa da soli all'accesso. */
+function useFolder(idle: boolean) {
+  const [f, setF] = useState<{ path: string; error: string | null; here: boolean } | null>(null), quiet = useRef(idle); quiet.current = idle;
+  useEffect(() => {
+    if (!LOCAL) return;
+    let on = true; const look = async () => { try { const { folder } = await safe.call("GET", "/cartella"), here = !!folder && !(await safe.call("GET", "/stato")).setup; if (!on) return; if (here && quiet.current) return location.reload(); setF(folder ? { path: folder.path, error: folder.error, here } : null); } catch { /* si riprova */ } };
+    void look(); const i = setInterval(look, 4000); return () => { on = false; clearInterval(i); };
+  }, []);
+  return f;
+}
+function FolderNotice({ f }: { f: { path: string; error: string | null; here: boolean } }) {
+  const { busy, run } = useAction(), name = folderName(f.path);
+  return <div className="notice notice--info" role="status"><Icon name="folder" size={18} /><div>{f.here ? t(`Il caveau è arrivato in ${name}. Non serve crearne un altro.`, `The vault has arrived in ${name}. No need to create another one.`)
+    : f.error === "incompleta" ? t(`In ${name} ci sono le cartelle ma mancano ancora dei file. Tieni aperta Safe sull'altro dispositivo e aspetta. Se non arrivano, controlla che il servizio (Google Drive, iCloud...) abbia ancora spazio libero e, sul telefono, che non carichi solo con il Wi-Fi.`, `${name} has the folders but some files are still missing. Keep Safe open on the other device and wait. If they do not arrive, check that the service (Google Drive, iCloud...) still has free space and, on the phone, that it does not upload over Wi-Fi only.`)
+    : f.error ? t(`La cartella ${name} non risponde: ${f.error}`, `The folder ${name} is not responding: ${f.error}`)
+    : t(`In ${name} non c'è ancora nessun caveau. Se ne hai già uno su un altro dispositivo non crearne uno nuovo: aspetta che la cartella finisca di scaricarsi, o scegli quella giusta.`, `There is no vault in ${name} yet. If you already have one on another device, do not create a new one: wait for the folder to finish downloading, or choose the right one.`)}
+    <div className="row">{f.here ? <Btn sm onClick={() => location.reload()}>{t("Apri", "Open")}</Btn> : <Btn sm icon="folder" busy={busy} onClick={() => void run(() => native("cartella-scegli"))}>{t("Cambia cartella", "Change folder")}</Btn>}</div></div></div>;
+}
+
 function Register({ work }: { work: Work }) {
   const s = useSafe(), setup = s.phase === "setup", [f, setF] = useState({ code: "", name: "", email: "", password: "", again: "" }), [reg, setReg] = useState<safe.Registration | null>(s.rebuild?.reg ?? null), [wrong, setWrong] = useState(0);
+  const folder = useFolder(!f.name && !f.password);
   const [done, setDone] = useState<{ codes: string[]; secretKey: string; kit: string | null } | null>(null), { busy, error, setError, run } = useAction(), on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   if (done) return <Saved title={t("Salva questo foglio", "Save this sheet")} {...done} codes={LOCAL ? null : done.codes} email={LOCAL ? "" : reg?.email ?? f.email} />;
   if (reg) return (
@@ -159,9 +180,12 @@ function Register({ work }: { work: Work }) {
     // nell'app non c'e' un secondo fattore da impostare: si crea tutto subito
     void run(() => work(async () => { const r = await safe.registerBegin(f); if (LOCAL) { const d = await safe.registerFinish(r, ""); setDone({ ...d, codes: [] }); } else setReg(r); }));
   };
+  // un caveau arrivato a meta': niente modulo, crearne un altro sarebbe l'errore
+  if (LOCAL && folder?.error === "incompleta") return <div className="gate__form"><Head title={t("Il tuo caveau sta arrivando", "Your vault is on its way")}>{t("Appena i file ci sono tutti, qui compare l'accesso.", "As soon as all the files are here, you can sign in.")}</Head><FolderNotice f={folder} /></div>;
   if (LOCAL) return (
     <form className="gate__form" onSubmit={submit(go)}>
       <Head title={t("Crea il tuo caveau", "Create your vault")}>{t(`Vive su questo ${DEVICE}, cifrato. Lo apri solo tu, con la password principale.`, `It lives on this ${DEVICE}, encrypted. Only you can open it, with your master password.`)}</Head>
+      {folder ? <FolderNotice f={folder} /> : null}
       <Field label={t("Come ti chiami", "Your name")} required maxLength={80} autoComplete="name" autoCapitalize="words" autoFocus value={f.name} onChange={on("name")} />
       <div><Field label={t("Password principale", "Master password")} type="password" required autoComplete="new-password" value={f.password} onChange={on("password")} /><Strength value={f.password} hints={[f.name]} /></div>
       <Field label={t("Ripeti la password", "Repeat password")} type="password" required autoComplete="new-password" value={f.again} onChange={on("again")} />

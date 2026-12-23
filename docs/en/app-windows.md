@@ -25,7 +25,7 @@ The first time you open the app, it asks where the vault lives. You can change t
 | **With a folder** | One person, several devices | A synced folder: OneDrive, Google Drive, Dropbox, iCloud for Windows, a network drive |
 | **With your Safe server** | Families and groups | A Safe server that is already installed ([Installation](installazione.md)) |
 
-The modes work as they do on the Mac. The folder is compatible with the Mac app's: a vault can be on a Mac and a PC at the same time, if both use the same synced folder.
+The modes work as they do on the Mac. The folder is compatible with the Mac app's: a vault can be on a Mac and a PC at the same time, if both use the same synced folder. Choose the folder that holds `safe.json`, `persona` and `casseforti`: if the files are still arriving Safe waits, and you can always change folder from the first screen.
 
 ## Where the data is
 

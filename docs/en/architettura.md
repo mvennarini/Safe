@@ -37,7 +37,7 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `server/api.ts` | All API routes, permissions, quotas, the activity log |
 | `server/db.ts` | Schema, migrations, SQLite access |
 | `server/secure.ts` | TOTP, HMAC, encryption of 2FA secrets, attempt limits |
-| `server/cartella.ts` | Mac app only: copies the vault to a synced folder and reads it back, with three-way merge and conflicting copies |
+| `server/cartella.ts` | Apps only: copies the vault to a synced folder and reads it back, with three-way merge and conflicting copies |
 | `server/ponte.ts` | Mac app only, server mode: serves the app's interface and forwards `/api` to the chosen server |
 | `web/src/import.ts` | Import from other managers: recognises the format from the content and turns it into items |
 | `web/src/siti.ts` | When an item is valid for a site: same owner, `https` and `http` |
@@ -61,6 +61,8 @@ In the diagram: interfaccia = user interface; chiavi, sync, coda = keys, sync, q
 | `web/src/autofill.ts` | AutoFill in the apps: sends the login items to the app to be sealed (`riempimento`), reads its state, receives the passwords to save offered by the system |
 | `web/src/comodo.tsx` | In the apps, after signing in: offers face or fingerprint unlock, then AutoFill |
 | `mac/Sources/Safe/Riempimento.swift`, `mac/Estensione/` | AutoFill on Mac, iPhone and iPad: list sealed by the Secure Enclave in the app group, "Riempimento" extension |
+| `web/src/ritmo.ts` | How often and how densely to draw: on phones the vault at rest halves its frames, and stops if the phone cannot keep up |
+| `android/.../Specchio.kt`, `Cartella.kt` | Synced folder on Android: a local copy with its own queue, so the core never waits for the network |
 | `android/.../Riempimento.kt`, `ServizioRiempimento.kt`, `SceltaRiempimento.kt` | AutoFill on Android: list sealed by the Keystore, autofill service, choice with the fingerprint |
 | `mac/` | The Mac app in Swift: window, starting the internal server, Touch ID, menus. See [The Mac app](app-mac.md) |
 | `web/src/i18n.ts` | Italian and English |

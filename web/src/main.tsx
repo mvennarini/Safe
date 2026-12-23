@@ -17,6 +17,7 @@ import { Gate } from "./gate.tsx";
 import { Items, newWith } from "./items.tsx";
 import { Library } from "./library.tsx";
 import { cipher } from "./cipher.ts";
+import { touch } from "./ritmo.ts";
 import { Admin, ConfirmHost, openSettings, Settings, Shared } from "./pages.tsx";
 import { Health } from "./health.tsx";
 
@@ -38,7 +39,7 @@ function App() {
   const s = useSafe(), open = s.phase === "open", [opening, setOpening] = useState(false), was = useRef(false);
   // la porta resta montata il tempo di aprirsi, sopra l'app che sta gia' comparendo
   useLayoutEffect(() => { if (open && !was.current) { setOpening(true); const h = setTimeout(() => setOpening(false), 1750); was.current = true; return () => clearTimeout(h); } if (!open) { was.current = false; setOpening(false); } }, [open]);
-  useEffect(() => { let x = innerWidth / 2, y = innerHeight / 3, tx = x, ty = y, raf = 0; const spot = () => document.querySelector<HTMLElement>(".amb__spot")?.style, tick = () => { x += (tx - x) * .08; y += (ty - y) * .08; const r = spot(); if (r) r.transform = `translate3d(${x}px, ${y}px, 0)`; raf = Math.abs(tx - x) + Math.abs(ty - y) > .5 ? requestAnimationFrame(tick) : 0; }; const mv = (e: PointerEvent) => { tx = e.clientX; ty = e.clientY; spot()?.setProperty("--so", "1"); if (!raf) raf = requestAnimationFrame(tick); }; addEventListener("pointermove", mv, { passive: true }); return () => { removeEventListener("pointermove", mv); cancelAnimationFrame(raf); }; }, []);
+  useEffect(() => { if (touch()) return; /* la luce segue il puntatore: col dito non serve */ let x = innerWidth / 2, y = innerHeight / 3, tx = x, ty = y, raf = 0; const spot = () => document.querySelector<HTMLElement>(".amb__spot")?.style, tick = () => { x += (tx - x) * .08; y += (ty - y) * .08; const r = spot(); if (r) r.transform = `translate3d(${x}px, ${y}px, 0)`; raf = Math.abs(tx - x) + Math.abs(ty - y) > .5 ? requestAnimationFrame(tick) : 0; }; const mv = (e: PointerEvent) => { tx = e.clientX; ty = e.clientY; spot()?.setProperty("--so", "1"); if (!raf) raf = requestAnimationFrame(tick); }; addEventListener("pointermove", mv, { passive: true }); return () => { removeEventListener("pointermove", mv); cancelAnimationFrame(raf); }; }, []);
   // bloccando la porta compare sopra l'app (sfocata), si chiude e poi resta: e' la stessa dello sblocco
   const [closing, setClosing] = useState(false);
   useEffect(() => { safe.onLock(() => new Promise<void>((res) => { document.documentElement.classList.add("is-locking"); setClosing(true); const t = setTimeout(res, 3000); addEventListener("porta-chiusa", () => { clearTimeout(t); res(); }, { once: true }); })); return () => safe.onLock(null); }, []);

@@ -3,7 +3,7 @@ import { checkNow, DOWNLOAD, setUpdates, UPDATES, useUpdate, VERSION } from "./u
 import { AllEvents, Latest, merge, More, type Event } from "./activity.tsx";
 import { NotifyRow } from "./notices.tsx";
 import { APPLE, AUTOFILL, autofillState, openAutofillSettings, refreshAutofill, type AutofillState } from "./autofill.ts";
-import { APP, APP_CARD, BIO, BIO_TITLE, BIO_WITH, DEVICE, LOCAL, native } from "./app.ts";
+import { APP, APP_CARD, BIO, BIO_TITLE, BIO_WITH, DEVICE, folderName, LOCAL, native } from "./app.ts";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { idHash } from "../../core/crypto.ts";
 import * as safe from "./engine.ts";
@@ -87,18 +87,19 @@ function AutofillCard() {
 }
 /** La cartella sincronizzata dell'app: iCloud Drive, Google Drive, Dropbox o un disco di rete portano il caveau sugli altri dispositivi. */
 function FolderCard() {
-  const [f, setF] = useState<{ path: string; error: string | null; at: number; bad?: number } | null | undefined>(undefined), { busy, error, run } = useAction();
+  const [f, setF] = useState<{ path: string; error: string | null; at: number; bad?: number; kit?: boolean } | null | undefined>(undefined), { busy, error, run } = useAction();
   useEffect(() => { const get = () => void safe.call("GET", "/cartella").then((r) => setF(r.folder)).catch(() => setF(null)); get(); const i = setInterval(get, 5000); return () => clearInterval(i); }, []);
   if (f === undefined) return null;
-  const where = (p: string) => p.replace(/^\/@cartella/, APP?.folderLabel ?? "Cartella").replace(/^.*\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/private\/var\/mobile\/Library\/.*?\/File Provider Storage\/?/, "").replace(/^\/Users\/[^/]+\/Library\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/Users\/[^/]+\/Library\/CloudStorage\/([^/]+)/, (_, x: string) => x.replace(/-.*$/, "")).replace(/^\/Users\/[^/]+/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+\\/, "");
   const status = !f ? t(`Il caveau vive solo su questo ${DEVICE}. Scegli una cartella di iCloud Drive, Google Drive o Dropbox per averlo anche sugli altri tuoi dispositivi.`, `The vault lives only on this ${DEVICE}. Choose an iCloud Drive, Google Drive or Dropbox folder to have it on your other devices too.`)
     : f.error === "altro" ? t("Questa cartella contiene un altro caveau: niente è stato copiato. Scegline un'altra.", "This folder holds another vault: nothing was copied. Choose another one.")
     : f.error === "vuota" ? t(`La cartella è vuota, è stata spostata o ne hai scelta una nuova: qui non è stato cancellato niente. Rimettila al suo posto, oppure riempila di nuovo da questo ${DEVICE}.`, `The folder is empty, was moved, or you chose a new one: nothing was deleted here. Put it back, or fill it again from this ${DEVICE}.`)
+    : f.error === "incompleta" ? t("Nella cartella mancano ancora dei file: Safe aspetta che arrivino tutti. Se non arrivano, controlla che il servizio abbia spazio libero e, sul telefono, che non carichi solo con il Wi-Fi.", "Some files are still missing from the folder: Safe is waiting for all of them. If they do not arrive, check that the service has free space and, on the phone, that it does not upload over Wi-Fi only.")
     : f.error ? t(`La cartella non risponde: ${f.error}`, `The folder is not responding: ${f.error}`)
-    : t(`Sincronizzato ${f.at ? ago(f.at) : ""}. Nella cartella ci sono solo dati cifrati.${f.bad ? ` File che ora non si leggono: ${f.bad}, si riprova da soli.` : ""}`, `Synced ${f.at ? ago(f.at) : ""}. The folder holds only encrypted data.${f.bad ? ` Files that cannot be read now: ${f.bad}, retried automatically.` : ""}`);
+    : t(`Cartella aggiornata ${f.at ? ago(f.at) : ""}. Agli altri dispositivi la porta il servizio che la sincronizza, con i suoi tempi. Dentro ci sono solo dati cifrati.${f.bad ? ` File che ora non si leggono: ${f.bad}, si riprova da soli.` : ""}`, `Folder updated ${f.at ? ago(f.at) : ""}. The service that syncs it carries it to your other devices, in its own time. It holds only encrypted data.${f.bad ? ` Files that cannot be read now: ${f.bad}, retried automatically.` : ""}`);
   return <section className="card"><h2>{t("Sincronizzazione", "Sync")}</h2>
-    <div className="set"><div><b>{f ? where(f.path) : t(`Solo questo ${DEVICE}`, `This ${DEVICE} only`)}</b><p className="muted small">{error || status}</p></div>
+    <div className="set"><div><b>{f ? folderName(f.path) : t(`Solo questo ${DEVICE}`, `This ${DEVICE} only`)}</b><p className="muted small">{error || status}</p></div>
       <div className="row">{f?.error === "vuota" ? <Btn sm busy={busy} onClick={() => void run(async () => setF((await safe.call("POST", "/cartella/riparti", {})).folder))}>{t("Riempila di nuovo", "Fill it again")}</Btn> : null}{f ? <Btn sm kind="danger" busy={busy} onClick={() => void run(() => native("cartella-togli"))}>{t("Smetti", "Stop")}</Btn> : null}<Btn sm icon="folder" busy={busy} onClick={() => void run(() => native("cartella-scegli"))}>{f ? t("Cambia", "Change") : t("Scegli la cartella", "Choose folder")}</Btn></div></div>
+    {f?.kit ? <Notice>{t("Nella cartella c'è il foglio di recupero (safe-kit). Chi entra nel tuo spazio cloud troverebbe insieme il caveau e le chiavi per aprirlo: spostalo altrove, per esempio su carta o su una chiavetta, e svuota il cestino del servizio.", "The recovery sheet (safe-kit) is in this folder. Anyone who gets into your cloud storage would find the vault together with the keys to open it: move it elsewhere, for example on paper or a USB stick, and empty the service's bin.")}</Notice> : null}
     {f ? null : <p className="muted small">{t("Sull'altro dispositivo installa Safe, scegli la stessa cartella ed entra con la password e la chiave segreta.", "On the other device install Safe, choose the same folder and sign in with your password and secret key.")}</p>}
   </section>;
 }

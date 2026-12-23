@@ -18,6 +18,7 @@ import android.os.Looper
 import android.os.PersistableBundle
 import android.provider.Settings.Global
 import android.util.Base64
+import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
@@ -31,6 +32,7 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebMessageCompat
 import androidx.webkit.WebViewCompat
@@ -124,8 +126,24 @@ class MainActivity : Activity() {
     val port = settings.port(m); val base = "http://127.0.0.1:$port"; val data = settings.data(m)
     val cfg = JSONObject().put("url", base).put("token", token).put("data", data.path).put("dist", dist().path).put("version", version())
     if (m == Mode.SERVER) { val s = settings.server ?: return showSetup(); cfg.put("remote", s); proxy = Proxy(s, data) }
-    cartella = null
-    if (m == Mode.LOCALE) settings.folder?.let { u -> Cartella(this, Uri.parse(u)).takeIf { it.usable() }?.let { cartella = it; cfg.put("folder", Cartella.ROOT) } }
+    val u = if (m == Mode.LOCALE) settings.folder else null
+    if (u == null) { if (m == Mode.LOCALE) File(data, "specchio").deleteRecursively(); return start(cfg, port, base) }
+    // la cartella si legge fuori dal filo principale; la prima volta si aspetta, poi c'e' gia' la copia dell'ultima volta
+    var with = false; lateinit var c: Cartella
+    c = Cartella(this, Uri.parse(u), File(data, "specchio")) { main.post { if (cartella === c && engine != null) { if (with) engine?.wake() else if (c.ready) launch(m) } } }
+    cartella = c
+    fun go() { with = c.ready; if (with) cfg.put("folder", Cartella.ROOT); start(cfg, port, base) }
+    if (c.ready) go() else waiting(getString(R.string.folder_reading))
+    c.open { main.post { if (cartella === c && engine == null) go() } }
+  }
+  private var notice: TextView? = null
+  private fun waiting(text: String?) {
+    notice?.let { root.removeView(it) }; notice = null
+    if (text != null) { web?.let { root.removeView(it); it.destroy() }; web = null
+      notice = TextView(this).apply { this.text = text; setTextColor(0xFFB9BDBD.toInt()); textSize = 16f; gravity = Gravity.CENTER; setPadding(64, 64, 64, 64) }.also { root.addView(it, FrameLayout.LayoutParams(-1, -1)) } }
+  }
+  private fun start(cfg: JSONObject, port: Int, base: String) {
+    val m = mode
     val e = Engine(this, cartella); engine = e
     e.respond = { id, kind, d -> deliver(id, kind, d) }
     e.onGone = { main.post { if (engine === e) launch(m) } }
@@ -133,7 +151,7 @@ class MainActivity : Activity() {
       if (engine !== e) return@start
       if (err != null) return@start failed(getString(R.string.core_not_started, err))
       try { startListener(port) } catch (x: Exception) { return@start failed(getString(R.string.port_busy)) }
-      openWeb(base)
+      waiting(null); openWeb(base)
     }
   }
   private fun version() = packageManager.getPackageInfo(packageName, 0).versionName ?: "0"
@@ -386,13 +404,15 @@ class MainActivity : Activity() {
   private fun shutdown() {
     listener?.stop(); listener = null
     engine?.stop(); engine = null; proxy = null
+    cartella?.close(); cartella = null; waiting(null)
     for (r in replies.values) r.cancel(); replies.clear()
   }
 
   // ---------- primo piano e sfondo ----------
-  override fun onStop() { super.onStop(); away = System.currentTimeMillis() }
+  override fun onStop() { super.onStop(); away = System.currentTimeMillis(); cartella?.front = false }
   override fun onStart() {
     super.onStart()
+    cartella?.let { it.front = true; it.poke() }
     if (!ready || away == 0L) return
     // Android puo' aver chiuso la porta mentre l'app era ferma: si riapre sulla stessa, cosi' la pagina non cambia indirizzo
     if (listener?.running != true) {

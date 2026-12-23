@@ -31,3 +31,5 @@ export async function native<T = unknown>(op: string, data?: Record<string, unkn
   if (g.safeNative) return (await g.safeNative({ op, ...data })) as T;
   throw new Error("Funzione disponibile solo nell'app.");
 }
+/** Il nome da mostrare per la cartella sincronizzata: il servizio e la cartella, senza il percorso intero. */
+export const folderName = (p: string) => p.replace(/^\/@cartella/, APP?.folderLabel ?? "Cartella").replace(/^.*\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/private\/var\/mobile\/Library\/.*?\/File Provider Storage\/?/, "").replace(/^\/Users\/[^/]+\/Library\/Mobile Documents\/com~apple~CloudDocs/, "iCloud Drive").replace(/^\/Users\/[^/]+\/Library\/CloudStorage\/([^/]+)/, (_, x: string) => x.replace(/-.*$/, "")).replace(/^\/Users\/[^/]+/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+\\/, "");

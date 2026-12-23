@@ -1,4 +1,5 @@
 // La cassaforte: elenco animato, scheda di una voce, modifica e condivisione.
+import { touch } from "./ritmo.ts";
 import { flushSync } from "react-dom";
 import { useDeferredValue, useEffect, useLayoutEffect, memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { openSealed } from "./cifra.tsx";
@@ -597,7 +598,7 @@ export function Editor({ start, close, types }: { start: { id: string | null; da
 const ABC = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
 export const letterOf = (e: Entry) => { const c = (e.data.title || "").normalize("NFD").replace(/\p{M}/gu, "").trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
 /** Cambio di disposizione (elenco pieno <-> elenco e scheda) con una transizione di vista, dove il browser la sa fare. */
-function morph(f: () => void) { if (!document.startViewTransition) return f(); document.documentElement.classList.add("vt-vault"); const v = document.startViewTransition(() => flushSync(f)); v.ready.catch(() => {}); void v.finished.finally(() => document.documentElement.classList.remove("vt-vault")); }
+function morph(f: () => void) { if (!document.startViewTransition || touch()) return f(); /* al tocco basta l'entrata della scheda (detail-in): fotografare la pagina costa troppo ai telefoni economici */ document.documentElement.classList.add("vt-vault"); const v = document.startViewTransition(() => flushSync(f)); v.ready.catch(() => {}); void v.finished.finally(() => document.documentElement.classList.remove("vt-vault")); }
 /** Le lettere a destra: un clic salta alla lettera, trascinando ci si scorre sopra come sul telefono. */
 function Alpha({ list, shown }: { list: React.RefObject<HTMLUListElement | null>; shown: Entry[] }) {
   const has = useMemo(() => new Set(shown.map(letterOf)), [shown]), [on, setOn] = useState<string | null>(null), drag = useRef(false), [top, setTop] = useState(0), anim = useRef(0), moved = useRef(false);

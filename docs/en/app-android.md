@@ -36,6 +36,10 @@ On Android the folder is chosen with the system picker. Safe does not connect to
 - **Nextcloud**: its app appears in the picker; it works well.
 - **Google Drive, Dropbox, OneDrive**: they appear in the picker, but their Android apps do not keep an always up-to-date copy. Changes made on other devices may arrive a few minutes late; if two devices change the same item in the meantime, the losing version is kept as a "conflicting copy". For everyday use, Syncthing or the server is better.
 
+**If you use Google Drive or another cloud**, check in its app that it may upload without Wi-Fi and that there is space left: otherwise the other devices receive empty folders while the files stay on the phone, and Safe has no way to notice.
+
+**Safe does not wait for the network.** It keeps a copy of the folder's encrypted files on the phone and works on that; a separate thread sends changes out and re-reads the folder every 30 seconds. Without a network the changes stay queued and leave later, even if you close the app in the meantime.
+
 On a new phone you choose the folder that already holds the vault: Safe asks for the master password and the secret key, then downloads everything. From **Settings > Sync** you can change folder or stop syncing: the vault stays on the phone.
 
 ## What the app does

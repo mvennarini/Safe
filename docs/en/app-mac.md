@@ -97,6 +97,12 @@ For each file it remembers the last version the Mac and the folder agreed on. Fr
 
 **Files not downloaded yet.** With "Optimise Mac Storage", iCloud may leave only a placeholder in the folder. Safe asks macOS to download the file and reads it on the next round.
 
+**If the folder has only half arrived.** Services often bring the folders first and the files later. If the folder you chose already has a vault's folders but `safe.json` is missing, Safe does not create another one: it says **Your vault is on its way**, and once the files are there it moves on to signing in by itself. If the folder is empty it says so above **Create your vault**: if you already have one on another device, wait or press **Change folder**.
+
+**The recovery sheet does not belong in the folder.** If `safe-kit.txt` ends up there, anyone who gets into your cloud storage finds the vault together with the keys to open it. Safe points it out in **Settings > Sync**, but does not touch the file: move it to paper or a USB stick, then empty the service's bin.
+
+**"Folder updated"** means Safe has written and read the folder. Carrying it to your other devices is up to the service that syncs it, and Safe cannot know how far it has got.
+
 **A folder from another vault** is never mixed with yours. If you choose a folder that contains someone else's vault, Safe does not read or write anything, and says so in the settings.
 
 **Password changed or kit used on one Mac.** The other Macs receive the change: the old password no longer opens them. After the recovery kit, the secret key changes too. On the other Macs you get back in from **Can't get in?** with the new password and the new secret key.

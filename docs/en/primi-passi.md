@@ -29,7 +29,7 @@ On a device that is already connected, the secret key is remembered: to unlock S
    - the **recovery kit** (only for the first administrator): a second code in the same format, which lets you back in if you forget your password;
    - **10 backup codes** in the form `XXXX-XXXX-XXXX`, to use instead of the 6 digits if you lose your phone.
 
-   You can download the sheet as `safe-kit.txt` or print it. Keep it off this computer: printed in a drawer, or in a safe place other than Safe itself. Tick "I have saved it somewhere safe" and press "Open Safe".
+   You can download the sheet as `safe-kit.txt` or print it. Keep it off this computer: printed in a drawer, or in a safe place other than Safe itself, never in the synced folder that holds the vault. Tick "I have saved it somewhere safe" and press "Open Safe".
 
 The account creation process is valid for 30 minutes: if too much time passes between the first step and the 2FA code, Safe asks you to start over.
 

@@ -25,7 +25,7 @@ Alla prima apertura l'app chiede dove vive il caveau. Si cambia in seguito da **
 | **Con una cartella** | Una persona, più dispositivi | Una cartella sincronizzata: OneDrive, Google Drive, Dropbox, iCloud per Windows, un disco di rete |
 | **Con il tuo server Safe** | Famiglie e gruppi | Un server Safe già installato ([Installazione](installazione.md)) |
 
-Le modalità funzionano come sul Mac. La cartella è compatibile con quella dell'app per Mac: un caveau può stare su un Mac e su un PC insieme, scegliendo la stessa cartella sincronizzata.
+Le modalità funzionano come sul Mac. La cartella è compatibile con quella dell'app per Mac: un caveau può stare su un Mac e su un PC insieme, scegliendo la stessa cartella sincronizzata. Scegli la cartella che contiene `safe.json`, `persona` e `casseforti`: se i file stanno ancora arrivando Safe aspetta, e dalla prima schermata puoi sempre cambiare cartella.
 
 ## Dove stanno i dati
 

@@ -215,6 +215,17 @@ If macOS says the developer cannot be verified, open it with a right-click and t
 **On the other Mac I do not see the items from the folder.**
 Check in **Settings > Sync** that both Macs use the same folder and that the service (iCloud, Google Drive) has finished downloading it. Safe checks the folder every 30 seconds and on every change.
 
+**On my second device Safe asks me to create the vault, but I already have one.**
+Do not create another: either the folder is not the right one, or it has not fully arrived. The folder you choose must hold `safe.json`, a file inside `persona` and one inside `casseforti`.
+
+- If the folders are there but empty, the files are stuck on the other device. On a phone, open the service's app (Google Drive, Dropbox...) and check that it does not upload over Wi-Fi only and that there is space left.
+- If all the files are there, you chose another folder: press **Change folder**.
+
+Meanwhile do not uninstall Safe from the device where the vault opens: until the files have arrived, the only copy is there.
+
+**Safe is slow on my phone.**
+Since 0.1.13 the backgrounds on phones are still and have no blur, and on Android the synced folder is read without stopping the app. If it is still slow, update **Android System WebView** and Chrome from the Play Store.
+
 **Can I use the API from a script?**
 It is not supported: the API serves the app and may change. See [Architecture](architettura.md).
 

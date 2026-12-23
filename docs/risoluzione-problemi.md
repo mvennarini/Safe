@@ -215,6 +215,17 @@ Se macOS dice che lo sviluppatore non è verificato, aprila con clic destro e po
 **Sull'altro Mac non vedo le voci della cartella.**
 Controlla in **Impostazioni > Sincronizzazione** che i due Mac usino la stessa cartella e che il servizio (iCloud, Google Drive) l'abbia finita di scaricare. Safe confronta la cartella ogni 30 secondi e a ogni modifica.
 
+**Sul secondo dispositivo Safe mi chiede di creare il caveau, ma ce l'ho già.**
+Non crearne un altro: la cartella non è quella giusta, o non è ancora arrivata tutta. Nella cartella scelta devono esserci `safe.json`, un file dentro `persona` e uno dentro `casseforti`.
+
+- Se le cartelle ci sono ma sono vuote, i file sono fermi sull'altro dispositivo. Su un telefono apri l'app del servizio (Google Drive, Dropbox...) e controlla che non carichi solo con il Wi-Fi e che ci sia spazio.
+- Se i file ci sono tutti, hai scelto un'altra cartella: premi **Cambia cartella**.
+
+Intanto non disinstallare Safe dal dispositivo dove il caveau si apre: finché i file non sono arrivati, l'unica copia è lì.
+
+**Safe è lento sul mio telefono.**
+Dalla 0.1.13 sui telefoni gli sfondi sono fermi e senza sfocature, e su Android la cartella sincronizzata si legge senza fermare l'app. Se è ancora lento, aggiorna **Android System WebView** e Chrome dal Play Store.
+
 **Posso usare l'API da uno script?**
 Non è prevista: l'API serve l'app e può cambiare. Vedi [Architettura](architettura.md).
 

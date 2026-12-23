@@ -8,6 +8,8 @@
   <string name="bio_use_password">Use password</string>
   <string name="bio_unavailable">Fingerprint unlock is not available on this phone.</string>
   <string name="folder">Folder</string>
+  <string name="folder_reading">Reading the synced folder. The first time can take a minute.</string>
+  <string name="folder_loading">the folder is still loading, retrying shortly</string>
   <string name="core_not_loaded">the core did not load</string>
   <string name="core_not_started">Safe\'s core cannot start: %1$s</string>
   <string name="port_busy">Safe\'s port on this phone is being used by another app. Close Safe and open it again.</string>

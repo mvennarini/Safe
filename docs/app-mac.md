@@ -97,6 +97,12 @@ Per ogni file si ricorda l'ultima versione messa d'accordo fra il Mac e la carte
 
 **File non ancora scaricati.** Con "Ottimizza spazio del Mac", iCloud può lasciare nella cartella solo un segnaposto. Safe chiede a macOS di scaricare il file e lo legge al giro successivo.
 
+**Se la cartella è arrivata a metà.** I servizi portano spesso prima le cartelle e poi i file. Se la cartella scelta ha già quelle di un caveau ma manca `safe.json`, Safe non ne crea un altro: dice **Il tuo caveau sta arrivando**, e quando i file ci sono passa da solo all'accesso. Se la cartella è vuota lo scrive sopra **Crea il tuo caveau**: se ne hai già uno su un altro dispositivo, aspetta o premi **Cambia cartella**.
+
+**Il foglio di recupero non va nella cartella.** Se `safe-kit.txt` finisce lì, chi entra nel tuo spazio cloud trova insieme il caveau e le chiavi per aprirlo. Safe lo segnala in **Impostazioni > Sincronizzazione**, ma non tocca il file: spostalo su carta o su una chiavetta, poi svuota il cestino del servizio.
+
+**"Cartella aggiornata"** vuol dire che Safe ha scritto e letto la cartella. Portarla agli altri dispositivi tocca al servizio che la sincronizza, e Safe non può sapere a che punto è.
+
 **Una cartella di un altro caveau** non si mescola mai con il tuo. Se scegli una cartella che contiene il caveau di un'altra persona, Safe non legge e non scrive niente, e nelle impostazioni lo dice.
 
 **Password cambiata o kit usato su un Mac.** Gli altri Mac lo ricevono: la password vecchia non li apre più. Dopo il kit di recupero cambia anche la chiave segreta. Sugli altri Mac si rientra da **Non riesci a entrare?** con la password nuova e la chiave segreta nuova.

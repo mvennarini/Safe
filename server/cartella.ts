@@ -23,7 +23,7 @@ import type { Row, Store } from "./db.ts";
 const KINDS = ["persona", "casseforti", "voci", "allegati"] as const;
 type Kind = (typeof KINDS)[number];
 interface Entry { kind: Kind; id: string; data: any; hash: string; stamp: number; file?: string }
-export interface Folder { soon(): void; now(): void; /** Dimentica gli accordi presi e ricomincia: quello che c'e' qui torna nella cartella. */ again(): void; stop(): void; state(): { path: string; error: string | null; at: number; bad: number } }
+export interface Folder { soon(): void; now(): void; /** Dimentica gli accordi presi e ricomincia: quello che c'e' qui torna nella cartella. */ again(): void; stop(): void; state(): { path: string; error: string | null; at: number; bad: number; /** Il foglio di recupero e' finito accanto al caveau. */ kit: boolean } }
 /** Dopo quanto si smette di aspettare un file rovinato o una cassaforte sparita a meta', e si riscrive quello che c'e' qui. */
 const PATIENCE = 10 * 60e3;
 
@@ -33,13 +33,15 @@ const ID = /^[A-Za-z0-9_-]{1,200}$/;
 /** Dove scrivere: la cartella scelta se e' gia' di Safe o vuota, altrimenti una sottocartella "Safe" (che puo' esserci gia'). */
 export function resolve(chosen: string): string {
   if (existsSync(join(chosen, "safe.json"))) return chosen;
+  // ci sono gia' le cartelle di un caveau, manca solo il segno: sta ancora arrivando (Drive porta prima le cartelle e poi i file)
+  if (existsSync(join(chosen, "persona"))) return chosen;
   if (existsSync(join(chosen, "Safe", "safe.json"))) return join(chosen, "Safe");
   const visible = existsSync(chosen) ? readdirSync(chosen).filter((f) => !f.startsWith(".")) : [];
   return visible.length ? join(chosen, "Safe") : chosen;
 }
 
 export function replicate(s: Store, chosen: string, notify: () => void, patience = PATIENCE): Folder {
-  const dir = resolve(chosen);
+  let dir = resolve(chosen), halfway = 0, force = false, kit = false;
   s.run("CREATE TABLE IF NOT EXISTS replica (path TEXT PRIMARY KEY, hash TEXT NOT NULL) STRICT");
   s.run("CREATE TABLE IF NOT EXISTS lost (id TEXT PRIMARY KEY, vault_id TEXT NOT NULL, key_version INTEGER NOT NULL, blob TEXT NOT NULL, at INTEGER NOT NULL) STRICT");
   let error: string | null = null, at = 0, bad = 0, timer: ReturnType<typeof setTimeout> | null = null, stopped = false;
@@ -165,12 +167,20 @@ export function replicate(s: Store, chosen: string, notify: () => void, patience
   const cycle = () => {
     if (stopped) return;
     try {
+      // finche' qui non c'e' nessuno la cartella giusta puo' ancora arrivare: si riguarda ogni volta
+      if (!s.get("SELECT 1 FROM users LIMIT 1") && !s.get("SELECT 1 FROM replica WHERE path <> ? LIMIT 1", PLACE)) dir = resolve(chosen);
       const mark = join(dir, "safe.json"), here = existsSync(mark), base = new Map(s.all("SELECT path, hash FROM replica").map((r) => [r.path as string, r.hash as string]));
       let tag = ""; if (here) try { tag = String(JSON.parse(readFileSync(mark, "utf8")).id ?? ""); } catch { /* a meta' scaricamento */ }
       let was: { dir?: string; id?: string } = {}; try { was = JSON.parse(base.get(PLACE) ?? "{}"); } catch { /* come se fosse nuova */ } base.delete(PLACE);
       // una cartella diversa da quella di prima: gli accordi presi con l'altra non dicono niente di questa
       if (base.size && was.dir !== undefined && (was.dir !== dir || (!!tag && !!was.id && tag !== was.id))) { s.run("DELETE FROM replica"); base.clear(); }
       if (!here && base.size) throw new Error("vuota");
+      // un caveau arrivato a meta': metterci un segno nuovo, o crearne un altro accanto, farebbe due caveau. Si aspetta; il segno
+      // si rimette solo se la persona c'e' e dopo un po' continua a mancare solo quello
+      if (!here && !force && existsSync(join(dir, "persona"))) {
+        halfway ||= Date.now(); if (Date.now() - halfway < patience || ![...folder().F.keys()].some((k) => k.startsWith("persona/"))) throw new Error("incompleta");
+      }
+      halfway = 0; force = false;
       mkdirSync(dir, { recursive: true });
       if (!here) writeFileSync(mark, JSON.stringify({ app: "Safe", formato: 1, id: (tag = crypto.randomBytes(12).toString("base64url")), nota: "Cartella sincronizzata di Safe: contiene solo dati cifrati. Non modificare i file a mano." }, null, 2));
       changed = false;
@@ -221,6 +231,8 @@ export function replicate(s: Store, chosen: string, notify: () => void, patience
         failed++;
       }
       error = null; at = Date.now(); bad = failed;
+      // chi apre la cartella troverebbe insieme il caveau e le chiavi per aprirlo: lo si dice, il file non si tocca
+      kit = [...new Set([dir, chosen])].some((d) => readdirSync(d).some((f) => /^safe-kit.*\.txt$/i.test(f)));
     } catch (e) {
       const now = (e as Error).message; if (now !== error) console.error(say("Cartella sincronizzata:", "Synced folder:"), now); error = now;
     }
@@ -231,5 +243,5 @@ export function replicate(s: Store, chosen: string, notify: () => void, patience
   let w: FSWatcher | null = null;
   try { w = watch(dir, { recursive: true }, (_ev, name) => { if (name && !String(name).split("/").pop()!.startsWith(".")) soon(1000); }); } catch { /* si controlla comunque a intervalli */ }
   const every = setInterval(() => cycle(), 30e3); every.unref();
-  return { soon: () => soon(), now: cycle, again: () => { s.run("DELETE FROM replica"); limbo.clear(); cycle(); }, stop: () => { stopped = true; w?.close(); clearInterval(every); if (timer) clearTimeout(timer); }, state: () => ({ path: dir, error, at, bad }) };
+  return { soon: () => soon(), now: cycle, again: () => { s.run("DELETE FROM replica"); limbo.clear(); force = true; cycle(); }, stop: () => { stopped = true; w?.close(); clearInterval(every); if (timer) clearTimeout(timer); }, state: () => ({ path: dir, error, at, bad, kit }) };
 }

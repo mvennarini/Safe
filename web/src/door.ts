@@ -1,3 +1,4 @@
+import { Pace } from "./ritmo.ts";
 // La porta di Safe: cinque anelli di punti con una tacca ciascuno attorno alla serratura del logo. Da chiusa le tacche sono sparse; quando la
 // chiave e' giusta gli anelli girano finche' si allineano, poi la porta si apre e ci si passa attraverso.
 const VS = `#version 300 es
@@ -63,8 +64,8 @@ export class Door {
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(el); addEventListener("resize", this.size); addEventListener("scroll", this.size, { passive: true }); this.size();
   }
   private size = () => { const b = this.el.getBoundingClientRect(); this.box = { left: b.left, top: b.top, width: b.width || 1, height: b.height || 1 };
-    // sui telefoni 1,5 pixel per punto bastano (i punti sono morbidi): meno della meta' dei pixel da riempire
-    const d = Math.min(matchMedia("(pointer: coarse)").matches ? 1.5 : 2, devicePixelRatio || 1), w = Math.round(b.width * d), h = Math.round(b.height * d); if (w && h && (this.el.width !== w || this.el.height !== h)) { this.el.width = w; this.el.height = h; } };
+    // sui telefoni 1,5 pixel per punto bastano (i punti sono morbidi), e se arrancano si scende ancora (ritmo.ts)
+    const d = Pace.ratio(), w = Math.round(b.width * d), h = Math.round(b.height * d); if (w && h && (this.el.width !== w || this.el.height !== h)) { this.el.width = w; this.el.height = h; } };
   /** Dove sta la porta nello schermo (coordinate da -1 a 1) e quanto e' grande. */
   place(x: number, y: number, s: number, now = false) { this.centerTo = [x, y]; this.scaleTo = s; if (now) { this.center = [x, y]; this.scale = s; } }
   /** Mette subito la porta su un punto dello schermo (px), con px per unita' di raggio, le corone girate come rot e l'apertura o. */
@@ -73,8 +74,9 @@ export class Door {
   start() { if (!this.raf && this.gl) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); } }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   destroy() { this.stop(); this.ro?.disconnect(); removeEventListener("resize", this.size); removeEventListener("scroll", this.size); }
+  private pace = new Pace();
   private frame = (now: number) => {
-    const dt = Math.min(.1, (now - this.last) / 1000), gl = this.gl!; this.last = now; this.t += dt;
+    const gap = now - this.last, dt = Math.min(.1, gap / 1000), gl = this.gl!; this.last = now; if (this.pace.seen(gap)) this.size(); this.t += dt;
     const ease = (k: number) => 1 - Math.exp(-k * dt);
     if (this.mood === "open") this.settle += dt;
     this.busy += ((this.mood === "busy" ? 1 : 0) - this.busy) * ease(5); this.err *= Math.exp(-3.2 * dt);

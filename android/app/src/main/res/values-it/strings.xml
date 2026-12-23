@@ -8,6 +8,8 @@
   <string name="bio_use_password">Usa la password</string>
   <string name="bio_unavailable">L\'impronta non è disponibile su questo telefono.</string>
   <string name="folder">Cartella</string>
+  <string name="folder_reading">Leggo la cartella sincronizzata. La prima volta può volerci un minuto.</string>
+  <string name="folder_loading">la cartella si sta ancora caricando, riprovo fra poco</string>
   <string name="core_not_loaded">il nucleo non si è caricato</string>
   <string name="core_not_started">Il nucleo di Safe non parte: %1$s</string>
   <string name="port_busy">La porta di Safe su questo telefono è occupata da un\'altra app. Chiudi Safe e riaprilo.</string>

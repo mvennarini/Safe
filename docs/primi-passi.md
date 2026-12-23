@@ -29,7 +29,7 @@ Su un dispositivo già collegato la chiave segreta è ricordata: per sbloccare S
    - il **kit di recupero** (solo per il primo amministratore): un secondo codice dello stesso formato, che ti fa rientrare se dimentichi la password;
    - **10 codici di riserva** nella forma `XXXX-XXXX-XXXX`, da usare al posto delle 6 cifre se perdi il telefono.
 
-   Puoi scaricare il foglio come `safe-kit.txt` o stamparlo. Tienilo fuori da questo computer: stampato in un cassetto, o in un posto sicuro diverso da Safe stesso. Spunta "L'ho salvato in un posto sicuro" e premi "Apri Safe".
+   Puoi scaricare il foglio come `safe-kit.txt` o stamparlo. Tienilo fuori da questo computer: stampato in un cassetto, o in un posto sicuro diverso da Safe stesso, mai nella cartella sincronizzata dove sta il caveau. Spunta "L'ho salvato in un posto sicuro" e premi "Apri Safe".
 
 La procedura di creazione vale 30 minuti: se passa troppo tempo fra il primo passo e il codice 2FA, Safe chiede di ricominciare.
 

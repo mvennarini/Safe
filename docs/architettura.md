@@ -35,7 +35,7 @@ browser (app React, PWA)                       server (Node.js)                 
 | `server/api.ts` | Tutte le rotte dell'API, i permessi, le quote, il registro delle attività |
 | `server/db.ts` | Schema, migrazioni, accesso a SQLite |
 | `server/secure.ts` | TOTP, HMAC, cifratura dei segreti 2FA, limiti ai tentativi |
-| `server/cartella.ts` | Solo nell'app per Mac: copia il caveau in una cartella sincronizzata e lo rilegge, con fusione a tre vie e copie in conflitto |
+| `server/cartella.ts` | Solo nelle app: copia il caveau in una cartella sincronizzata e lo rilegge, con fusione a tre vie e copie in conflitto |
 | `server/ponte.ts` | Solo nell'app per Mac, modalità server: serve l'interfaccia dell'app e inoltra `/api` al server scelto |
 | `web/src/import.ts` | Importazione dagli altri gestori: riconosce il formato dal contenuto e lo traduce in voci |
 | `web/src/siti.ts` | Quando una voce vale per un sito: stesso proprietario, `https` e `http` |
@@ -59,6 +59,8 @@ browser (app React, PWA)                       server (Node.js)                 
 | `web/src/autofill.ts` | Riempimento automatico nelle app: manda all'app le voci di accesso da sigillare (`riempimento`), ne legge lo stato, riceve le password da salvare proposte dal sistema |
 | `web/src/comodo.tsx` | Nelle app, dopo l'accesso: propone lo sblocco con il volto o l'impronta e poi il riempimento automatico |
 | `mac/Sources/Safe/Riempimento.swift`, `mac/Estensione/` | Riempimento su Mac, iPhone e iPad: elenco sigillato dal Secure Enclave nel gruppo di app, estensione "Riempimento" |
+| `web/src/ritmo.ts` | Quanto spesso e quanto fitto disegnare: sui telefoni il caveau a riposo dimezza i fotogrammi, e si ferma se il telefono non ce la fa |
+| `android/.../Specchio.kt`, `Cartella.kt` | Cartella sincronizzata su Android: una copia locale con la sua coda, così il nucleo non aspetta mai la rete |
 | `android/.../Riempimento.kt`, `ServizioRiempimento.kt`, `SceltaRiempimento.kt` | Riempimento su Android: elenco sigillato dal Keystore, servizio di compilazione, scelta con l'impronta |
 | `mac/` | L'app per Mac in Swift: finestra, avvio del server interno, Touch ID, menu. Vedi [L'app per Mac](app-mac.md) |
 | `web/src/i18n.ts` | Italiano e inglese |

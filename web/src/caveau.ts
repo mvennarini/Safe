@@ -1,3 +1,4 @@
+import { Pace, touch } from "./ritmo.ts";
 // Il caveau della home (21/12/2026). E' la porta dell'accesso (door.ts: stessi anelli, tacche, denti e serratura),
 // ma i suoi puntini sono le voci, come le note sul cervello di Hippo: ogni voce accende un puntino degli anelli col colore
 // della sua cartella, le cartelle occupano spicchi, le password deboli pulsano d'ambra e le ripetute di rosa.
@@ -49,7 +50,7 @@ export class Caveau {
   constructor(el: HTMLCanvasElement, points: CavPoint[], groups: number) {
     liveCav = this; this.el = el; this.cw = el.clientWidth || 1; this.ch = el.clientHeight || 1;
     // misure solo quando cambiano: leggerle a ogni fotogramma forza il ricalcolo della pagina
-    this.ro = new ResizeObserver(() => { this.cw = el.clientWidth || 1; this.ch = el.clientHeight || 1; this.size(); }); this.ro.observe(el);
+    this.ro = new ResizeObserver(() => { this.cw = el.clientWidth || 1; this.ch = el.clientHeight || 1; this.size(); this.start(); /* ridimensionare svuota il disegno: se era fermo si rifa' */ }); this.ro.observe(el);
     const gl = (this.gl = el.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" }));
     this.io = new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.start(); else this.stop(); }); this.io.observe(el);
     if (!gl) return;
@@ -110,14 +111,17 @@ export class Caveau {
   private leave = () => { this.hover = -1; this.onHover?.(null, 0, 0); };
   private click = () => { if (this.hover >= 0) { const [x, y] = this.screen(this.items[this.hover]); this.onPick?.(this.items[this.hover].id, x, y); } };
   private vis = () => { if (document.hidden) this.stop(); else if (this.seen) this.start(); };
-  private size() { const d = Math.min(matchMedia("(pointer: coarse)").matches ? 1.5 : 2, devicePixelRatio || 1), w = Math.round(this.cw * d), h = Math.round(this.ch * d); if (w && h && (this.el.width !== w || this.el.height !== h)) { this.el.width = w; this.el.height = h; } }
+  private size() { const d = Pace.ratio(), w = Math.round(this.cw * d), h = Math.round(this.ch * d); if (w && h && (this.el.width !== w || this.el.height !== h)) { this.el.width = w; this.el.height = h; } }
   start() { if (!this.raf && this.gl && this.seen && !document.hidden) { this.last = performance.now(); this.raf = requestAnimationFrame(this.frame); } }
   stop() { cancelAnimationFrame(this.raf); this.raf = 0; }
   /** Centro in px dello schermo, px per unita' di raggio, rotazione delle corone; null se non si vede. */
   pose() { const r = this.el.getBoundingClientRect(); if (!r.height || r.bottom < 0 || r.top > innerHeight) return null; return { x: r.left + r.width / 2, y: r.top + r.height / 2, px: this.scale() * r.height / 2, rot: [...this.rot] }; }
   destroy() { if (liveCav === this) liveCav = null; this.stop(); this.ro.disconnect(); this.io.disconnect(); this.el.removeEventListener("pointermove", this.move); this.el.removeEventListener("pointerleave", this.leave); this.el.removeEventListener("click", this.click); document.removeEventListener("visibilitychange", this.vis); }
+  private pace = new Pace();
   private frame = (now: number) => {
-    const dt = Math.max(0, Math.min(.1, (now - this.last) / 1000)), gl = this.gl!; this.last = now; this.t += dt; this.size();
+    // a riposo gli anelli oscillano appena: al tocco basta meta' dei fotogrammi, e un telefono che non ce la fa si ferma del tutto
+    const calm = this.t > 5 && this.hover < 0 && this.focus < 0; if (this.pace.skip(calm)) { this.raf = requestAnimationFrame(this.frame); return; }
+    const gap = now - this.last, dt = Math.max(0, Math.min(.1, gap / 1000)), gl = this.gl!; this.last = now; this.pace.seen(calm && touch() ? gap / 2 : gap); this.t += dt; this.size();
     // gli anelli girano, poi uno dopo l'altro dal centro si fermano con la tacca in alto; poi oscillano appena (fermi se guardi)
     this.still += ((this.hover >= 0 || this.focus >= 0 ? 0 : 1) - this.still) * (1 - Math.exp(-3 * dt));
     for (let i = 1; i < RINGS; i++) {
@@ -126,6 +130,6 @@ export class Caveau {
     }
     const u = this.u, w = this.el.width, h = this.el.height; gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform1f(u.T, this.t); gl.uniform1fv(u.R, new Float32Array(this.rot)); gl.uniform1f(u.S, this.scale()); gl.uniform1f(u.D, h / 640); gl.uniform1f(u.F, this.focus); gl.uniform1f(u.Hi, this.hover); gl.uniform2f(u.V, w, h);
-    gl.drawArrays(gl.POINTS, 0, this.n); this.raf = requestAnimationFrame(this.frame);
+    gl.drawArrays(gl.POINTS, 0, this.n); this.raf = calm && Pace.tired ? 0 : requestAnimationFrame(this.frame);
   };
 }
