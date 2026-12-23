@@ -36,7 +36,8 @@ enum Passkey {
     auth += [0x00, UInt8(id.count)]; auth += id; auth += cose
     var out = Data([0xA3, 0x63]); out += Data("fmt".utf8); out += [0x64]; out += Data("none".utf8)
     out += [0x67]; out += Data("attStmt".utf8); out += [0xA0]
-    out += [0x68]; out += Data("authData".utf8); out += [0x59, UInt8(auth.count >> 8), UInt8(auth.count & 0xFF)]; out += auth
+    out += [0x68]; out += Data("authData".utf8); // la lunghezza nella forma piu' corta: Dia e Chrome rifiutano l'intera passkey se occupa un byte di troppo
+    out += auth.count < 256 ? [0x58, UInt8(auth.count)] : [0x59, UInt8(auth.count >> 8), UInt8(auth.count & 0xFF)]; out += auth
     return out
   }
 

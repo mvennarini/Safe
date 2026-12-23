@@ -66,7 +66,7 @@ export function Generator({ go }: { go: (p: "items") => void }) {
   const lv = level(r.bits * 0.301);
   const save = () => { newWith({ password: r.value, passwordAt: Date.now() }); go("items"); };
 
-  return <View title={t("Generatore", "Generator")} lead={t("Password casuali create qui, sul tuo dispositivo, con il generatore crittografico del browser.", "Random passwords made here, on your device, with the browser's cryptographic generator.")}>
+  return <View title={t("Generatore", "Generator")} lead={t("Password casuali create qui, sul tuo dispositivo, con un generatore crittografico.", "Random passwords made here, on your device, with a cryptographic generator.")}>
     <div className="gen2">
       <section className="card gen2__main">
         <Presets o={o} up={up} />

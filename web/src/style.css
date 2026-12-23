@@ -191,7 +191,8 @@ input:not([type="checkbox"], [type="range"]):focus, textarea:focus { outline: no
 .lib__more { width: 1.9rem; height: 1.9rem; opacity: 0; transition: opacity .2s; } .lib__node:hover .lib__more, .lib__more:focus-visible, .lib__more[aria-expanded="true"] { opacity: 1; } .lib__menu { position: relative; display: flex; }
 .lib__end { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--line); }
 .menu { position: fixed; inset: auto; margin: 0; overflow: visible; color: inherit; z-index: 70; min-width: 13.5rem; display: grid; padding: .3rem; border-radius: 13px; border: 1px solid var(--line-2); background: color-mix(in oklab, var(--surface-2) 94%, transparent); backdrop-filter: blur(18px); box-shadow: 0 24px 50px -16px rgba(0,0,0,.85); transform-origin: top right; animation: menu-in .35s var(--spring) both; } @keyframes menu-in { from { opacity: 0; transform: scale(.92) translateY(-.3rem); filter: blur(4px); } }
-.menu button { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font-size: .875rem; text-align: left; white-space: nowrap; cursor: pointer; } .menu button:hover, .menu button:focus-visible { background: color-mix(in oklab, var(--accent) 10%, transparent); color: var(--ink); outline: none; } .menu .is-bad { color: var(--danger); }
+.menu button { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border: 0; border-radius: 9px; background: none; color: var(--ink-2); font-size: .875rem; text-align: left; white-space: nowrap; cursor: pointer; } .menu button:hover, .menu button:focus-visible { background: color-mix(in oklab, var(--accent) 10%, transparent); color: var(--ink); outline: none; } .menu .is-bad { color: var(--danger); } .menu__n { margin-left: auto; padding-left: 1.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.vault__filters { flex: none; } .vault__filters .chip { gap: .35rem; } .vault__menu .is-on { color: var(--ink); background: color-mix(in oklab, var(--accent) 14%, transparent); }
 .dragghost { position: fixed; top: -200px; left: -200px; padding: .45rem .85rem; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line-2); color: var(--ink); font: 500 .875rem var(--font); white-space: nowrap; }
 .vault__top { gap: .5rem; } .vault__top > .btn { flex: none; margin-left: auto; } .vault__h { min-width: 0; display: grid; } .vault__h small { color: var(--muted); font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vault__h h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: fade-up .5s var(--ease) both; } .vault__lib { display: none; } .vault__menu { position: relative; display: flex; }
 .vault__list { position: relative; }
@@ -757,4 +758,10 @@ body::after { content: ""; position: fixed; z-index: 80; inset: 0 0 auto; height
 /* la testata e' la stessa in tutte le pagine: titolo a sinistra, pulsante (PageAction) a filo del bordo destro, alla stessa altezza */
 .vault__top h1 .n { line-height: 1; } .view__head h1, .vault__top h1 { font-size: 1.75rem; line-height: 2.5rem; } .view__actions { margin-left: auto; min-height: 2.5rem; display: flex; align-items: center; } .vault__top { justify-content: flex-start; }
 @media (max-width: 860px) { .vault__h { flex: 1; } .view__actions { margin-left: 0; } }
-@media (max-width: 480px) { .vault__top h1 { font-size: 1.3rem; } }
+@media (max-width: 480px) { .vault__top h1 { font-size: 1.3rem; } .vault__top > .btn { font-size: 0; gap: 0; padding: 0; width: 2.5rem; justify-content: center; } }
+
+/* iPad e telefoni in orizzontale: barra laterale e pagina cominciano sotto l'orologio e fuori dagli angoli dello schermo */
+@media (min-width: 861px) {
+  .shell { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  .rail, .work { height: calc(var(--app-h, 100dvh) - env(safe-area-inset-top)); }
+}

@@ -1,6 +1,13 @@
 // La finestra dell'estensione: dopo il volto o l'impronta, le voci suggerite per il sito o l'app e la ricerca fra tutte.
 // Uguale su Mac, iPhone e iPad; i colori sono quelli dell'app (fondo scuro).
+import LocalAuthentication
 import SwiftUI
+#if os(macOS)
+import AppKit
+import LocalAuthenticationEmbeddedUI
+#else
+import UIKit
+#endif
 
 /** I colori dell'app, gli stessi in tutte le finestre dell'estensione. */
 enum Tinta {
@@ -9,6 +16,88 @@ enum Tinta {
   static let ink = Color(red: 0.925, green: 0.933, blue: 0.929)
   static let muted = Color(red: 0.608, green: 0.631, blue: 0.627)
 }
+
+/** L'intestazione di ogni finestra: il sito (la sua iniziale), cosa si sta facendo e per quale account. */
+struct Testata: View {
+  let title: String
+  let site: String
+  var user: String = ""
+  /** L'iniziale del sito: "hippo.esempio.it" -> H; se davanti c'e' un nome di servizio, quella del dominio: "accounts.google.com" -> G. */
+  private var mark: String {
+    let generic: Set<Substring> = ["accounts", "account", "accedi", "app", "auth", "id", "login", "m", "secure", "signin", "sso"], first = site.split(separator: ".").first ?? ""
+    return ((generic.contains(first) ? Riempimento.base(site) : site).first).map { String($0).uppercased() } ?? ""
+  }
+  var body: some View {
+    HStack(spacing: 14) {
+      if mark.isEmpty { Marchio(size: 48) } else { Text(mark).font(.system(size: 22, weight: .semibold))
+        .foregroundStyle(Tinta.ink).frame(width: 48, height: 48)
+        .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.06)], startPoint: .top, endPoint: .bottom)))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Color.white.opacity(0.12)))
+        .accessibilityHidden(true) }
+      VStack(alignment: .leading, spacing: 3) {
+        Text(title).font(.title3.weight(.semibold)).foregroundStyle(Tinta.ink)
+        if !site.isEmpty { Text(site).font(.callout).foregroundStyle(Tinta.muted).lineLimit(1).truncationMode(.middle) }
+        if !user.isEmpty { Text(user).font(.callout).foregroundStyle(Tinta.muted).lineLimit(1).truncationMode(.middle) }
+      }
+      Spacer(minLength: 0)
+      if !mark.isEmpty { Marchio(size: 40) }
+    }
+  }
+}
+
+/** L'icona di Safe: chi guarda sa subito quale app sta chiedendo. E' safe.png, messa nell'estensione dalla build. */
+struct Marchio: View {
+  let size: CGFloat
+  #if os(macOS)
+  private static let icon: Image? = Bundle.main.url(forResource: "safe", withExtension: "png").flatMap { NSImage(contentsOf: $0) }.map { Image(nsImage: $0) }
+  #else
+  private static let icon: Image? = Bundle.main.url(forResource: "safe", withExtension: "png").flatMap { UIImage(contentsOfFile: $0.path) }.map { Image(uiImage: $0) }
+  #endif
+  var body: some View {
+    if let i = Self.icon { i.resizable().interpolation(.high).scaleEffect(1.12).frame(width: size, height: size)
+      .background(LinearGradient(colors: [Color(white: 0.17), Color(white: 0.07)], startPoint: .top, endPoint: .bottom))
+      .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(Color.white.opacity(0.22))).accessibilityLabel("Safe") }
+  }
+}
+
+/** Mentre si aspetta l'impronta o il volto: una cosa sola da fare. Su Mac l'impronta si chiede qui dentro, senza un'altra finestra sopra. */
+struct Attesa: View {
+  let title: String
+  let site: String
+  let user: String
+  let context: LAContext
+  let cancel: () -> Void
+  var body: some View {
+    VStack(spacing: 0) {
+      Testata(title: title, site: site, user: user)
+      Spacer(minLength: 16)
+      VStack(spacing: 12) {
+        #if os(macOS)
+        Impronta(context: context).frame(width: 56, height: 56)
+        Text(say("Tocca il sensore per continuare", "Touch the sensor to continue")).font(.callout).foregroundStyle(Tinta.muted)
+        #else
+        Image(systemName: context.biometryType == .touchID ? "touchid" : "faceid").font(.system(size: 52, weight: .light)).foregroundStyle(Tinta.ink)
+        #endif
+      }
+      Spacer(minLength: 16)
+      Button(action: cancel) { Text(say("Annulla", "Cancel")).font(.body.weight(.medium)).frame(maxWidth: .infinity).padding(10).contentShape(Rectangle()) }
+        .buttonStyle(.plain).foregroundStyle(Tinta.ink).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Tinta.surface))
+        .keyboardShortcut(.cancelAction)
+    }
+    .padding(22)
+    .frame(minWidth: 340, maxWidth: .infinity, minHeight: 280, maxHeight: .infinity)
+    .background(Tinta.bg)
+    .preferredColorScheme(.dark)
+  }
+}
+#if os(macOS)
+private struct Impronta: NSViewRepresentable {
+  let context: LAContext
+  func makeNSView(context c: Context) -> LAAuthenticationView { LAAuthenticationView(context: context, controlSize: .large) }
+  func updateNSView(_ v: LAAuthenticationView, context: Context) {}
+}
+#endif
 
 /** Una passkey del sito, con il nome della voce che la tiene. */
 struct Trovata: Identifiable {
@@ -20,6 +109,10 @@ struct Trovata: Identifiable {
 struct Scelta: View {
   let list: [Credenziale]
   let hosts: [String]
+  /** Il sito che chiede (anche) una passkey. */
+  let rp: String?
+  /** Safe ha una passkey di quel sito, ma il sito in questa richiesta non la accetta. */
+  let refused: Bool
   let keys: [Trovata]
   let use: (Chiave) -> Void
   let pick: (Credenziale) -> Void
@@ -37,12 +130,8 @@ struct Scelta: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      HStack {
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Safe").font(.system(size: 24, weight: .bold)).foregroundStyle(Tinta.ink)
-          if let h = hosts.first { Text(say("Accesso a \(h)", "Sign in to \(h)")).font(.subheadline).foregroundStyle(Tinta.muted) }
-        }
-        Spacer()
+      HStack(spacing: 14) {
+        Testata(title: say("Accedi", "Sign in"), site: (hosts.first ?? rp ?? "").replacingOccurrences(of: "http://", with: ""))
         Button(say("Annulla", "Cancel"), action: cancel).buttonStyle(.plain).foregroundStyle(Tinta.muted)
       }
       TextField(say("Cerca fra tutte le voci", "Search all items"), text: $query)
@@ -57,6 +146,9 @@ struct Scelta: View {
               EmptyView()
             } else if list.isEmpty {
               note(say("L'elenco è vuoto. Apri Safe e sblocca il caveau per aggiornarlo.", "The list is empty. Open Safe and unlock your vault to update it."))
+            } else if suggested.isEmpty, let rp {
+              note(refused ? say("Safe ha una passkey per \(rp), ma non è fra quelle chieste adesso. Se l'hai appena creata, apri e sblocca Safe e riprova; altrimenti usa un altro metodo.", "Safe has a passkey for \(rp), but it is not among the ones requested now. If you just created it, open and unlock Safe and try again; otherwise use another method.")
+                : say("In Safe non c'è ancora una passkey per \(rp). Si crea dalle impostazioni di sicurezza del sito, scegliendo Safe.", "Safe has no passkey for \(rp) yet. Create one in the site's security settings and choose Safe."))
             } else if suggested.isEmpty {
               note(say("Nessuna voce per questo sito. Cercala qui sopra.", "No items for this site. Search above."))
             } else {
@@ -130,10 +222,7 @@ struct Salva: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      VStack(alignment: .leading, spacing: 6) {
-        Text(title).font(.system(size: 24, weight: .bold)).foregroundStyle(Tinta.ink)
-        Text(username.isEmpty ? site : "\(site) · \(username)").font(.callout).foregroundStyle(Tinta.muted).lineLimit(2)
-      }
+      Testata(title: title, site: site, user: username)
       ScrollView {
         VStack(alignment: .leading, spacing: 8) {
           if !options.isEmpty {
@@ -168,9 +257,8 @@ struct Avviso: View {
   var close: (() -> Void)? = nil
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      HStack {
-        Text("Safe").font(.system(size: 24, weight: .bold)).foregroundStyle(Tinta.ink)
-        Spacer()
+      HStack(spacing: 14) {
+        Testata(title: "Safe", site: "")
         if let close { Button(say("Annulla", "Cancel"), action: close).buttonStyle(.plain).foregroundStyle(Tinta.muted) }
       }
       Text(text).font(.body).foregroundStyle(Tinta.muted).fixedSize(horizontal: false, vertical: true)

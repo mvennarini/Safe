@@ -91,6 +91,22 @@ Il dispositivo non raggiunge il server. Se Safe è solo in rete di casa, fuori c
 
 Controlla che l'indirizzo sia `https://` con un certificato valido (nessun avviso del browser). Safe usa WebCrypto e le passkey, che i browser abilitano solo in un contesto sicuro. Se usi un proxy, verifica che non tolga o cambi le intestazioni di sicurezza (`Content-Security-Policy` in particolare).
 
+### Safe crea la passkey ma il sito non la mostra
+
+Succede su Mac con Chrome, Dia, Edge e gli altri browser basati su Chromium fino alla versione 0.1.10: Safe chiede l'impronta e salva la passkey, ma il browser la scarta prima di darla al sito. Aggiorna Safe alla 0.1.11 o più recente e crea di nuovo la passkey dalle impostazioni di sicurezza del sito, scegliendo la stessa voce: quella che il sito non conosce viene sostituita.
+
+### "Safe ha una passkey per il sito, ma non è fra quelle chieste adesso"
+
+La passkey c'è, ma il sito o il browser ne ha chieste altre. Apri Safe, sbloccala e riprova: così il sistema riceve l'elenco aggiornato delle passkey. Se non basta, può essere il sito che la fa aspettare: Google, per esempio, applica un ritardo di sicurezza alle passkey nuove (fino a 7 giorni) prima di usarle per confermare l'identità. Per saltarlo apri le passkey dell'account Google, premi **Approva** accanto a quella nuova e conferma con una passkey o un token di sicurezza che avevi già. Se invece l'hai tolta dal sito, creane una nuova. Finché non sei entrato almeno una volta con la passkey di Safe, non cancellare quelle vecchie.
+
+### Il sito rifiuta la passkey, e in Safe ce ne sono due uguali
+
+Creando una seconda passkey per lo stesso account in una voce diversa, la prima resta in Safe ma il sito può non riconoscerla più. In **Password** usa il filtro **Con passkey**, apri le voci di quel sito e guarda giorno e ora di creazione: sposta nel cestino la più vecchia, tieni Safe aperta qualche secondo e riprova. Se era quella buona la ripristini dal cestino. Dalla 0.1.11 Safe propone per prima la voce che ha già una passkey di quell'account, e lì la nuova sostituisce la vecchia.
+
+### "Apri Safe e sblocca il caveau una volta" anche se è già sbloccato
+
+L'elenco che serve al riempimento automatico non c'è ancora. Capita appena installata o aggiornata l'app, quando il sistema non ha ancora ripreso la sua estensione. Dalla 0.1.11 Safe riprova da sola per qualche minuto, finché resta aperta e sbloccata; per non aspettare, blocca e sblocca Safe. Se continua, controlla che Safe sia attiva in Riempimento automatico e password, nelle impostazioni del sistema.
+
 ### Dopo aver cambiato indirizzo le passkey non vanno più
 
 Una passkey è legata al nome del sito con cui è stata creata: con un indirizzo diverso il browser non la propone, o Safe risponde "Passkey non riconosciuta da questo Safe". Entra con password, chiave segreta e codice 2FA, togli le vecchie passkey in Impostazioni e creane di nuove. Anche l'app installata va reinstallata dal nuovo indirizzo, e i dispositivi dovranno accedere di nuovo: la copia locale è legata al vecchio indirizzo.

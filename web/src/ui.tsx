@@ -70,6 +70,7 @@ const I = {
   attach: <path d="m19 11.5-7 7a4.6 4.6 0 0 1-6.5-6.5l7.5-7.5a3 3 0 0 1 4.3 4.3l-7.4 7.4a1.5 1.5 0 0 1-2.1-2.1l6.7-6.7" />,
   link: <><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
   clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  filter: <path d="M4 6h16l-6.2 7.2v5.3l-3.6 1.8v-7.1z" />,
   sort: <path d="M7 4.5v15M3.5 16 7 19.5 10.5 16M17 19.5v-15M13.5 8 17 4.5 20.5 8" />,
   more: <><circle cx="5.5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="18.5" cy="12" r="1" /></>,
   tag: <><path d="M3.5 11.5V4.5h7l9 9-7 7z" /><circle cx="7.8" cy="8.8" r="1.3" /></>,
@@ -150,9 +151,9 @@ export function Decode({ text, on = true, className = "" }: { text: string; on?:
   }, [text, on]);
   return <span className={`decode ${className}`} aria-label={on ? text : t("Nascosta", "Hidden")}>{[...v].map((ch, i) => <span key={i} aria-hidden="true" className={!on ? "dot" : /\d/.test(ch) ? "num" : /[^\p{L}\d\s]/u.test(ch) ? "sym" : ""}>{ch}</span>)}</span>;
 }
-export function Strength({ value, hints, onLevel }: { value: string; hints?: string[]; onLevel?: (g: number) => void }) {
-  const [g, setG] = useState(0), key = (hints ?? []).join("|"), cb = useRef(onLevel); cb.current = onLevel;
-  useEffect(() => { let ok = true; const h = setTimeout(() => void guesses(value, key ? key.split("|") : []).then((x) => { if (ok) { setG(x); cb.current?.(x); } }), 90); return () => { ok = false; clearTimeout(h); }; }, [value, key]);
+export function Strength({ value, hints }: { value: string; hints?: string[] }) {
+  const [g, setG] = useState(0), key = (hints ?? []).join("|");
+  useEffect(() => { let ok = true; const h = setTimeout(() => void guesses(value, key ? key.split("|") : []).then((x) => { if (ok) setG(x); }), 90); return () => { ok = false; clearTimeout(h); }; }, [value, key]);
   const l = level(g); return <div className={`strength l${value ? l : "x"}`} aria-live="polite"><div className="strength__bars" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={value && i <= l ? "on" : ""} style={css({ "--i": i })} />)}</div><span>{value ? levelName(l) : " "}</span></div>;
 }
 export function Qr({ text, label }: { text: string; label: string }) {

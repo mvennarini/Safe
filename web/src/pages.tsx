@@ -101,12 +101,15 @@ function FolderCard() {
     {f ? null : <p className="muted small">{t("Sull'altro dispositivo installa Safe, scegli la stessa cartella ed entra con la password e la chiave segreta.", "On the other device install Safe, choose the same folder and sign in with your password and secret key.")}</p>}
   </section>;
 }
+/** L'informativa delle app: l'App Store la vuole raggiungibile anche da dentro. Un server Safe risponde per se'. */
+const PRIVACY = "https://safe.worldai.it/privacy.html";
 /** Nelle app per iPhone, Android e Windows non c'e' una barra dei menu: modalita' ed eliminazione del caveau stanno qui. */
 function AppCard({ remove }: { remove: () => void }) {
   const { busy, error, run } = useAction();
   const mode = LOCAL ? t(`Il caveau vive su questo ${DEVICE}.`, `The vault lives on this ${DEVICE}.`) : t(`Collegata a ${APP?.origin ?? ""}.`, `Connected to ${APP?.origin ?? ""}.`);
   return <section className="card"><h2>{t("App", "App")}</h2>
     <div className="set"><div><b>{t("Modalità", "Mode")}</b><p className="muted small">{error || `${mode} ${t("I dati di ogni modalità restano su questo dispositivo.", "The data of each mode stays on this device.")}`}</p></div><Btn sm busy={busy} onClick={() => void run(async () => { if (confirm(t("Tornare alla scelta della modalità? Il caveau si chiude ma resta qui.", "Go back to choosing the mode? The vault closes but stays here."))) await native("modalita"); })}>{t("Cambia", "Change")}</Btn></div>
+    <div className="set"><div><b>{t("Informativa sulla privacy", "Privacy policy")}</b><p className="muted small">{t("Chi pubblica l'app non riceve nessun dato. Qui c'è scritto quali richieste escono e perché.", "Whoever publishes the app receives no data. It lists which requests go out, and why.")}</p></div><a className="btn btn--sm" href={`${PRIVACY}?l=${t("it", "en")}`} target="_blank" rel="noreferrer">{t("Leggi", "Read")}</a></div>
     {LOCAL ? <div className="set"><div><b>{t("Elimina il caveau", "Delete the vault")}</b><p className="muted small">{t(`Cancella da questo ${DEVICE} tutte le voci${APP?.touchId ? `, le chiavi e ${BIO}` : " e le chiavi"}.${APP?.folders === false ? "" : " La cartella sincronizzata resta com'è."}`, `Erases every item${APP?.touchId ? `, key and ${BIO}` : " and key"} from this ${DEVICE}.${APP?.folders === false ? "" : " The synced folder stays as it is."}`)}</p></div><Btn sm kind="danger" onClick={remove}>{t("Elimina", "Delete")}</Btn></div> : null}
   </section>;
 }

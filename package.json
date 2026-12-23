@@ -1,6 +1,6 @@
 {
   "name": "safe",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "description": "Password manager self-hosted, cifrato nel browser e resistente ai computer quantistici.",
   "license": "AGPL-3.0-or-later",
   "private": true,

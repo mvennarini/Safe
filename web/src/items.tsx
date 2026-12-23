@@ -2,7 +2,7 @@
 import { flushSync } from "react-dom";
 import { useDeferredValue, useEffect, useLayoutEffect, memo, useMemo, useRef, useState, type ReactNode } from "react";
 import * as safe from "./engine.ts";
-import { ago, date, t } from "./i18n.ts";
+import { ago, date, dateTime, t } from "./i18n.ts";
 import { cipher } from "./cipher.ts";
 import { applyFilter, canReceive, CHOICES, dragEnd, dragStart, FolderPick, inPath, Library, lookOf, Menu, moveTo, nearest, placeFolder, setFilter, TagsToFolders, touchRecent, useFilter, Where, type Filter } from "./library.tsx";
 import { changePasswordUrl, decodeQr, resizeIcon, sshFingerprint, sshKeygen } from "./tools.ts";
@@ -29,6 +29,16 @@ let pickFirst = false;
 export const newPick = () => { pickFirst = true; };
 type Sort = "name" | "edited" | "created";
 const SORTS: { v: Sort; l: string }[] = [{ v: "name", l: t("Nome", "Name") }, { v: "edited", l: t("Ultime modificate", "Recently edited") }, { v: "created", l: t("Ultime create", "Recently created") }];
+/** I filtri dell'elenco: i tipi scelti si sommano (carte o conti), le caratteristiche si restringono (passkey e allegati). */
+type Only = "passkey" | "totp" | "files" | "notes" | "free" | Kind;
+const TRAITS: { v: Only; l: string; icon: IconName; has: (d: Item) => boolean }[] = [
+  { v: "passkey", l: t("Con passkey", "With a passkey"), icon: "key", has: (d) => !!d.passkeys?.length },
+  { v: "totp", l: t("Con codice 2FA", "With a 2FA code"), icon: "clock", has: (d) => !!d.totp },
+  { v: "files", l: t("Con allegati", "With attachments"), icon: "attach", has: (d) => !!d.files?.length },
+  { v: "notes", l: t("Con annotazioni", "With notes inside"), icon: "edit", has: (d) => d.type !== "note" && !!d.notes?.trim() },
+  { v: "free", l: t("Senza cartella", "Not in a folder"), icon: "folder", has: (d) => !d.folder },
+];
+const passes = (d: Item, only: Only[]) => { const kinds = only.filter((o) => o in TYPES); return (!kinds.length || kinds.includes(d.type)) && TRAITS.every((x) => !only.includes(x.v) || x.has(d)); };
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const size = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
@@ -49,22 +59,29 @@ function heading(f: Filter, s: ReturnType<typeof useSafe>): { title: string; sub
 
 export function Items() {
   const s = useSafe(), f = useFilter(), [q, setQ] = useState(""), dq = useDeferredValue(q), [sel, setSel] = useState<string | null>(() => wanted), [edit, setEdit] = useState<{ id: string | null; data: Item; vault: string; base?: Entry } | null>(null), [picked, setPicked] = useState<Set<string>>(new Set()), anchor = useRef<string | null>(null), [ctx, setCtx] = useState<{ id: string; e: Entry; x: number; y: number } | null>(null);
-  const [sort, setSortS] = useState<Sort>(() => (localStorage.getItem("ordine") as Sort) || "name"), [menu, setMenu] = useState(false), [lib, setLib] = useState(false), [kind, setKind] = useState(false);
+  const [sort, setSortS] = useState<Sort>(() => (localStorage.getItem("ordine") as Sort) || "name"), [menu, setMenu] = useState(false), [lib, setLib] = useState(false), [kind, setKind] = useState(false), [only, setOnly] = useState<Only[]>([]), [sift, setSift] = useState(false);
   const search = useRef<HTMLInputElement>(null), list = useRef<HTMLUListElement>(null);
   useEffect(() => { wanted = null; opener = (id) => { setEdit(null); setSel(id); }; return () => { opener = null; }; }, []);
-  useEffect(() => { setPicked(new Set()); }, [f]);
+  useEffect(() => { setPicked(new Set()); }, [f, only]);
+  useEffect(() => { setOnly([]); }, [f]);
   const setSort = (v: Sort) => { setSortS(v); localStorage.setItem("ordine", v); };
   const all = useMemo(() => [...s.items.values()], [s.items]);
-  const alive = useMemo(() => all.filter((e) => !e.data.trashedAt), [all]), gr = useGroups(f, alive, !!dq.trim()), groups = gr.groups;
+  const alive = useMemo(() => all.filter((e) => !e.data.trashedAt), [all]), gr = useGroups(f, alive, !!dq.trim() || only.length > 0), groups = gr.groups;
+  // solo cio' che qui esiste davvero, con quante voci
+  const sifts = useMemo(() => {
+    const l = applyFilter(all, f), n = (has: (d: Item) => boolean) => l.reduce((a, e) => a + Number(has(e.data)), 0);
+    return [...(f.k === "type" ? [] : KIND_ORDER.map((k) => ({ v: k as Only, l: TYPES[k].l, icon: k as IconName, n: n((d) => d.type === k) }))), ...TRAITS.filter((x) => x.v !== "free" || f.k !== "folder").map((x) => ({ v: x.v, l: x.l, icon: x.icon, n: n(x.has) }))].filter((x) => (x.n > 0 && x.n < l.length) || only.includes(x.v));
+  }, [all, f, only]);
+  const toggle = (v: Only) => setOnly(only.includes(v) ? only.filter((x) => x !== v) : [...only, v]);
   const shown = useMemo(() => {
-    const l = applyFilter(all, f).filter((e) => !dq.trim() || matches(e.data, dq.trim()));
+    const l = applyFilter(all, f).filter((e) => passes(e.data, only)).filter((e) => !dq.trim() || matches(e.data, dq.trim()));
     if (f.k === "recent") return l;
     const last = (e: Entry) => { const at = safe.trashGoes(e); return (s.vaults.find((v) => v.id === e.vault)?.kind === "shared" ? 1e6 : 0) + (at === null ? 1e5 : daysLeft(at)); };
     const by = sort === "edited" ? (a: Entry, b: Entry) => b.data.updatedAt - a.data.updatedAt : sort === "created" ? (a: Entry, b: Entry) => b.data.createdAt - a.data.createdAt : (a: Entry, b: Entry) => a.data.title.localeCompare(b.data.title, undefined, { sensitivity: "base", numeric: true });
     const abc = sort === "name" && !dq.trim();
     if (f.k === "trash") return l.sort((a, b) => last(a) - last(b) || by(a, b)); // prima le proprie, poi le condivise; in cima quelle che vanno via prima
     return l.sort((a, b) => (groups ? groups.at(a) - groups.at(b) : 0) || (abc ? 0 : Number(!!b.data.fav) - Number(!!a.data.fav)) || by(a, b));
-  }, [all, f, dq, sort, s.vaults, s.profile, groups]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [all, f, dq, sort, only, s.vaults, s.profile, groups]); // eslint-disable-line react-hooks/exhaustive-deps
   const abc = sort === "name" && f.k !== "recent" && f.k !== "trash" && !dq.trim() && !groups;
   const cur = sel ? s.items.get(sel) : undefined, live = alive, head = heading(f, s);
   const here = f.k === "vault" || f.k === "folder" ? safe.writable().find((v) => v.id === f.vault) : undefined, vault = here ?? safe.writable()[0];
@@ -98,14 +115,16 @@ export function Items() {
       <section className="vault__list" onKeyDown={arrow}>
         <header className="vault__top">
           <IconBtn icon="menu" className="vault__lib" label={t("Cartelle e filtri", "Folders and filters")} onClick={() => setLib(true)} />
-          <div className="vault__h">{head.sub ? <small>{head.sub}</small> : null}<h1 key={JSON.stringify(f)}>{head.title} <span className="n">{f.k === "all" ? live.length : applyFilter(all, f).length}</span></h1></div>
+          <div className="vault__h">{head.sub ? <small>{head.sub}</small> : null}<h1 key={JSON.stringify(f)}>{head.title} <span className="n">{only.length ? shown.length : f.k === "all" ? live.length : applyFilter(all, f).length}</span></h1></div>
           <span className="vault__menu"><IconBtn icon="sort" label={t("Ordina", "Sort")} aria-expanded={menu} onClick={() => setMenu(!menu)} />{menu ? <Menu close={() => setMenu(false)} items={[...SORTS.map((o) => ({ icon: (o.v === sort ? "check" : "sort") as "check", l: o.l, f: () => setSort(o.v) })), ...(gr.can ? [{ icon: (gr.off ? "folder" : "check") as "check", l: t("Dividi per cartella", "Group by folder"), f: () => gr.setOff(!gr.off) }] : []), ...(groups ? [{ icon: "chev" as const, l: gr.allShut ? t("Apri tutte le sezioni", "Expand all sections") : t("Chiudi tutte le sezioni", "Collapse all sections"), f: () => gr.setAll(!gr.allShut) }] : []), { icon: "select", l: t("Seleziona più voci", "Select several"), f: () => setPicked(new Set(shown.slice(0, 1).map((x) => x.id))) }]} /> : null}</span>
+          {sifts.length ? <span className="vault__menu"><IconBtn icon="filter" className={only.length ? "is-on" : ""} label={t("Filtra", "Filter")} aria-expanded={sift} onClick={() => setSift(!sift)} />{sift ? <Menu close={() => setSift(false)} items={sifts.map((x) => ({ icon: only.includes(x.v) ? "check" as const : x.icon, l: x.l, n: x.n, f: () => toggle(x.v) }))} /> : null}</span> : null}
           <PageAction onClick={() => setKind(true)} disabled={!vault}>{t("Nuova", "New")}</PageAction>
         </header>
         <div className="search"><Icon name="search" size={18} /><input ref={search} type="search" aria-label={t("Cerca", "Search")} placeholder={f.k === "all" ? t("Cerca in tutte", "Search everything") : t(`Cerca in ${head.title}`, `Search in ${head.title}`)} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" spellCheck={false} />{q ? <IconBtn icon="x" label={t("Pulisci", "Clear")} onClick={() => { setQ(""); search.current?.focus(); }} /> : <kbd>/</kbd>}</div>
+        {only.length ? <div className="chips vault__filters" role="group" aria-label={t("Filtri attivi", "Active filters")}>{sifts.filter((x) => only.includes(x.v)).map((x) => <button key={x.v} type="button" className="chip" aria-pressed="true" aria-label={t(`Togli il filtro ${x.l}`, `Remove the ${x.l} filter`)} onClick={() => toggle(x.v)}><Icon name={x.icon} size={15} />{x.l}<Icon name="x" size={14} /></button>)}</div> : null}
         <TagsToFolders />
-        {shown.length || groups ? <><Rows groups={groups} head={(g) => <GroupHead key={`G-${g.path}`} g={g} base={gr.base} toggle={() => gr.toggle(g)} select={() => setPicked(new Set(shown.filter((e) => (g.path ? inPath(e.data.folder, g.path) : (e.data.folder ?? "") === gr.base)).map((e) => e.id)))} />} abc={abc} trash={f.k === "trash"} list={list} shown={shown} q={dq.trim()} sel={sel} picked={picked} open={open} scope={JSON.stringify(f)} ctx={ctx?.id ?? null} menu={(e, x, y) => setCtx({ id: e.id, e, x, y })} />{abc ? <Alpha list={list} shown={shown} /> : groups ? <GroupRail list={list} groups={groups} base={gr.base} open={(g) => gr.toggle(g, true)} /> : null}</>
-          : <div className="empty"><EmptyMark />{live.length || f.k !== "all" ? <p>{dq ? t(`Niente che somigli a "${dq}".`, `Nothing matches "${dq}".`) : f.k === "folder" ? t("Cartella vuota. Trascina qui delle voci, oppure creane una nuova.", "Empty folder. Drag items here, or create a new one.") : t("Qui non c'è ancora niente.", "Nothing here yet.")}</p> : <><p>{t("Aggiungi la prima password, oppure portale da Bitwarden, Chrome o iPhone in Impostazioni.", "Add your first password, or bring them from Bitwarden, Chrome or iPhone in Settings.")}</p><Btn icon="plus" onClick={() => setKind(true)}>{t("Aggiungi la prima", "Add the first one")}</Btn></>}</div>}
+        {shown.length || groups ? <><Rows groups={groups} head={(g) => <GroupHead key={`G-${g.path}`} g={g} base={gr.base} toggle={() => gr.toggle(g)} select={() => setPicked(new Set(shown.filter((e) => (g.path ? inPath(e.data.folder, g.path) : (e.data.folder ?? "") === gr.base)).map((e) => e.id)))} />} abc={abc} trash={f.k === "trash"} list={list} shown={shown} q={dq.trim()} sel={sel} picked={picked} open={open} scope={JSON.stringify([f, only])} ctx={ctx?.id ?? null} menu={(e, x, y) => setCtx({ id: e.id, e, x, y })} />{abc ? <Alpha list={list} shown={shown} /> : groups ? <GroupRail list={list} groups={groups} base={gr.base} open={(g) => gr.toggle(g, true)} /> : null}</>
+          : <div className="empty"><EmptyMark />{live.length || f.k !== "all" ? <p>{only.length ? t("Nessuna voce con questi filtri.", "No items match these filters.") : dq ? t(`Niente che somigli a "${dq}".`, `Nothing matches "${dq}".`) : f.k === "folder" ? t("Cartella vuota. Trascina qui delle voci, oppure creane una nuova.", "Empty folder. Drag items here, or create a new one.") : t("Qui non c'è ancora niente.", "Nothing here yet.")}</p> : <><p>{t("Aggiungi la prima password, oppure portale da Bitwarden, Chrome o iPhone in Impostazioni.", "Add your first password, or bring them from Bitwarden, Chrome or iPhone in Settings.")}</p><Btn icon="plus" onClick={() => setKind(true)}>{t("Aggiungi la prima", "Add the first one")}</Btn></>}</div>}
         {picked.size ? <Bulk ids={[...picked]} trash={f.k === "trash"} clear={() => setPicked(new Set())} all={() => setPicked(new Set(shown.map((x) => x.id)))} at={ctx && picked.has(ctx.id) ? ctx : null} closeMenu={() => setCtx(null)} /> : null}
         {ctx && !picked.has(ctx.id) ? <ItemMenu key={`${ctx.id}${ctx.x},${ctx.y}`} e={s.items.get(ctx.id) ?? ctx.e} at={ctx} close={() => setCtx(null)} open={() => { setPicked(new Set()); touchRecent(ctx.id); show(() => { setEdit(null); setSel(ctx.id); }); }} edit={() => { const e = s.items.get(ctx.id); if (!e) return; setPicked(new Set()); show(() => { setSel(e.id); setEdit({ id: e.id, data: e.data, vault: e.vault, base: e }); }); }} select={() => { anchor.current = ctx.id; setPicked(new Set([...picked, ctx.id])); }} moved={(n) => { if (sel === ctx.id) setSel(n); }} gone={() => { if (sel === ctx.id) morph(() => setSel(null)); }} /> : null}
       </section>
@@ -335,7 +354,7 @@ function Detail({ e, close, edit, moved }: { e: Entry; close: () => void; edit: 
         {d.wifi?.ssid ? <Line label={t("Rete", "Network")} copy={d.wifi.ssid}>{d.wifi.ssid}</Line> : null}
         {d.password ? <Secret label="Password" value={d.password} /> : null}
         {d.totp ? <Totp value={d.totp} /> : null}
-        {d.passkeys?.map((k) => <Line key={k.id} label="Passkey"><span>{k.rpId}{k.name && k.name !== d.username ? ` · ${k.name}` : ""}</span><small className="muted"> {t("creata il", "created")} {date(k.createdAt)}</small></Line>)}
+        {d.passkeys?.map((k) => <Line key={k.id} label="Passkey"><span>{k.rpId}{k.name && k.name !== d.username ? ` · ${k.name}` : ""}</span><small className="muted"> {t("creata il", "created")} {dateTime(k.createdAt)}</small></Line>)}
         {cmd ? <Line label={t("Comando", "Command")} copy={cmd}><span className="mono">{cmd}</span></Line> : null}
         {d.card?.number ? <Secret label={t("Numero", "Number")} value={d.card.number} /> : null}{d.card?.holder ? <Line label={t("Titolare", "Holder")} copy={d.card.holder}>{d.card.holder}</Line> : null}{d.card?.expiry ? <Line label={t("Scadenza", "Expiry")} copy={d.card.expiry}><span className="mono">{d.card.expiry}</span></Line> : null}{d.card?.cvv ? <Secret label="CVV" value={d.card.cvv} /> : null}{d.card?.pin ? <Secret label="PIN" value={d.card.pin} /> : null}
         {def.fields.filter((f) => !["host", "engine", "bank", "kind", "product"].includes(f.k)).map((f) => (!x[f.k] ? null : f.secret ? <Secret key={f.k} label={f.l} value={x[f.k]} long={f.long} /> : <Line key={f.k} label={f.l} copy={x[f.k]}>{f.long ? <pre className={`keytext${f.mono ? " mono" : ""}`}>{x[f.k]}</pre> : <span className={f.mono ? "mono" : ""}>{x[f.k]}</span>}</Line>))}
@@ -573,7 +592,7 @@ export function Editor({ start, close, types }: { start: { id: string | null; da
 const ABC = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "#"];
 export const letterOf = (e: Entry) => { const c = (e.data.title || "").normalize("NFD").replace(/\p{M}/gu, "").trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c) ? c : "#"; };
 /** Cambio di disposizione (elenco pieno <-> elenco e scheda) con una transizione di vista, dove il browser la sa fare. */
-function morph(f: () => void) { if (!document.startViewTransition) return f(); document.documentElement.classList.add("vt-vault"); const v = document.startViewTransition(() => flushSync(f)); void v.finished.finally(() => document.documentElement.classList.remove("vt-vault")); }
+function morph(f: () => void) { if (!document.startViewTransition) return f(); document.documentElement.classList.add("vt-vault"); const v = document.startViewTransition(() => flushSync(f)); v.ready.catch(() => {}); void v.finished.finally(() => document.documentElement.classList.remove("vt-vault")); }
 /** Le lettere a destra: un clic salta alla lettera, trascinando ci si scorre sopra come sul telefono. */
 function Alpha({ list, shown }: { list: React.RefObject<HTMLUListElement | null>; shown: Entry[] }) {
   const has = useMemo(() => new Set(shown.map(letterOf)), [shown]), [on, setOn] = useState<string | null>(null), drag = useRef(false), [top, setTop] = useState(0), anim = useRef(0), moved = useRef(false);

@@ -31,6 +31,8 @@ targets:
         buildPhase: resources
       - path: Riempimento/Lingue
         buildPhase: resources
+      - path: Riempimento/Immagini/safe.png
+        buildPhase: resources
     info:
       path: Riempimento/Info.plist
       properties:

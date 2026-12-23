@@ -62,7 +62,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
   APPID="$(security cms -D -i "$PA" 2>/dev/null | plutil -extract 'Entitlements.com\.apple\.application-identifier' raw - | sed "s/^$TEAM\.//")"
   EXTID="$APPID.autofill"
   plutil -replace CFBundleIdentifier -string "$APPID" "$APP/Contents/Info.plist"
-  X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS" "$X/Contents/Resources"; cp nativa/suffissi.txt "$X/Contents/Resources/"
+  X="$APP/Contents/PlugIns/Riempimento.appex"; mkdir -p "$X/Contents/MacOS" "$X/Contents/Resources"; cp nativa/suffissi.txt "$X/Contents/Resources/"; cp web/public/icon-192.png "$X/Contents/Resources/safe.png"
   (cd mac && swiftc -parse-as-library -module-name Riempimento -target arm64-apple-macos13.0 -O -application-extension \
     -Xlinker -e -Xlinker _NSExtensionMain Sources/Safe/Riempimento.swift Sources/Safe/Arrivi.swift Sources/Safe/Passkey.swift Sources/Safe/Lingua.swift Estensione/*.swift -o "$X/Contents/MacOS/Riempimento")
   cp "$PA" "$APP/Contents/embedded.provisionprofile"; cp "$PE" "$X/Contents/embedded.provisionprofile"
@@ -81,6 +81,7 @@ if [ -f "$PA" ] && [ -f "$PE" ]; then
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHumanReadableCopyright</key><string>Safe, AGPL-3.0-or-later</string>
   <key>SafeGruppo</key><string>$GROUP</string>

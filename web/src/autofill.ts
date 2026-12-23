@@ -67,7 +67,7 @@ let wired = false, timer = 0, last = "";
 /** Una volta sola: a ogni cambiamento delle voci, con il caveau aperto, l'elenco dell'app si aggiorna (dopo un attimo di calma). */
 export function wireAutofill() {
   if (wired || !AUTOFILL) return; wired = true;
-  let items: unknown = null;
+  let items: unknown = null, tries = 0, again = 0;
   const push = (wait = 800) => {
     clearTimeout(timer);
     timer = window.setTimeout(async () => {
@@ -77,8 +77,10 @@ export function wireAutofill() {
       const list = creds(), sig = JSON.stringify(list);
       if (sig === last) return;
       last = sig;
-      // rifiutato (Safe non e' ancora il fornitore scelto, impronta non disponibile): la prossima volta si riprova
-      void send(list).then((ok) => { if (ok === false) last = ""; }).catch(() => { last = ""; });
+      // rifiutato (Safe non e' ancora il fornitore scelto, impronta non disponibile): la prossima volta si riprova. E anche da
+      // sola per un po': appena aggiornata, l'app si apre prima che il sistema abbia ripreso la sua estensione
+      const no = () => { last = ""; clearTimeout(again); if (tries < 6) again = window.setTimeout(() => push(0), 5000 * 2 ** tries++); };
+      void send(list).then((ok) => { if (ok === false) no(); else tries = 0; }).catch(no);
     }, wait);
   };
   // l'elenco puo' mancare anche se nessuna voce e' cambiata: Safe scelta nelle impostazioni del sistema dopo lo sblocco, o tolto dall'estensione
@@ -89,7 +91,7 @@ export function wireAutofill() {
     const s = safe.getState();
     // allo sblocco si manda sempre, anche se nessuna voce e' cambiata, e subito: chi apre Safe solo per questo torna indietro dopo un attimo
     if (s.phase === "open" && s.items !== items) { const first = items === null; items = s.items; push(first ? 0 : 800); }
-    if (s.phase !== "open") { items = null; last = ""; }
+    if (s.phase !== "open") { items = null; last = ""; tries = 0; clearTimeout(again); }
   });
   if (safe.getState().phase === "open") { items = safe.getState().items; push(); }
 }

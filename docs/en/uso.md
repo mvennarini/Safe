@@ -68,6 +68,10 @@ The left panel (on a phone it opens with the menu button) filters the list: all,
 
 The list can be sorted by name (with letters on the right to jump, like an address book), by recently edited or by recently created.
 
+The funnel button next to the title filters the list: by item type, with a passkey, with a 2FA code, with attachments, with notes inside, not in a folder. The menu only shows what exists in that place, with the number of items. Types add up (cards and bank accounts), the other conditions narrow down (with a passkey and with attachments), and everything works together with search. Active filters sit below the search field: click one to remove it, and changing folder clears them.
+
+In an item's card every passkey shows the day and time it was created: this helps tell apart two made for the same website.
+
 ### The list grouped by folder
 
 When you open a vault, or a folder that has subfolders, the list is split into sections: one per folder, with its icon, colour and number of items. Subfolders sit under their parent, with a smaller header.
@@ -115,7 +119,7 @@ Recently opened items (up to 30) are remembered only on that device, as a list o
 
 ## Generator
 
-Everything happens on the device, using the browser's cryptographic random number generator and with no bias between characters (rejected values are drawn again).
+Everything happens on the device, using a cryptographic random number generator and with no bias between characters (rejected values are drawn again).
 
 | Mode | Length | Default | Options |
 |---|---|---|---|

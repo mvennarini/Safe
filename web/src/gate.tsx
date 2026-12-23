@@ -129,17 +129,17 @@ function Kit({ work, back, email: first }: { work: Work; back: () => void; email
 }
 /** Scelta di una password principale: usata all'iscrizione, al reset e al cambio. */
 export function NewPassword({ title, hints, busy, error, go, plain }: { title?: string; hints: string[]; busy: boolean; error: string; go: (p: string) => void; plain?: boolean }) {
-  const [p, setP] = useState(""), [q, setQ] = useState(""), [g, setG] = useState(0), [err, setErr] = useState("");
-  const ok = () => { if (p.length < 12 || g < MASTER_MIN) return setErr(t("Troppo facile da indovinare. Allungala: quattro o cinque parole a caso vanno bene.", "Too easy to guess. Make it longer: four or five random words work well.")); if (p !== q) return setErr(t("Le due password sono diverse.", "The two passwords do not match.")); setErr(""); go(p); };
+  const [p, setP] = useState(""), [q, setQ] = useState(""), [err, setErr] = useState("");
+  const ok = async () => { if (p.length < 12 || (await guesses(p, hints)) < MASTER_MIN) return setErr(t("Troppo facile da indovinare. Allungala: quattro o cinque parole a caso vanno bene.", "Too easy to guess. Make it longer: four or five random words work well.")); if (p !== q) return setErr(t("Le due password sono diverse.", "The two passwords do not match.")); setErr(""); go(p); };
   return <form className={plain ? "stack" : "gate__form"} onSubmit={submit(ok)}>{title && !plain ? <Head title={title} /> : null}
-    <div><Field label={t("Nuova password principale", "New master password")} type="password" autoComplete="new-password" autoFocus value={p} onChange={(e) => setP(e.target.value)} /><Strength value={p} hints={hints} onLevel={setG} /></div>
+    <div><Field label={t("Nuova password principale", "New master password")} type="password" autoComplete="new-password" autoFocus value={p} onChange={(e) => setP(e.target.value)} /><Strength value={p} hints={hints} /></div>
     <Field label={t("Ripetila", "Repeat it")} type="password" autoComplete="new-password" value={q} onChange={(e) => setQ(e.target.value)} />
     {err || error ? <Notice>{err || error}</Notice> : null}<Btn kind="primary" type="submit" busy={busy} className="btn--block">{t("Salva la password", "Save password")}</Btn></form>;
 }
 
 // ---------- iscrizione ----------
 function Register({ work }: { work: Work }) {
-  const s = useSafe(), setup = s.phase === "setup", [f, setF] = useState({ code: "", name: "", email: "", password: "", again: "" }), [g, setG] = useState(0), [reg, setReg] = useState<safe.Registration | null>(s.rebuild?.reg ?? null), [wrong, setWrong] = useState(0);
+  const s = useSafe(), setup = s.phase === "setup", [f, setF] = useState({ code: "", name: "", email: "", password: "", again: "" }), [reg, setReg] = useState<safe.Registration | null>(s.rebuild?.reg ?? null), [wrong, setWrong] = useState(0);
   const [done, setDone] = useState<{ codes: string[]; secretKey: string; kit: string | null } | null>(null), { busy, error, setError, run } = useAction(), on = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   if (done) return <Saved title={t("Salva questo foglio", "Save this sheet")} {...done} codes={LOCAL ? null : done.codes} email={LOCAL ? "" : reg?.email ?? f.email} />;
   if (reg) return (
@@ -151,9 +151,10 @@ function Register({ work }: { work: Work }) {
       <p className="gate__foot"><button type="button" className="textbtn" onClick={() => { if (s.rebuild) return safe.rebuildCancel(); setReg(null); setError(""); }}>{t("Indietro", "Back")}</button></p>
     </div>
   );
-  const go = () => {
+  const go = async () => {
     if (LOCAL && !f.name.trim()) return setError(t("Scrivi come ti chiami: Safe ti saluta così.", "Enter your name: Safe greets you with it."));
-    if (f.password.length < 12 || g < MASTER_MIN) return setError(t("Password troppo facile da indovinare. Allungala: quattro o cinque parole a caso vanno bene.", "Password too easy to guess. Make it longer: four or five random words work well."));
+    // si calcola adesso: il numero sotto il campo arriva un attimo dopo, e chi e' veloce vedrebbe rifiutata una password buona
+    if (f.password.length < 12 || (await guesses(f.password, LOCAL ? [f.name] : [f.name, f.email])) < MASTER_MIN) return setError(t("Password troppo facile da indovinare. Allungala: quattro o cinque parole a caso vanno bene.", "Password too easy to guess. Make it longer: four or five random words work well."));
     if (f.password !== f.again) return setError(t("Le due password sono diverse.", "The two passwords do not match."));
     // nell'app non c'e' un secondo fattore da impostare: si crea tutto subito
     void run(() => work(async () => { const r = await safe.registerBegin(f); if (LOCAL) { const d = await safe.registerFinish(r, ""); setDone({ ...d, codes: [] }); } else setReg(r); }));
@@ -162,7 +163,7 @@ function Register({ work }: { work: Work }) {
     <form className="gate__form" onSubmit={submit(go)}>
       <Head title={t("Crea il tuo caveau", "Create your vault")}>{t(`Vive su questo ${DEVICE}, cifrato. Lo apri solo tu, con la password principale.`, `It lives on this ${DEVICE}, encrypted. Only you can open it, with your master password.`)}</Head>
       <Field label={t("Come ti chiami", "Your name")} required maxLength={80} autoComplete="name" autoCapitalize="words" autoFocus value={f.name} onChange={on("name")} />
-      <div><Field label={t("Password principale", "Master password")} type="password" required autoComplete="new-password" value={f.password} onChange={on("password")} /><Strength value={f.password} hints={[f.name]} onLevel={setG} /></div>
+      <div><Field label={t("Password principale", "Master password")} type="password" required autoComplete="new-password" value={f.password} onChange={on("password")} /><Strength value={f.password} hints={[f.name]} /></div>
       <Field label={t("Ripeti la password", "Repeat password")} type="password" required autoComplete="new-password" value={f.again} onChange={on("again")} />
       {error ? <Notice>{error}</Notice> : null}
       <Btn kind="primary" type="submit" busy={busy} className="btn--block">{t("Crea il caveau", "Create the vault")}</Btn>
@@ -173,7 +174,7 @@ function Register({ work }: { work: Work }) {
       <Head title={setup ? t("Crea il tuo caveau", "Create your vault") : t("Sei stato invitato", "You have been invited")}>{setup ? t("Il primo account è l'amministratore. Il codice di avvio è nel registro del server.", "The first account is the administrator. The setup code is in the server log.") : t("Crea il tuo account. Solo tu potrai leggere le tue password.", "Create your account. Only you will be able to read your passwords.")}</Head>
       {setup ? <Field label={t("Codice di avvio", "Setup code")} className="mono" required autoFocus value={f.code} onChange={on("code")} placeholder="XXXX-XXXX" hint={<code className="mono">docker compose logs safe</code>} /> : null}
       <div className="two"><Field label={t("Nome", "Name")} required maxLength={80} autoComplete="name" autoCapitalize="words" value={f.name} onChange={on("name")} /><Field label="Email" type="email" required autoComplete="username" value={f.email} onChange={on("email")} /></div>
-      <div><Field label={t("Password principale", "Master password")} type="password" required autoComplete="new-password" value={f.password} onChange={on("password")} /><Strength value={f.password} hints={[f.name, f.email]} onLevel={setG} /></div>
+      <div><Field label={t("Password principale", "Master password")} type="password" required autoComplete="new-password" value={f.password} onChange={on("password")} /><Strength value={f.password} hints={[f.name, f.email]} /></div>
       <Field label={t("Ripeti la password", "Repeat password")} type="password" required autoComplete="new-password" value={f.again} onChange={on("again")} />
       {error ? <Notice>{error}</Notice> : null}
       <Btn kind="primary" type="submit" busy={busy} className="btn--block">{t("Continua", "Continue")}</Btn>
@@ -184,7 +185,7 @@ function Register({ work }: { work: Work }) {
 function Saved({ title, codes, secretKey, kit, email }: { title: string; codes: string[] | null; secretKey: string; kit: string | null; email: string }) {
   const [ok, setOk] = useState(false), { busy, error, run } = useAction();
   return (
-    <div className="gate__form gate__form--wide" key="saved"><Head title={title}>{t("Stampalo o tienilo fuori da questo computer. Non verrà mostrato di nuovo tutto insieme.", "Print it or keep it off this computer. It will not be shown together again.")}</Head>
+    <div className="gate__form gate__form--wide" key="saved"><Head title={title}>{t("Stampalo o tienilo fuori da questo dispositivo. Non verrà mostrato di nuovo tutto insieme.", "Print it or keep it off this device. It will not be shown together again.")}</Head>
       <Sheet {...{ codes, secretKey, kit, email }} /><label className="check"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /><span>{t("L'ho salvato in un posto sicuro", "I have saved it somewhere safe")}</span></label>
       {error ? <Notice>{error}</Notice> : null}<Btn kind="primary" disabled={!ok} busy={busy} className="btn--block" onClick={() => void run(safe.enter)}>{t("Apri Safe", "Open Safe")}</Btn></div>
   );

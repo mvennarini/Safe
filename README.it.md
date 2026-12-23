@@ -88,4 +88,6 @@ npx playwright install chromium && node test/e2e.mjs   # percorso completo in un
 
 ---
 
+Safe è un progetto aperto, non un servizio: nessuno, a parte te, gestisce il tuo caveau o conserva i tuoi dati. È fornito "così com'è", senza garanzie e, nei limiti consentiti dalla legge, senza responsabilità per gli autori e per chi lo distribuisce (articoli 15 e 16 della licenza). La password principale, il kit di recupero, le copie di sicurezza e il server sono sotto la tua responsabilità.
+
 Ideato e realizzato da Michele Vennarini con il supporto di strumenti di IA. Licenza [AGPL-3.0](LICENSE). Le password a parole in inglese usano la [EFF Large Wordlist](https://www.eff.org/dice) (CC BY 3.0 US).

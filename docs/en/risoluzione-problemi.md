@@ -91,6 +91,22 @@ The device cannot reach the server. If Safe is only on your home network, outsid
 
 Check that the address is `https://` with a valid certificate (no browser warning). Safe uses WebCrypto and passkeys, which browsers enable only in a secure context. If you use a proxy, check that it does not remove or change the security headers (`Content-Security-Policy` in particular).
 
+### Safe creates the passkey but the website does not show it
+
+This happens on a Mac with Chrome, Dia, Edge and other Chromium-based browsers up to version 0.1.10: Safe asks for your fingerprint and saves the passkey, but the browser discards it before handing it to the website. Update Safe to 0.1.11 or later and create the passkey again from the website's security settings, choosing the same item: the one the website does not know is replaced.
+
+### "Safe has a passkey for the site, but it is not among the ones requested now"
+
+The passkey is there, but the website or the browser asked for other ones. Open Safe, unlock it and try again: this gives the system the updated list of passkeys. If that is not enough, the website may be making it wait: Google, for example, applies a security delay to new passkeys (up to 7 days) before using them to confirm your identity. To skip it, open the passkeys of your Google account, press **Approve** next to the new one and confirm with a passkey or security key you already had. If you removed it from the website, create a new one. Do not delete your old passkeys until you have signed in at least once with the one in Safe.
+
+### The website rejects the passkey, and Safe has two identical ones
+
+If you create a second passkey for the same account in a different item, the first one stays in Safe but the website may no longer recognise it. In **Passwords** use the **With a passkey** filter, open that website's items and check the day and time they were created: move the older one to the trash, keep Safe open for a few seconds and try again. If it was the good one, restore it from the trash. From 0.1.11 Safe suggests first the item that already has a passkey for that account, and there the new one replaces the old one.
+
+### "Open Safe and unlock your vault once" even though it is already unlocked
+
+The list AutoFill needs is not there yet. This happens right after installing or updating the app, when the system has not picked up its extension again. From 0.1.11 Safe tries again on its own for a few minutes, as long as it stays open and unlocked; if you do not want to wait, lock and unlock Safe. If it keeps happening, check that Safe is turned on under AutoFill & Passwords in the system settings.
+
 ### Passkeys stop working after changing the address
 
 A passkey is tied to the name of the site it was created on: with a different address the browser does not offer it, or Safe answers "This Safe does not recognise the passkey." Sign in with password, secret key and 2FA code, remove the old passkeys in Settings and create new ones. The installed app also has to be reinstalled from the new address, and devices will have to sign in again: the local copy is tied to the old address.

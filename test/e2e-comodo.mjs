@@ -20,7 +20,7 @@ const APP = () => {
 const L = (t) => p.getByLabel(t, { exact: true }).and(p.locator("input")), btn = (t) => p.getByRole("button", { name: t, exact: true }), dlg = () => p.locator("dialog[open]"), has = (k) => p.evaluate((k) => localStorage.getItem(`finta-${k}`), k), shot = async (f) => { if (shots) { await p.waitForTimeout(500); await p.screenshot({ path: join(shots, `${f}.png`) }); } };
 const relock = async () => { await p.evaluate(() => dispatchEvent(new Event("safe-blocca"))); await L("Password principale").waitFor(); await L("Password principale").fill(PW); await p.keyboard.press("Enter"); await p.locator(".rail").waitFor(); await p.waitForTimeout(3000); };
 try {
-  p = await (await b.newContext({ locale: "it-IT", viewport: { width: 390, height: 844 }, serviceWorkers: "block" })).newPage(); p.setDefaultTimeout(20000); p.on("pageerror", (e) => errors.push(String(e.stack))); await p.addInitScript(APP); await p.goto(U);
+  p = await (await b.newContext({ locale: "it-IT", viewport: { width: 390, height: 844 }, serviceWorkers: "block" })).newPage(); p.setDefaultTimeout(20000); p.on("pageerror", (e) => errors.push(e.stack || `${e.name}: ${e.message}`)); await p.addInitScript(APP); await p.goto(U);
   await L("Codice di avvio").fill("prov-acod"); await L("Nome").fill("Anna Verdi"); await L("Email").fill("anna@casa.it"); await L("Password principale").fill(PW); await L("Ripeti la password").fill(PW); await p.waitForTimeout(900); await btn("Continua").click();
   const k = (await p.locator(".qrbox code").innerText()).replace(/\s/g, ""); await p.waitForTimeout(700); await p.locator(".otp input").first().click(); await p.keyboard.type(hotp(k, Math.floor(Date.now() / 30000)), { delay: 20 }); await p.getByText("Salva questo foglio").first().waitFor(); await p.locator(".check input").check(); await btn("Apri Safe").click();
 
@@ -34,6 +34,8 @@ try {
 
   await p.evaluate(() => { for (const x of ["volto", "scelta", "elenco"]) localStorage.removeItem(`finta-${x}`); }); await relock();
   await dlg().getByText("Vuoi aprire Safe con il volto?").waitFor(); await btn("Non ora").click(); await dlg().getByText("Vuoi usare Safe nelle app e nei siti?").waitFor(); await btn("Non ora").click(); await dlg().waitFor({ state: "detached" }); await relock(); assert.equal(await dlg().count(), 0); step("\"Non ora\" vale anche ai prossimi sblocchi");
+  assert.equal(await has("elenco"), null); await p.evaluate(() => localStorage.setItem("finta-scelta", "1")); await p.waitForFunction(() => localStorage.getItem("finta-elenco"), null, { timeout: 45000 }); step("elenco rifiutato allo sblocco (estensione non ancora ripresa dal sistema): Safe riprova da sola");
+  await p.evaluate(() => { for (const x of ["scelta", "elenco"]) localStorage.removeItem(`finta-${x}`); }); await relock();
   await p.evaluate(() => { localStorage.setItem("finta-scelta", "1"); document.dispatchEvent(new Event("visibilitychange")); }); await p.waitForFunction(() => localStorage.getItem("finta-elenco")); step("Safe scelta dalle impostazioni del sistema: l'elenco arriva tornando nell'app");
   assert.deepEqual(errors, []); console.log(`\n${n} prove superate`);
 } catch (e) { console.error(e); if (shots) await p?.screenshot({ path: join(shots, "errore.png") }).catch(() => {}); process.exitCode = 1; } finally { await b.close(); srv.kill(); rmSync(data, { recursive: true, force: true }); }

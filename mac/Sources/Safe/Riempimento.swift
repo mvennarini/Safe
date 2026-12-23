@@ -8,6 +8,7 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 import LocalAuthentication
+import os
 
 struct Credenziale: Codable, Identifiable, Hashable {
   let id: String
@@ -100,21 +101,23 @@ enum Riempimento {
     try Arrivi.put(a, to: to, dir: mailbox)
   }
   /** Dopo una passkey o una password nuova l'elenco si aggiorna subito, senza aspettare che si apra Safe: chiudere non chiede l'impronta. */
-  static func update(_ list: [Credenziale]) throws {
-    guard let file, let s = stored else { return }
+  static func update(_ list: [Credenziale], done: @escaping () -> Void) throws {
+    guard let file, let s = stored else { return done() }
     try store(list, chip: SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: s.chip), mail: s.mail, file: file)
-    identities(list)
+    identities(list, done: done)
   }
 
   /** I suggerimenti sopra la tastiera (iPhone) e nei campi (Mac): sito e nome utente, mai la password. */
-  private static func identities(_ list: [Credenziale]) {
+  private static let log = Logger(subsystem: "io.github.mvennarini.safe", category: "riempimento")
+  /** `done` arriva quando il sistema ha risposto: l'estensione non si chiude prima, o la passkey appena nata non risulterebbe. */
+  private static func identities(_ list: [Credenziale], done: @escaping () -> Void = {}) {
     let ids: [ASPasswordCredentialIdentity] = list.filter { !$0.password.isEmpty }.flatMap { c -> [ASPasswordCredentialIdentity] in
       // con lo schema: una password di un sito https non si suggerisce sulla copia http dello stesso indirizzo
       let https = Set(c.sites.compactMap(siteHost)).map { "https://" + $0 }, http = Set((c.http ?? []).compactMap(siteHost)).map { "http://" + $0 }
       return (https + http).map { ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: $0, type: .URL), user: c.username, recordIdentifier: c.id) }
     }
     ASCredentialIdentityStore.shared.getState { s in
-      guard s.isEnabled else { return }
+      guard s.isEnabled else { return done() }
       if #available(iOS 17.0, macOS 14.0, *) {
         let keys = list.flatMap { c in
           (c.passkeys ?? []).compactMap { p -> ASPasskeyCredentialIdentity? in
@@ -122,8 +125,16 @@ enum Riempimento {
             return ASPasskeyCredentialIdentity(relyingPartyIdentifier: p.rpId, userName: p.name.isEmpty ? c.title : p.name, credentialID: id, userHandle: user, recordIdentifier: c.id)
           }
         }
-        Task { try? await ASCredentialIdentityStore.shared.replaceCredentialIdentities(ids + keys as [any ASCredentialIdentity]) }
-      } else { ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: ids, completion: nil) }
+        Task {
+          let store = ASCredentialIdentityStore.shared
+          do { try await store.replaceCredentialIdentities(ids + keys as [any ASCredentialIdentity]) } catch {
+            // il sistema rifiuta l'elenco intero per una voce sola: le passkey da sole, che senza elenco non si trovano
+            log.error("suggerimenti rifiutati: \((error as NSError).domain, privacy: .public) \((error as NSError).code, privacy: .public), password \(ids.count, privacy: .public), passkey \(keys.count, privacy: .public)")
+            do { try await store.replaceCredentialIdentities(keys as [any ASCredentialIdentity]) } catch { log.error("passkey rifiutate: \((error as NSError).code, privacy: .public)") }
+          }
+          done()
+        }
+      } else { ASCredentialIdentityStore.shared.replaceCredentialIdentities(with: ids) { _, _ in done() } }
     }
   }
 
@@ -134,13 +145,13 @@ enum Riempimento {
 
   /** Chiede il volto o l'impronta e restituisce le voci. Prima il riconoscimento, poi la chiave: se fallisce il primo l'elenco
    *  resta e si riprova; se dopo un riconoscimento riuscito la chiave non si apre, volti o impronte sono cambiati e si cancella. */
-  static func open(reason: String, done: @escaping (Result<[Credenziale], Error>) -> Void) {
+  static func open(reason: String, with ctx: LAContext = LAContext(), done: @escaping (Result<[Credenziale], Error>) -> Void) {
     DispatchQueue.global(qos: .userInitiated).async {
       let r: Result<[Credenziale], Error>
       do {
         guard let file, let d = try? Data(contentsOf: file) else { throw msg(say("Apri Safe e sblocca il caveau una volta: poi il riempimento è pronto.", "Open Safe and unlock your vault once: then AutoFill is ready.")) }
         let s = try JSONDecoder().decode(Stored.self, from: d)
-        let ctx = LAContext(); ctx.localizedReason = reason; ctx.localizedFallbackTitle = ""
+        ctx.localizedReason = reason; ctx.localizedFallbackTitle = ""
         #if !targetEnvironment(simulator)
         try recognize(ctx, reason: reason)
         #endif

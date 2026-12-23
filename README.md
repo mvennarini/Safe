@@ -88,4 +88,6 @@ npx playwright install chromium && node test/e2e.mjs   # the full path in a brow
 
 ---
 
+Safe is an open project, not a service: nobody but you runs your vault or keeps your data. It is provided "as is", without warranty and, to the extent permitted by law, without liability for the authors or for whoever distributes it (sections 15 and 16 of the licence). Your master password, recovery kit, backups and server are your responsibility.
+
 Designed and built by Michele Vennarini with the help of AI tools. Licence [AGPL-3.0](LICENSE). English passphrases use the [EFF Large Wordlist](https://www.eff.org/dice) (CC BY 3.0 US).

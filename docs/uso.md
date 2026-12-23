@@ -68,6 +68,10 @@ Il pannello a sinistra (sul telefono si apre con il pulsante del menu) filtra l'
 
 L'elenco si ordina per nome (con le lettere a destra per saltare, come in una rubrica), per ultime modificate o per ultime create.
 
+Con il pulsante a imbuto accanto al titolo l'elenco si filtra: per tipo di voce, con passkey, con codice 2FA, con allegati, con annotazioni, senza cartella. Il menu mostra solo ciò che c'è in quel punto, con il numero di voci. I tipi si sommano (carte e conti), le altre condizioni si restringono (con passkey e con allegati), e tutto vale insieme alla ricerca. I filtri attivi stanno sotto la ricerca: un clic li toglie, e cambiando cartella si azzerano.
+
+Nella scheda di una voce ogni passkey ha giorno e ora di creazione: serve a distinguerne due fatte per lo stesso sito.
+
 ### L'elenco diviso per cartelle
 
 Aprendo una cassaforte, o una cartella che ha sottocartelle, l'elenco si divide in sezioni: una per cartella, con la sua icona, il colore e il numero di voci. Le sottocartelle stanno sotto la loro, con una testata più piccola.
@@ -115,7 +119,7 @@ Le voci aperte di recente (al massimo 30) sono ricordate solo su quel dispositiv
 
 ## Generatore
 
-Tutto avviene sul dispositivo, con il generatore crittografico del browser e senza preferenze fra i caratteri (gli scarti si rifanno).
+Tutto avviene sul dispositivo, con un generatore crittografico e senza preferenze fra i caratteri (gli scarti si rifanno).
 
 | Modo | Lunghezza | Predefinito | Opzioni |
 |---|---|---|---|
